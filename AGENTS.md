@@ -31,3 +31,17 @@
 ## 协作
 
 - 用户不在时，需要确认的事项按推荐方案自主推进，并在汇报中写明所选方案（用户 2026-12-30 授权）。
+
+## Agent skills
+
+### Issue tracker
+
+Issues and specs live in GitHub Issues (gh CLI). See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Default five canonical labels: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: `GLOSSARY.md` + `docs/adr/` at repo root. See `docs/agents/domain.md`.
