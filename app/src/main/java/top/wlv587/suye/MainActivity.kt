@@ -65,6 +65,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.font.FontWeight
@@ -78,8 +79,8 @@ import androidx.core.view.WindowInsetsControllerCompat
 import kotlinx.coroutines.delay
 import top.wlv587.suye.library.BookMeta
 import top.wlv587.suye.library.LibraryStore
-import top.wlv587.suye.reader.ReaderColors
 import top.wlv587.suye.reader.ReaderMutedStyle
+import top.wlv587.suye.reader.ReaderTheme
 import top.wlv587.suye.reader.TypographySettings
 import top.wlv587.suye.reader.bodyInsetDp
 import top.wlv587.suye.reader.bodyStyle
@@ -202,6 +203,7 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
     val measurer = rememberTextMeasurer()
     var pageIndex by remember(book.id) { mutableIntStateOf(0) }
     var settings by remember { mutableStateOf(loadTypography(context)) }
+    var theme by remember { mutableStateOf(ReaderTheme.load(context)) }
     var panelOpen by remember { mutableStateOf(false) }
     val view = LocalView.current
     DisposableEffect(Unit) {
@@ -215,7 +217,7 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(ReaderColors.paper)
+            .background(theme.paper)
             .testTag("reader_root")
     ) {
         Box(
@@ -224,7 +226,7 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
                 .clickable(interactionSource = null, indication = null, onClick = onBack)
                 .testTag("reader_back")
         ) {
-            Text(text = "‹  ${book.title}", style = ReaderMutedStyle)
+            Text(text = "‹  ${book.title}", style = ReaderMutedStyle.copy(color = theme.muted))
         }
         BoxWithConstraints(
             modifier = Modifier
@@ -232,8 +234,8 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
                 .weight(1f)
         ) {
             val density = LocalDensity.current
-            val bodyStyle = settings.bodyStyle()
-            val headingStyle = settings.headingStyle()
+            val bodyStyle = settings.bodyStyle(theme)
+            val headingStyle = settings.headingStyle(theme)
             val bodyInset = settings.bodyInsetDp()
             val titleGap = settings.titleGapDp()
             val widthPx = constraints.maxWidth - with(density) { (settings.marginDp * 2).dp.roundToPx() }
@@ -329,17 +331,18 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
                     .testTag("reader_footer"),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                val mutedStyle = ReaderMutedStyle.copy(color = theme.muted)
                 if (pages.isNotEmpty()) {
                     Text(
                         text = "${index + 1}/${pages.size}",
-                        style = ReaderMutedStyle,
+                        style = mutedStyle,
                         modifier = Modifier.testTag("reader_page_indicator")
                     )
                 }
                 Spacer(Modifier.weight(1f))
-                Text(text = rememberClockText(), style = ReaderMutedStyle)
+                Text(text = rememberClockText(), style = mutedStyle)
                 Spacer(Modifier.width(6.dp))
-                BatteryIcon(level = rememberBatteryLevel(), color = ReaderColors.muted)
+                BatteryIcon(level = rememberBatteryLevel(), color = theme.muted)
             }
             if (panelOpen) {
                 Box(
@@ -351,9 +354,14 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
                 )
                 TypographyPanel(
                     settings = settings,
+                    theme = theme,
                     onChange = { updated ->
                         settings = updated
                         saveTypography(context, updated)
+                    },
+                    onThemeChange = { updated ->
+                        theme = updated
+                        ReaderTheme.save(context, updated)
                     },
                     onClose = { panelOpen = false },
                     modifier = Modifier.align(Alignment.BottomCenter),
@@ -366,7 +374,9 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
 @Composable
 private fun TypographyPanel(
     settings: TypographySettings,
+    theme: ReaderTheme,
     onChange: (TypographySettings) -> Unit,
+    onThemeChange: (ReaderTheme) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -374,7 +384,7 @@ private fun TypographyPanel(
         modifier = modifier
             .fillMaxWidth()
             .testTag("typography_panel"),
-        color = Color(0xFFF6F1DE),
+        color = theme.panel,
         shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
         shadowElevation = 12.dp,
     ) {
@@ -382,48 +392,55 @@ private fun TypographyPanel(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = "排版设置",
-                    color = ReaderColors.ink,
+                    color = theme.ink,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f)
                 )
-                PanelButton("完成", "typo_close", onClose)
+                PanelButton("完成", "typo_close", theme, onClick = onClose)
             }
             Spacer(Modifier.height(4.dp))
-            PanelRow("字体") {
-                PanelButton(settings.font.label, "typo_font") { onChange(settings.nextFont()) }
+            PanelRow("主题", theme) {
+                ReaderTheme.entries.forEach { t ->
+                    PanelButton(t.label, "theme_${t.name.lowercase()}", theme, checked = t == theme) {
+                        onThemeChange(t)
+                    }
+                }
             }
-            PanelRow("字号") {
-                PanelButton("A-", "typo_size_dec") { onChange(settings.stepSize(-1)) }
-                PanelValue(settings.fontSizeSp.toString(), "typo_size_value")
-                PanelButton("A+", "typo_size_inc") { onChange(settings.stepSize(1)) }
+            PanelRow("字体", theme) {
+                PanelButton(settings.font.label, "typo_font", theme) { onChange(settings.nextFont()) }
             }
-            PanelRow("行距") {
-                PanelButton("−", "typo_lineheight_dec") { onChange(settings.stepLineHeight(-1)) }
-                PanelValue(settings.lineHeightLabel, "typo_lineheight_value")
-                PanelButton("+", "typo_lineheight_inc") { onChange(settings.stepLineHeight(1)) }
+            PanelRow("字号", theme) {
+                PanelButton("A-", "typo_size_dec", theme) { onChange(settings.stepSize(-1)) }
+                PanelValue(settings.fontSizeSp.toString(), "typo_size_value", theme)
+                PanelButton("A+", "typo_size_inc", theme) { onChange(settings.stepSize(1)) }
             }
-            PanelRow("边距") {
-                PanelButton("−", "typo_margin_dec") { onChange(settings.stepMargin(-1)) }
-                PanelValue(settings.marginDp.toString(), "typo_margin_value")
-                PanelButton("+", "typo_margin_inc") { onChange(settings.stepMargin(1)) }
+            PanelRow("行距", theme) {
+                PanelButton("−", "typo_lineheight_dec", theme) { onChange(settings.stepLineHeight(-1)) }
+                PanelValue(settings.lineHeightLabel, "typo_lineheight_value", theme)
+                PanelButton("+", "typo_lineheight_inc", theme) { onChange(settings.stepLineHeight(1)) }
             }
-            PanelRow("对齐") {
-                PanelButton(settings.align.label, "typo_align_toggle") { onChange(settings.nextAlign()) }
+            PanelRow("边距", theme) {
+                PanelButton("−", "typo_margin_dec", theme) { onChange(settings.stepMargin(-1)) }
+                PanelValue(settings.marginDp.toString(), "typo_margin_value", theme)
+                PanelButton("+", "typo_margin_inc", theme) { onChange(settings.stepMargin(1)) }
+            }
+            PanelRow("对齐", theme) {
+                PanelButton(settings.align.label, "typo_align_toggle", theme) { onChange(settings.nextAlign()) }
             }
         }
     }
 }
 
 @Composable
-private fun PanelRow(label: String, controls: @Composable RowScope.() -> Unit) {
+private fun PanelRow(label: String, theme: ReaderTheme, controls: @Composable RowScope.() -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(label, color = ReaderColors.muted, fontSize = 14.sp, modifier = Modifier.weight(1f))
+        Text(label, color = theme.muted, fontSize = 14.sp, modifier = Modifier.weight(1f))
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -433,10 +450,10 @@ private fun PanelRow(label: String, controls: @Composable RowScope.() -> Unit) {
 }
 
 @Composable
-private fun PanelValue(value: String, tag: String) {
+private fun PanelValue(value: String, tag: String, theme: ReaderTheme) {
     Text(
         text = value,
-        color = ReaderColors.ink,
+        color = theme.ink,
         fontSize = 15.sp,
         textAlign = TextAlign.Center,
         modifier = Modifier
@@ -446,15 +463,23 @@ private fun PanelValue(value: String, tag: String) {
 }
 
 @Composable
-private fun PanelButton(label: String, tag: String, onClick: () -> Unit) {
+private fun PanelButton(
+    label: String,
+    tag: String,
+    theme: ReaderTheme,
+    checked: Boolean? = null,
+    onClick: () -> Unit,
+) {
+    val isChecked = checked == true
     Box(
         modifier = Modifier
             .testTag(tag)
-            .background(Color(0xFFE7E0C8), RoundedCornerShape(8.dp))
+            .background(if (isChecked) theme.ink else theme.button, RoundedCornerShape(8.dp))
             .clickable(interactionSource = null, indication = null, onClick = onClick)
+            .then(if (checked != null) Modifier.semantics { selected = checked } else Modifier)
             .padding(horizontal = 12.dp, vertical = 7.dp)
     ) {
-        Text(label, color = ReaderColors.ink, fontSize = 14.sp)
+        Text(label, color = if (isChecked) theme.paper else theme.ink, fontSize = 14.sp)
     }
 }
 

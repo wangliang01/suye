@@ -1,6 +1,5 @@
 package top.wlv587.suye.reader
 
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.ParagraphStyle
 import androidx.compose.ui.text.SpanStyle
@@ -14,33 +13,23 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.sp
 import uniffi.suye_core.Chapter
 
-/** 阅读配色：参照番茄小说阅读页实测（米黄纸底 #E8E3CF、近黑墨色、暖灰辅助文字）。 */
-object ReaderColors {
-    val paper = Color(0xFFE8E3CF)
-    val ink = Color(0xFF17140D)
-    val muted = Color(0xFF8C8774)
-}
-
-/** 正文基样式：默认宋体 24sp / 行高 48sp / 左对齐；字体、字号、行距、对齐由 TypographySettings 派生。 */
+/** 正文基样式：默认宋体 24sp / 行高 48sp / 左对齐；字体、字号、行距、对齐、颜色由设置与主题派生。 */
 val ReaderBodyStyle = TextStyle(
     fontFamily = FontFamily.Serif,
     fontSize = 24.sp,
     lineHeight = 48.sp,
     textAlign = TextAlign.Start,
-    color = ReaderColors.ink,
 )
 
-/** 顶栏书名、页脚页码/时间等辅助文字。 */
+/** 顶栏书名、页脚页码/时间等辅助文字（颜色由主题派生）。 */
 val ReaderMutedStyle = TextStyle(
     fontSize = 13.sp,
-    color = ReaderColors.muted,
 )
 
-/** 章节标题基样式：粗体宋体；字体由设置派生，字号与行高由 headingAnnotated 的 span 决定。 */
+/** 章节标题基样式：粗体宋体；字体/颜色由设置与主题派生，字号与行高由 headingAnnotated 的 span 决定。 */
 val ReaderHeadingStyle = TextStyle(
     fontFamily = FontFamily.Serif,
     fontWeight = FontWeight.Bold,
-    color = ReaderColors.ink,
 )
 
 /** 一页：来自哪一章 + 本页正文；章首页额外带章节标题。 */

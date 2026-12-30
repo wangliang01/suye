@@ -33,14 +33,18 @@ data class TypographySettings(
     val lineHeightLabel: String get() = "%.1f".format(lineHeightTenths / 10f)
 }
 
-fun TypographySettings.bodyStyle(): TextStyle = ReaderBodyStyle.copy(
+fun TypographySettings.bodyStyle(theme: ReaderTheme): TextStyle = ReaderBodyStyle.copy(
     fontFamily = font.family,
     fontSize = fontSizeSp.sp,
     lineHeight = (fontSizeSp * lineHeightTenths / 10f).sp,
     textAlign = align.textAlign,
+    color = theme.ink,
 )
 
-fun TypographySettings.headingStyle(): TextStyle = ReaderHeadingStyle.copy(fontFamily = font.family)
+fun TypographySettings.headingStyle(theme: ReaderTheme): TextStyle = ReaderHeadingStyle.copy(
+    fontFamily = font.family,
+    color = theme.ink,
+)
 
 /** 正文块相对标题左缩进 2 个字符。 */
 fun TypographySettings.bodyInsetDp() = (fontSizeSp * 2).dp
