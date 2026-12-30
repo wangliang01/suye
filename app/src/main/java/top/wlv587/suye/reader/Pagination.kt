@@ -32,11 +32,12 @@ val ReaderHeadingStyle = TextStyle(
     fontWeight = FontWeight.Bold,
 )
 
-/** 一页：来自哪一章 + 本页正文；章首页额外带章节标题。 */
+/** 一页：来自哪一章 + 本页正文（含在章节正文中的起始字符偏移，用于进度记忆）；章首页额外带章节标题。 */
 data class ReaderPage(
     val chapterIndex: Int,
     val text: AnnotatedString,
     val heading: AnnotatedString? = null,
+    val startOffset: Int = 0,
 )
 
 private val ChapterHeadingRegex = Regex("^(第[0-9零一二三四五六七八九十百千万两〇]+[章回节卷])\\s*(\\S.*)$")
@@ -105,12 +106,13 @@ fun paginateChapters(
             var end = line
             while (end < bodyLayout.lineCount && bodyLayout.getLineBottom(end) - top <= available) end++
             if (end == line) end = line + 1
-            val slice = body.subSequence(bodyLayout.getLineStart(line), bodyLayout.getLineEnd(end - 1))
-            pages += ReaderPage(chapterIndex, slice.trimEndNewlines(), if (first) heading else null)
+            val lineStart = bodyLayout.getLineStart(line)
+            val slice = body.subSequence(lineStart, bodyLayout.getLineEnd(end - 1))
+            pages += ReaderPage(chapterIndex, slice.trimEndNewlines(), if (first) heading else null, lineStart)
             first = false
             line = end
         }
-        if (bodyLayout.lineCount == 0) pages += ReaderPage(chapterIndex, body, heading)
+        if (bodyLayout.lineCount == 0) pages += ReaderPage(chapterIndex, body, heading, 0)
     }
     return pages
 }

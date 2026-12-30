@@ -9,7 +9,8 @@
 - T2 完成（issue #3）：阅读页为番茄式沉浸版面（隐藏系统栏；纸底 `#E8E3CF`、宋体正文 24sp/行高 48sp、左对齐、正文左缩进 2 字、章首标题拆「第一章」+「清晨」两行、顶部「‹ 书名」、底部「页码 + 时间 + 电量」）；Compose `TextMeasurer` 按可用宽高分页（`reader/Pagination.kt`），点击左右 1/3 或左右滑动翻页（阈值 56dp），可跨章；句柄 `reader_back`/`reader_content`/`reader_heading`/`reader_page`/`reader_next`/`reader_prev`/`reader_page_indicator`。
 - T3 完成（issue #4）：阅读页点中间 1/3 弹出排版设置面板（字体宋体/黑体、字号 16–32、行距 1.4–2.4、边距 16–40dp、对齐左/两端），即时重排，SharedPreferences `reader_typography` 持久化；`reader_menu` 用 pointerInput 手势（clickable 会让正文节点从无障碍树消失）。
 - T4 完成（issue #5）：阅读主题 护眼/日间/夜间（`reader/ReaderTheme.kt`，SharedPreferences `reader_theme`）；面板顶部「主题」三芯片即时切换（选中态 ui.xml 显示 `checked="true"`），重启保留。
-- 下一步：frontier 见 GitHub Issues（blocked_by=0，当前 T5–T7 就绪）；按顺序先做 #6（T5 目录与进度记忆）。
+- T5 完成（issue #6）：目录与进度记忆（`reader/Progress.kt`；SharedPreferences `reader_progress`，每本书 `bookId -> "章节:字符偏移"`）；排版面板右上「目录」→ `TocPanel`（`toc_item_<i>`，当前章粗体）点击跳到该章首页；`ReaderPage.startOffset` 支撑重新分页后按偏移恢复最近页；翻页/跳章即写进度，force-stop 重启回到原页。
+- 下一步：frontier 见 GitHub Issues（blocked_by=0，当前 #7 T6 书签就绪）。
 
 ## 技术基线
 

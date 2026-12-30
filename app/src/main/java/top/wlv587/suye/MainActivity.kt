@@ -30,11 +30,13 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
@@ -45,6 +47,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -79,16 +82,21 @@ import androidx.core.view.WindowInsetsControllerCompat
 import kotlinx.coroutines.delay
 import top.wlv587.suye.library.BookMeta
 import top.wlv587.suye.library.LibraryStore
+import top.wlv587.suye.reader.ReadingProgress
 import top.wlv587.suye.reader.ReaderMutedStyle
 import top.wlv587.suye.reader.ReaderTheme
 import top.wlv587.suye.reader.TypographySettings
 import top.wlv587.suye.reader.bodyInsetDp
 import top.wlv587.suye.reader.bodyStyle
 import top.wlv587.suye.reader.headingStyle
+import top.wlv587.suye.reader.loadProgress
 import top.wlv587.suye.reader.loadTypography
 import top.wlv587.suye.reader.paginateChapters
+import top.wlv587.suye.reader.resolvePageIndex
+import top.wlv587.suye.reader.saveProgress
 import top.wlv587.suye.reader.saveTypography
 import top.wlv587.suye.reader.titleGapDp
+import uniffi.suye_core.Chapter
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -194,6 +202,8 @@ fun BookshelfScreen(
     }
 }
 
+private enum class ReaderPanel { NONE, SETTINGS, TOC }
+
 @Composable
 fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
     val chapters = remember(book.id) {
@@ -201,10 +211,11 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
     }
     val context = LocalContext.current
     val measurer = rememberTextMeasurer()
-    var pageIndex by remember(book.id) { mutableIntStateOf(0) }
+    var pageIndex by remember(book.id) { mutableIntStateOf(-1) }
+    val savedProgress = remember(book.id) { loadProgress(context, book.id) }
     var settings by remember { mutableStateOf(loadTypography(context)) }
     var theme by remember { mutableStateOf(ReaderTheme.load(context)) }
-    var panelOpen by remember { mutableStateOf(false) }
+    var panel by remember { mutableStateOf(ReaderPanel.NONE) }
     val view = LocalView.current
     DisposableEffect(Unit) {
         val window = (view.context as? Activity)?.window
@@ -253,7 +264,16 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
                     bodyFontSizeSp = settings.fontSizeSp,
                 )
             }
-            val index = if (pages.isEmpty()) 0 else pageIndex.coerceIn(0, pages.lastIndex)
+            val index = if (pages.isEmpty()) 0 else {
+                val raw = if (pageIndex < 0) resolvePageIndex(pages, savedProgress) else pageIndex
+                raw.coerceIn(0, pages.lastIndex)
+            }
+            LaunchedEffect(pages, index) {
+                if (pages.isNotEmpty()) {
+                    val page = pages[index]
+                    saveProgress(context, book.id, ReadingProgress(page.chapterIndex, page.startOffset))
+                }
+            }
             val dragThreshold = with(density) { 56.dp.toPx() }
             val dragTotal = remember { mutableFloatStateOf(0f) }
             val turnTo: (Int) -> Unit = { target -> pageIndex = target.coerceIn(0, pages.lastIndex) }
@@ -311,7 +331,7 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
                                 .weight(1f)
                                 .fillMaxHeight()
                                 .testTag("reader_menu")
-                                .pointerInput(Unit) { detectTapGestures { panelOpen = true } }
+                                .pointerInput(Unit) { detectTapGestures { panel = ReaderPanel.SETTINGS } }
                         )
                         Box(
                             modifier = Modifier
@@ -344,28 +364,44 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
                 Spacer(Modifier.width(6.dp))
                 BatteryIcon(level = rememberBatteryLevel(), color = theme.muted)
             }
-            if (panelOpen) {
+            if (panel != ReaderPanel.NONE) {
                 Box(
                     modifier = Modifier
                         .matchParentSize()
                         .background(Color(0x55000000))
-                        .clickable(interactionSource = null, indication = null) { panelOpen = false }
+                        .clickable(interactionSource = null, indication = null) { panel = ReaderPanel.NONE }
                         .testTag("typo_scrim")
                 )
-                TypographyPanel(
-                    settings = settings,
-                    theme = theme,
-                    onChange = { updated ->
-                        settings = updated
-                        saveTypography(context, updated)
-                    },
-                    onThemeChange = { updated ->
-                        theme = updated
-                        ReaderTheme.save(context, updated)
-                    },
-                    onClose = { panelOpen = false },
-                    modifier = Modifier.align(Alignment.BottomCenter),
-                )
+                when (panel) {
+                    ReaderPanel.SETTINGS -> TypographyPanel(
+                        settings = settings,
+                        theme = theme,
+                        onChange = { updated ->
+                            settings = updated
+                            saveTypography(context, updated)
+                        },
+                        onThemeChange = { updated ->
+                            theme = updated
+                            ReaderTheme.save(context, updated)
+                        },
+                        onOpenToc = { panel = ReaderPanel.TOC },
+                        onClose = { panel = ReaderPanel.NONE },
+                        modifier = Modifier.align(Alignment.BottomCenter),
+                    )
+                    ReaderPanel.TOC -> TocPanel(
+                        chapters = chapters,
+                        currentChapter = if (pages.isEmpty()) -1 else pages[index].chapterIndex,
+                        theme = theme,
+                        onSelect = { chapterIdx ->
+                            val target = pages.indexOfFirst { it.chapterIndex == chapterIdx }
+                            if (target >= 0) pageIndex = target
+                            panel = ReaderPanel.NONE
+                        },
+                        onClose = { panel = ReaderPanel.NONE },
+                        modifier = Modifier.align(Alignment.BottomCenter),
+                    )
+                    ReaderPanel.NONE -> Unit
+                }
             }
         }
     }
@@ -377,6 +413,7 @@ private fun TypographyPanel(
     theme: ReaderTheme,
     onChange: (TypographySettings) -> Unit,
     onThemeChange: (ReaderTheme) -> Unit,
+    onOpenToc: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -397,6 +434,8 @@ private fun TypographyPanel(
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f)
                 )
+                PanelButton("目录", "toc_button", theme, onClick = onOpenToc)
+                Spacer(Modifier.width(8.dp))
                 PanelButton("完成", "typo_close", theme, onClick = onClose)
             }
             Spacer(Modifier.height(4.dp))
@@ -427,6 +466,54 @@ private fun TypographyPanel(
             }
             PanelRow("对齐", theme) {
                 PanelButton(settings.align.label, "typo_align_toggle", theme) { onChange(settings.nextAlign()) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TocPanel(
+    chapters: List<Chapter>,
+    currentChapter: Int,
+    theme: ReaderTheme,
+    onSelect: (Int) -> Unit,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("toc_panel"),
+        color = theme.panel,
+        shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
+        shadowElevation = 12.dp,
+    ) {
+        Column(modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = "目录",
+                    color = theme.ink,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f)
+                )
+                PanelButton("完成", "toc_close", theme, onClick = onClose)
+            }
+            Spacer(Modifier.height(4.dp))
+            LazyColumn(modifier = Modifier.heightIn(max = 480.dp)) {
+                itemsIndexed(chapters) { i, chapter ->
+                    Text(
+                        text = chapter.title,
+                        color = theme.ink,
+                        fontSize = 15.sp,
+                        fontWeight = if (i == currentChapter) FontWeight.Bold else FontWeight.Normal,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("toc_item_$i")
+                            .clickable(interactionSource = null, indication = null) { onSelect(i) }
+                            .padding(vertical = 14.dp)
+                    )
+                }
             }
         }
     }
