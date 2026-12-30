@@ -1,0 +1,13 @@
+# release APK — 2026-12-31 02:18:20
+file=app-release.apk
+bytes=16400685
+sha256=ab318846364ac05d76892c698fb9c40f98c221b35cecf0043d6e74bfdd719463
+versionName=0.1.1
+## apksigner verify --print-certs
+V2 Signer: certificate DN: CN=SuYe, OU=SuYe, O=SuYe, L=Chengdu, ST=Sichuan, C=CN
+V2 Signer: certificate SHA-256 digest: 6bfef4b0f792ef5c24359d01fe8cf10ba57e50d7256c3ff63b16ed34aac12481
+V2 Signer: certificate SHA-1 digest: 4e05027d51cb5a73c79cad1cac11416ea83a4d23
+V2 Signer: certificate MD5 digest: b8a710f7cdac9e5f95f24c51cff22cbf
+## device
+avd=suye_api33 android=13 sdk=33 abi=x86_64 cores=4
+gpu=swiftshader_indirect (软件渲染，无硬件加速)

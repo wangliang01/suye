@@ -1,0 +1,10 @@
+# release 0.1.1 cold start (force-stop -> am start -W), 2026-12-31 02:17:53
+Status: ok
+TotalTime: 530
+WaitTime: 532
+Status: ok
+TotalTime: 571
+WaitTime: 573
+Status: ok
+TotalTime: 544
+WaitTime: 546

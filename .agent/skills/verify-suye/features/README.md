@@ -40,7 +40,7 @@
 
 ## Features
 
-- [书架与导入](./bookshelf-import.md) —— 空态、导入入口、导入 TXT/EPUB、书架列表、打开书。
+- [书架与导入](./bookshelf-import.md) —— 空态、导入入口、封面网格与进度、导入 TXT/EPUB、打开书。
 - [阅读页](./reader.md) —— 打开书、正文显示、翻页、翻页动画、主题。
 - [排版设置](./typography.md) —— 字体、字号、行距、边距、对齐与持久化。
 - [目录与进度](./toc-progress.md) —— 目录、章节跳转、进度保存与恢复。

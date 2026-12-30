@@ -19,6 +19,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -28,28 +29,30 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -66,6 +69,8 @@ import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -84,9 +89,11 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -180,53 +187,190 @@ fun SuyeApp(store: LibraryStore) {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+// 书架配色：与阅读页护眼主题同一套纸墨色；封面用六种低饱和纸色区分书目，朱砂小印是品牌标记。
+private val ShelfPaper = Color(0xFFF4F0E3)
+private val ShelfInk = Color(0xFF17140D)
+private val ShelfMuted = Color(0xFF8C8774)
+private val ShelfSeal = Color(0xFFA6402A)
+private val CoverTones = listOf(
+    Color(0xFFEFE6CE), // 宣纸
+    Color(0xFFDCE3D8), // 青瓷
+    Color(0xFFDFE6EC), // 月白
+    Color(0xFFE9DDE0), // 藕荷
+    Color(0xFFE4D5C0), // 栗壳
+    Color(0xFFDEE1C8), // 豆绿
+)
+
 @Composable
 fun BookshelfScreen(
     books: List<BookMeta>,
     onImportClick: () -> Unit,
     onBookClick: (BookMeta) -> Unit,
 ) {
-    Scaffold(
-        topBar = {
-            TopAppBar(title = { Text("素页") })
-        },
-        floatingActionButton = {
-            FloatingActionButton(onClick = onImportClick, modifier = Modifier.testTag("import_fab")) {
-                Text("导入")
+    val context = LocalContext.current
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(ShelfPaper)
+            .statusBarsPadding()
+            .navigationBarsPadding()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 20.dp, end = 20.dp, top = 18.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "素页",
+                color = ShelfInk,
+                fontSize = 30.sp,
+                fontWeight = FontWeight.Bold,
+                fontFamily = FontFamily.Serif,
+            )
+            Spacer(Modifier.weight(1f))
+            Box(
+                modifier = Modifier
+                    .testTag("import_fab")
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(ShelfInk)
+                    .clickable(onClick = onImportClick)
+                    .padding(horizontal = 18.dp, vertical = 9.dp)
+            ) {
+                Text("导入", color = ShelfPaper, fontSize = 14.sp, fontWeight = FontWeight.Medium)
             }
         }
-    ) { innerPadding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-        ) {
-            if (books.isEmpty()) {
-                Column(
-                    modifier = Modifier.align(Alignment.Center),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text("书架空空如也", style = MaterialTheme.typography.titleMedium)
-                    Text("导入一本 TXT 或 EPUB 开始阅读", style = MaterialTheme.typography.bodyMedium)
-                }
-            } else {
-                LazyColumn(modifier = Modifier.fillMaxSize().testTag("book_list")) {
-                    items(books, key = { it.id }) { book ->
-                        Text(
-                            text = book.title,
-                            style = MaterialTheme.typography.titleMedium,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { onBookClick(book) }
-                                .testTag("book_item_${book.id}")
-                                .padding(horizontal = 20.dp, vertical = 16.dp)
-                        )
-                    }
+        Text(
+            text = if (books.isEmpty()) "书架" else "书架 · ${books.size} 本",
+            color = ShelfMuted,
+            fontSize = 13.sp,
+            modifier = Modifier.padding(start = 20.dp, top = 6.dp)
+        )
+        if (books.isEmpty()) {
+            EmptyShelf(Modifier.fillMaxSize())
+        } else {
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(3),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .testTag("book_list"),
+                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 32.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalArrangement = Arrangement.spacedBy(24.dp),
+            ) {
+                items(books, key = { it.id }) { book ->
+                    val progress = remember(book.id) { loadProgress(context, book.id) }
+                    BookTile(book = book, progress = progress, onClick = { onBookClick(book) })
                 }
             }
         }
     }
+}
+
+@Composable
+private fun EmptyShelf(modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier.padding(bottom = 80.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Canvas(modifier = Modifier.size(width = 96.dp, height = 72.dp)) {
+            val stroke = 1.5.dp.toPx()
+            val gap = 6.dp.toPx()
+            val pageW = (size.width - gap) / 2
+            val color = ShelfMuted.copy(alpha = 0.7f)
+            val radius = CornerRadius(4.dp.toPx())
+            drawRoundRect(color, Offset.Zero, Size(pageW, size.height), radius, style = Stroke(stroke))
+            drawRoundRect(color, Offset(pageW + gap, 0f), Size(pageW, size.height), radius, style = Stroke(stroke))
+            drawLine(color, Offset(pageW + gap / 2, 10.dp.toPx()), Offset(pageW + gap / 2, size.height - 10.dp.toPx()), stroke)
+        }
+        Spacer(Modifier.height(20.dp))
+        Text("书架空空如也", color = ShelfInk, fontSize = 18.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif)
+        Spacer(Modifier.height(6.dp))
+        Text("导入一本 TXT 或 EPUB 开始阅读", color = ShelfMuted, fontSize = 13.sp)
+    }
+}
+
+@Composable
+private fun BookTile(book: BookMeta, progress: ReadingProgress?, onClick: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .testTag("book_item_${book.id}")
+            .clickable(onClick = onClick)
+    ) {
+        BookCover(book)
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = book.title,
+            color = ShelfInk,
+            fontSize = 13.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            text = "${book.format.uppercase()} · ${progress?.let { "读到第 ${it.chapterIndex + 1} 章" } ?: "未读"}",
+            color = ShelfMuted,
+            fontSize = 11.sp,
+            maxLines = 1,
+        )
+    }
+}
+
+/** 排版封面：纸色由书名稳定散列，宋体书名居中，细线内框 + 右下角朱砂「素」印。 */
+@Composable
+private fun BookCover(book: BookMeta) {
+    val tone = remember(book.title) { CoverTones[(book.title.hashCode() and 0x7fffffff) % CoverTones.size] }
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxWidth()
+            .aspectRatio(0.72f)
+            .shadow(3.dp, RoundedCornerShape(6.dp))
+            .clip(RoundedCornerShape(6.dp))
+            .background(tone)
+    ) {
+        val titleSize = remember(book.title, maxWidth) { coverTitleSize(book.title, maxWidth.value - 28f) }
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .padding(7.dp)
+                .border(1.dp, ShelfInk.copy(alpha = 0.2f), RoundedCornerShape(2.dp))
+        )
+        Text(
+            text = book.title,
+            color = ShelfInk,
+            fontSize = titleSize.sp,
+            lineHeight = (titleSize * 1.4f).sp,
+            fontWeight = FontWeight.SemiBold,
+            fontFamily = FontFamily.Serif,
+            textAlign = TextAlign.Center,
+            maxLines = 3,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .align(Alignment.Center)
+                .padding(horizontal = 14.dp),
+        )
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(12.dp)
+                .size(18.dp)
+                .background(ShelfSeal, RoundedCornerShape(2.dp)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text("素", color = ShelfPaper, fontSize = 10.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif)
+        }
+    }
+}
+
+/**
+ * 封面书名最大字号：书名里最长的一个词（不含空格）要放得进内框宽度，放不下就按比例缩小（下限 11sp），
+ * 避免像「large-10mb」这样的英文书名被从单词中间断开。中文按 1 字宽、西文按 0.62 字宽估算。
+ */
+private fun coverTitleSize(title: String, availableDp: Float): Float {
+    val longest = title.trim().split(Regex("\\s+")).maxOfOrNull { word ->
+        word.sumOf { c -> if (c.code > 0x2E80) 1.0 else 0.62 }
+    } ?: 1.0
+    return minOf(16f, availableDp / longest.toFloat()).coerceAtLeast(11f)
 }
 
 private enum class ReaderPanel { NONE, SETTINGS, TOC, BOOKMARKS }

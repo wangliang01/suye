@@ -46,8 +46,8 @@ description: 验证素页（SuYe）Android 阅读器：用 adb 驱动 suye_api33
 
 定位优先用稳定句柄，不用固定坐标：
 
-- Compose 的 `Modifier.testTag("...")` 在根节点设置 `testTagsAsResourceId = true` 后，会以 `resource-id` 出现在 UI 树里（当前有 `import_fab`）。
-- 文本节点用 `text`（中文文案：`素页`、`书架空空如也`、`导入一本 TXT 或 EPUB 开始阅读`、`导入`）。
+- Compose 的 `Modifier.testTag("...")` 在根节点设置 `testTagsAsResourceId = true` 后，会以 `resource-id` 出现在 UI 树里（书架：`import_fab`、`book_list`、`book_item_<uuid>`；阅读页：`reader_*`、`typo_*`、`toc_*`、`bookmark_*`）。
+- 文本节点用 `text`（中文文案：`素页`、`书架`、`书架空空如也`、`导入一本 TXT 或 EPUB 开始阅读`、`导入`、`TXT · 未读`）。
 
 命令：
 

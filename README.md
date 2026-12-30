@@ -4,14 +4,14 @@
 
 ## 下载
 
-- [GitHub Releases](https://github.com/wangliang01/suye/releases/latest) → `suye-0.1.0.apk`（Android 7.0+，约 15.6MB，release 签名）
+- [GitHub Releases](https://github.com/wangliang01/suye/releases/latest) → `suye-0.1.1.apk`（Android 7.0+，约 15.6MB，release 签名）
 - 应用不申请 `INTERNET` 权限；书库、进度、设置、书签只存在本机。
 
 ## 截图
 
-| 阅读页（护眼） | 排版设置 | 夜间 |
-|---|---|---|
-| ![阅读页](docs/screenshots/02-reader.png) | ![排版设置](docs/screenshots/03-typography-panel.png) | ![夜间](docs/screenshots/05-night.png) |
+| 书架 | 阅读页（护眼） | 排版设置 | 夜间 |
+|---|---|---|---|
+| ![书架](docs/screenshots/01-shelf.png) | ![阅读页](docs/screenshots/02-reader.png) | ![排版设置](docs/screenshots/03-typography-panel.png) | ![夜间](docs/screenshots/05-night.png) |
 
 | 目录 | 书签 | EPUB 图文 |
 |---|---|---|
@@ -19,6 +19,7 @@
 
 ## 功能（v1）
 
+- **书架**：纸墨风封面网格——每本书一张排版封面（纸色按书名稳定散列、宋体书名、朱砂「素」印），封面下显示「TXT/EPUB · 读到第 N 章 / 未读」；空书架有线描书页与导入引导
 - **导入**：TXT（UTF-8 / GBK / GB18030 等自动识别编码，按「第X章」等切分章节）；EPUB（章节、粗体/斜体/下划线、ruby 注音、插图；固定版式 EPUB 会提示不支持）
 - **阅读页**：番茄式沉浸版面——隐藏系统栏、纸底护眼配色、宋体正文 24sp / 行高 48sp、正文左缩进 2 字、章首标题拆「第一章」+「清晨」两行、顶部「‹ 书名」、底部页码 + 时间 + 电量
 - **翻页**：点击左右 1/3 或左右滑动翻页，可跨章；横向滑动翻页动画（跟手拖动 + spring 收尾）
@@ -38,15 +39,16 @@
 
 | 指标 | 目标 | 实测 |
 |---|---|---|
-| 冷启动 | < 1s | 693 / 631 / 600 ms（中位数 631ms） |
+| 冷启动 | < 1s | 530 / 571 / 544 ms（中位数 544ms，v0.1.1 书架改版后复测；v0.1.0 为 631ms） |
 | 阅读页 PSS | < 150MB | sample 61,470 KB（~60MB）；10MB TXT 119,467 KB（~117MB） |
 | 翻页帧率 | 60fps | 20 次翻页：915 帧，Janky 36（3.93%），p50 17ms / p90 24ms / p95 27ms |
-| APK 体积 | < 20MB | 16,384,301 bytes（15.6MB） |
+| APK 体积 | < 20MB | 16,400,685 bytes（15.6MB，v0.1.1） |
 | 打开 10MB TXT | < 1s | 点击→首屏：冷进程 377ms / 同进程重开 321ms；全书 27,801 页在约 3.1s 后台补齐 |
 | 同机同书对比 ReadEra | 记录 | 未测：模拟器 x86_64 装不上（ReadEra 仅 arm64-v8a 原生库），待真机补测 |
 
 > 测试环境：模拟器 `suye_api33`（Android 13 / x86_64 / 4 核 / 1080×2400 / swiftshader 软件渲染），**不是中端真机**，数值只代表本模拟器，真机实测后可校准。
-> 方法、原始日志与 ReadEra 安装尝试记录见 [`verification/evidence/benchmarks/run-001/`](verification/evidence/benchmarks/run-001/README.md)。
+> 冷启动与 APK 体积为 v0.1.1 实测（[`run-002`](verification/evidence/benchmarks/run-002/README.md)）；PSS、翻页、10MB 打开为 v0.1.0 实测（[`run-001`](verification/evidence/benchmarks/run-001/README.md)），两者阅读页代码相同。
+> 方法、原始日志与 ReadEra 安装尝试记录见 [`verification/evidence/benchmarks/`](verification/evidence/benchmarks/run-001/README.md)。
 
 ## 构建
 
