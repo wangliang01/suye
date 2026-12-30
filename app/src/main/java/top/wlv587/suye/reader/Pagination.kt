@@ -11,7 +11,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import uniffi.suye_core.Chapter
 
@@ -22,7 +21,7 @@ object ReaderColors {
     val muted = Color(0xFF8C8774)
 }
 
-/** 正文：宋体、24sp、行高 48sp、左对齐（不强制两端对齐）。 */
+/** 正文基样式：默认宋体 24sp / 行高 48sp / 左对齐；字体、字号、行距、对齐由 TypographySettings 派生。 */
 val ReaderBodyStyle = TextStyle(
     fontFamily = FontFamily.Serif,
     fontSize = 24.sp,
@@ -37,18 +36,12 @@ val ReaderMutedStyle = TextStyle(
     color = ReaderColors.muted,
 )
 
-/** 章节标题基样式：粗体宋体；字号与行高由 headingAnnotated 的 span 决定。 */
+/** 章节标题基样式：粗体宋体；字体由设置派生，字号与行高由 headingAnnotated 的 span 决定。 */
 val ReaderHeadingStyle = TextStyle(
     fontFamily = FontFamily.Serif,
     fontWeight = FontWeight.Bold,
     color = ReaderColors.ink,
 )
-
-/** 正文相对页面左边距再缩进 2 个字符（番茄实测：标题在 28dp，正文在 28dp + 2 字）。 */
-val ReaderBodyInset = 48.dp
-
-/** 章节标题与正文之间的留白。 */
-val ReaderTitleGap = 48.dp
 
 /** 一页：来自哪一章 + 本页正文；章首页额外带章节标题。 */
 data class ReaderPage(
@@ -59,8 +52,15 @@ data class ReaderPage(
 
 private val ChapterHeadingRegex = Regex("^(第[0-9零一二三四五六七八九十百千万两〇]+[章回节卷])\\s*(\\S.*)$")
 
-/** 「第一章 清晨」→ 小号「第一章」+ 大号「清晨」两行（番茄式标题）；「前言」这类无序号标题整体作大标题。 */
-fun headingAnnotated(title: String): AnnotatedString {
+/**
+ * 「第一章 清晨」→ 小号「第一章」+ 大号「清晨」两行（番茄式标题）；「前言」这类无序号标题整体作大标题。
+ * 标题字号跟随正文字号：序号 = 正文 + 2sp，主标题 = 正文 + 10sp（正文 24sp 时为 26sp/34sp）。
+ */
+fun headingAnnotated(title: String, bodyFontSizeSp: Int = 24): AnnotatedString {
+    val prefixSp = bodyFontSizeSp + 2
+    val mainSp = bodyFontSizeSp + 10
+    val prefixLine = (prefixSp * 1.38f).sp
+    val mainLine = (mainSp * 1.35f).sp
     val m = ChapterHeadingRegex.matchEntire(title.trim())
     val prefix = m?.groupValues?.get(1).orEmpty()
     val main = (if (m != null) m.groupValues[2] else title).trim()
@@ -68,16 +68,16 @@ fun headingAnnotated(title: String): AnnotatedString {
         if (prefix.isNotEmpty()) {
             append(prefix)
             append("\n")
-            addStyle(SpanStyle(fontSize = 26.sp), 0, prefix.length)
-            addStyle(ParagraphStyle(lineHeight = 36.sp), 0, prefix.length + 1)
+            addStyle(SpanStyle(fontSize = prefixSp.sp), 0, prefix.length)
+            addStyle(ParagraphStyle(lineHeight = prefixLine), 0, prefix.length + 1)
             val start = length
             append(main)
-            addStyle(SpanStyle(fontSize = 34.sp), start, length)
-            addStyle(ParagraphStyle(lineHeight = 46.sp), start, length)
+            addStyle(SpanStyle(fontSize = mainSp.sp), start, length)
+            addStyle(ParagraphStyle(lineHeight = mainLine), start, length)
         } else {
             append(main)
-            addStyle(SpanStyle(fontSize = 34.sp), 0, length)
-            addStyle(ParagraphStyle(lineHeight = 46.sp), 0, length)
+            addStyle(SpanStyle(fontSize = mainSp.sp), 0, length)
+            addStyle(ParagraphStyle(lineHeight = mainLine), 0, length)
         }
     }
 }
@@ -95,11 +95,12 @@ fun paginateChapters(
     headingStyle: TextStyle = ReaderHeadingStyle,
     bodyInsetPx: Int = 0,
     titleGapPx: Int = 0,
+    bodyFontSizeSp: Int = 24,
 ): List<ReaderPage> {
     if (widthPx <= 0 || heightPx <= 0) return emptyList()
     val pages = mutableListOf<ReaderPage>()
     chapters.forEachIndexed { chapterIndex, chapter ->
-        val heading = headingAnnotated(chapter.title)
+        val heading = headingAnnotated(chapter.title, bodyFontSizeSp)
         val headingHeight = measurer.measure(
             heading, headingStyle, constraints = Constraints(maxWidth = widthPx)
         ).size.height

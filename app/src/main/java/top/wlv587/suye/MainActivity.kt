@@ -16,12 +16,15 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -32,6 +35,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.MaterialTheme
@@ -56,27 +60,34 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import kotlinx.coroutines.delay
 import top.wlv587.suye.library.BookMeta
 import top.wlv587.suye.library.LibraryStore
-import top.wlv587.suye.reader.ReaderBodyInset
-import top.wlv587.suye.reader.ReaderBodyStyle
 import top.wlv587.suye.reader.ReaderColors
-import top.wlv587.suye.reader.ReaderHeadingStyle
 import top.wlv587.suye.reader.ReaderMutedStyle
-import top.wlv587.suye.reader.ReaderTitleGap
+import top.wlv587.suye.reader.TypographySettings
+import top.wlv587.suye.reader.bodyInsetDp
+import top.wlv587.suye.reader.bodyStyle
+import top.wlv587.suye.reader.headingStyle
+import top.wlv587.suye.reader.loadTypography
 import top.wlv587.suye.reader.paginateChapters
+import top.wlv587.suye.reader.saveTypography
+import top.wlv587.suye.reader.titleGapDp
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -187,8 +198,11 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
     val chapters = remember(book.id) {
         runCatching { store.readChapters(book.id) }.getOrDefault(emptyList())
     }
+    val context = LocalContext.current
     val measurer = rememberTextMeasurer()
     var pageIndex by remember(book.id) { mutableIntStateOf(0) }
+    var settings by remember { mutableStateOf(loadTypography(context)) }
+    var panelOpen by remember { mutableStateOf(false) }
     val view = LocalView.current
     DisposableEffect(Unit) {
         val window = (view.context as? Activity)?.window
@@ -218,18 +232,23 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
                 .weight(1f)
         ) {
             val density = LocalDensity.current
-            val widthPx = constraints.maxWidth - with(density) { 56.dp.roundToPx() }
+            val bodyStyle = settings.bodyStyle()
+            val headingStyle = settings.headingStyle()
+            val bodyInset = settings.bodyInsetDp()
+            val titleGap = settings.titleGapDp()
+            val widthPx = constraints.maxWidth - with(density) { (settings.marginDp * 2).dp.roundToPx() }
             val heightPx = constraints.maxHeight - with(density) { (84 + 44).dp.roundToPx() }
-            val pages = remember(chapters, widthPx, heightPx) {
+            val pages = remember(chapters, widthPx, heightPx, settings) {
                 paginateChapters(
                     chapters = chapters,
                     measurer = measurer,
                     widthPx = widthPx,
                     heightPx = heightPx,
-                    bodyStyle = ReaderBodyStyle,
-                    headingStyle = ReaderHeadingStyle,
-                    bodyInsetPx = with(density) { ReaderBodyInset.roundToPx() },
-                    titleGapPx = with(density) { ReaderTitleGap.roundToPx() },
+                    bodyStyle = bodyStyle,
+                    headingStyle = headingStyle,
+                    bodyInsetPx = with(density) { bodyInset.roundToPx() },
+                    titleGapPx = with(density) { titleGap.roundToPx() },
+                    bodyFontSizeSp = settings.fontSizeSp,
                 )
             }
             val index = if (pages.isEmpty()) 0 else pageIndex.coerceIn(0, pages.lastIndex)
@@ -240,7 +259,7 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(start = 28.dp, end = 28.dp, top = 84.dp, bottom = 44.dp)
+                    .padding(start = settings.marginDp.dp, end = settings.marginDp.dp, top = 84.dp, bottom = 44.dp)
                     .testTag("reader_content")
                     .draggable(
                         state = rememberDraggableState { delta -> dragTotal.floatValue += delta },
@@ -254,26 +273,26 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
                     )
             ) {
                 if (pages.isEmpty()) {
-                    Text("没有可显示的内容", style = ReaderBodyStyle)
+                    Text("没有可显示的内容", style = bodyStyle)
                 } else {
                     val page = pages[index]
                     Column(modifier = Modifier.fillMaxSize()) {
                         if (page.heading != null) {
                             Text(
                                 text = page.heading,
-                                style = ReaderHeadingStyle,
+                                style = headingStyle,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .testTag("reader_heading")
                             )
-                            Spacer(Modifier.height(ReaderTitleGap))
+                            Spacer(Modifier.height(titleGap))
                         }
                         Text(
                             text = page.text,
-                            style = ReaderBodyStyle,
+                            style = bodyStyle,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(start = ReaderBodyInset)
+                                .padding(start = bodyInset)
                                 .testTag("reader_page")
                         )
                     }
@@ -285,7 +304,13 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
                                 .testTag("reader_prev")
                                 .clickable(interactionSource = null, indication = null) { turnTo(index - 1) }
                         )
-                        Spacer(Modifier.weight(1f).fillMaxHeight())
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .testTag("reader_menu")
+                                .pointerInput(Unit) { detectTapGestures { panelOpen = true } }
+                        )
                         Box(
                             modifier = Modifier
                                 .weight(1f)
@@ -316,7 +341,120 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
                 Spacer(Modifier.width(6.dp))
                 BatteryIcon(level = rememberBatteryLevel(), color = ReaderColors.muted)
             }
+            if (panelOpen) {
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .background(Color(0x55000000))
+                        .clickable(interactionSource = null, indication = null) { panelOpen = false }
+                        .testTag("typo_scrim")
+                )
+                TypographyPanel(
+                    settings = settings,
+                    onChange = { updated ->
+                        settings = updated
+                        saveTypography(context, updated)
+                    },
+                    onClose = { panelOpen = false },
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                )
+            }
         }
+    }
+}
+
+@Composable
+private fun TypographyPanel(
+    settings: TypographySettings,
+    onChange: (TypographySettings) -> Unit,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("typography_panel"),
+        color = Color(0xFFF6F1DE),
+        shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
+        shadowElevation = 12.dp,
+    ) {
+        Column(modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 24.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = "排版设置",
+                    color = ReaderColors.ink,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f)
+                )
+                PanelButton("完成", "typo_close", onClose)
+            }
+            Spacer(Modifier.height(4.dp))
+            PanelRow("字体") {
+                PanelButton(settings.font.label, "typo_font") { onChange(settings.nextFont()) }
+            }
+            PanelRow("字号") {
+                PanelButton("A-", "typo_size_dec") { onChange(settings.stepSize(-1)) }
+                PanelValue(settings.fontSizeSp.toString(), "typo_size_value")
+                PanelButton("A+", "typo_size_inc") { onChange(settings.stepSize(1)) }
+            }
+            PanelRow("行距") {
+                PanelButton("−", "typo_lineheight_dec") { onChange(settings.stepLineHeight(-1)) }
+                PanelValue(settings.lineHeightLabel, "typo_lineheight_value")
+                PanelButton("+", "typo_lineheight_inc") { onChange(settings.stepLineHeight(1)) }
+            }
+            PanelRow("边距") {
+                PanelButton("−", "typo_margin_dec") { onChange(settings.stepMargin(-1)) }
+                PanelValue(settings.marginDp.toString(), "typo_margin_value")
+                PanelButton("+", "typo_margin_inc") { onChange(settings.stepMargin(1)) }
+            }
+            PanelRow("对齐") {
+                PanelButton(settings.align.label, "typo_align_toggle") { onChange(settings.nextAlign()) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PanelRow(label: String, controls: @Composable RowScope.() -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label, color = ReaderColors.muted, fontSize = 14.sp, modifier = Modifier.weight(1f))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            content = controls
+        )
+    }
+}
+
+@Composable
+private fun PanelValue(value: String, tag: String) {
+    Text(
+        text = value,
+        color = ReaderColors.ink,
+        fontSize = 15.sp,
+        textAlign = TextAlign.Center,
+        modifier = Modifier
+            .width(44.dp)
+            .testTag(tag)
+    )
+}
+
+@Composable
+private fun PanelButton(label: String, tag: String, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .testTag(tag)
+            .background(Color(0xFFE7E0C8), RoundedCornerShape(8.dp))
+            .clickable(interactionSource = null, indication = null, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 7.dp)
+    ) {
+        Text(label, color = ReaderColors.ink, fontSize = 14.sp)
     }
 }
 
