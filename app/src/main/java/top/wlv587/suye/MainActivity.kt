@@ -15,6 +15,8 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
@@ -57,6 +59,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Alignment
@@ -69,6 +72,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -78,9 +82,11 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
@@ -88,6 +94,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import top.wlv587.suye.library.BookMeta
 import top.wlv587.suye.library.LibraryStore
@@ -230,6 +237,13 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
     var settings by remember { mutableStateOf(loadTypography(context)) }
     var theme by remember { mutableStateOf(ReaderTheme.load(context)) }
     var panel by remember { mutableStateOf(ReaderPanel.NONE) }
+    // 翻页动画（横向滑动式）：当前页与相邻页始终相隔一整页宽。
+    // 拖动时两页跟随手指；松手或点击后用 spring 把两页一起滑到位，动画结束后才提交 pageIndex。
+    val scope = rememberCoroutineScope()
+    val animOffset = remember { Animatable(0f) }
+    var animBase by remember { mutableIntStateOf(-1) }
+    var animTarget by remember { mutableIntStateOf(-1) }
+    var dragDelta by remember { mutableFloatStateOf(0f) }
     val imageCache = remember(book.id) { mutableStateMapOf<String, ImageBitmap>() }
     val chapters: List<ReaderChapter> = remember(book.id, format, settings.fontSizeSp) {
         when (format) {
@@ -306,8 +320,57 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
                 }
             }
             val dragThreshold = with(density) { 56.dp.toPx() }
-            val dragTotal = remember { mutableFloatStateOf(0f) }
-            val turnTo: (Int) -> Unit = { target -> pageIndex = target.coerceIn(0, pages.lastIndex) }
+            val turnWidthPx = constraints.maxWidth
+            val turning = animBase >= 0
+            val turnTo: (Int) -> Unit = { target ->
+                val clamped = target.coerceIn(0, pages.lastIndex)
+                if (!turning && pages.isNotEmpty() && clamped != index) {
+                    val from = index
+                    val step = (clamped - from).toFloat()
+                    scope.launch {
+                        animOffset.snapTo(0f)
+                        animBase = from
+                        animTarget = clamped
+                        animOffset.animateTo(-step * turnWidthPx, spring(dampingRatio = 0.85f, stiffness = 420f))
+                        pageIndex = clamped
+                        animBase = -1
+                        animTarget = -1
+                        animOffset.snapTo(0f)
+                    }
+                }
+            }
+            val releaseDrag: () -> Unit = {
+                val delta = dragDelta
+                if (!turning && pages.isNotEmpty()) {
+                    val clamped = when {
+                        delta <= -dragThreshold -> (index + 1).coerceAtMost(pages.lastIndex)
+                        delta >= dragThreshold -> (index - 1).coerceAtLeast(0)
+                        else -> index
+                    }
+                    if (clamped != index) {
+                        val step = (clamped - index).toFloat()
+                        scope.launch {
+                            animOffset.snapTo(delta)
+                            dragDelta = 0f
+                            animBase = index
+                            animTarget = clamped
+                            animOffset.animateTo(-step * turnWidthPx, spring(dampingRatio = 0.85f, stiffness = 420f))
+                            pageIndex = clamped
+                            animBase = -1
+                            animTarget = -1
+                            animOffset.snapTo(0f)
+                        }
+                    } else {
+                        scope.launch {
+                            animOffset.snapTo(delta)
+                            dragDelta = 0f
+                            animOffset.animateTo(0f, spring(dampingRatio = 0.85f, stiffness = 420f))
+                        }
+                    }
+                } else {
+                    dragDelta = 0f
+                }
+            }
 
             Box(
                 modifier = Modifier
@@ -315,54 +378,119 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
                     .padding(start = settings.marginDp.dp, end = settings.marginDp.dp, top = 84.dp, bottom = 44.dp)
                     .testTag("reader_content")
                     .draggable(
-                        state = rememberDraggableState { delta -> dragTotal.floatValue += delta },
+                        state = rememberDraggableState { delta ->
+                            if (!turning) dragDelta += delta
+                        },
                         orientation = Orientation.Horizontal,
-                        onDragStarted = { dragTotal.floatValue = 0f },
-                        onDragStopped = { _ ->
-                            if (dragTotal.floatValue <= -dragThreshold) turnTo(index + 1)
-                            else if (dragTotal.floatValue >= dragThreshold) turnTo(index - 1)
-                            dragTotal.floatValue = 0f
-                        }
+                        onDragStarted = { dragDelta = 0f },
+                        onDragStopped = { releaseDrag() }
                     )
             ) {
                 if (pages.isEmpty()) {
                     Text("没有可显示的内容", style = bodyStyle)
                 } else {
-                    val page = pages[index]
-                    Column(modifier = Modifier.fillMaxSize()) {
-                        page.heading?.let {
-                            Text(
-                                text = it,
-                                style = headingStyle,
+                    val currentPage = pages[index]
+                    val neighbor = when {
+                        !turning && dragDelta < 0f -> pages.getOrNull(index + 1)
+                        !turning && dragDelta > 0f -> pages.getOrNull(index - 1)
+                        else -> null
+                    }
+                    when {
+                        turning -> {
+                            // 动画中：旧页（animBase）在左/右，新页（animTarget）紧随其后，两页同步平移。
+                            val basePage = pages[animBase]
+                            val targetPage = pages[animTarget]
+                            val step = (animTarget - animBase).toFloat()
+                            Box(
                                 modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("reader_heading")
-                            )
-                            Spacer(Modifier.height(titleGap))
-                        }
-                        page.items.forEach { item ->
-                            when (item) {
-                                is PageItem.Text -> Text(
-                                    text = item.text,
-                                    style = bodyStyle,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(start = bodyInset)
-                                        .testTag("reader_page")
-                                )
-                                is PageItem.Image -> EpubImage(
+                                    .fillMaxSize()
+                                    .testTag("reader_turn_from")
+                                    .graphicsLayer { translationX = animOffset.value }
+                            ) {
+                                PageContent(
+                                    page = basePage,
                                     book = book,
                                     store = store,
-                                    src = item.src,
-                                    alt = item.alt,
-                                    widthPx = item.widthPx,
-                                    heightPx = item.heightPx,
-                                    background = theme.panel,
-                                    contentColor = theme.muted,
-                                    cache = imageCache,
-                                    modifier = Modifier.fillMaxWidth(),
+                                    bodyStyle = bodyStyle,
+                                    headingStyle = headingStyle,
+                                    bodyInset = bodyInset,
+                                    titleGap = titleGap,
+                                    theme = theme,
+                                    imageCache = imageCache,
                                 )
                             }
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .testTag("reader_turn_to")
+                                    .graphicsLayer { translationX = animOffset.value + step * turnWidthPx }
+                            ) {
+                                PageContent(
+                                    page = targetPage,
+                                    book = book,
+                                    store = store,
+                                    bodyStyle = bodyStyle,
+                                    headingStyle = headingStyle,
+                                    bodyInset = bodyInset,
+                                    titleGap = titleGap,
+                                    theme = theme,
+                                    imageCache = imageCache,
+                                )
+                            }
+                        }
+                        neighbor != null -> {
+                            // 拖动中：当前页跟随手指，相邻页从另一侧滑入。
+                            val sign = if (dragDelta < 0f) 1f else -1f
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .testTag("reader_turn_to")
+                                    .graphicsLayer { translationX = dragDelta + sign * turnWidthPx }
+                            ) {
+                                PageContent(
+                                    page = neighbor,
+                                    book = book,
+                                    store = store,
+                                    bodyStyle = bodyStyle,
+                                    headingStyle = headingStyle,
+                                    bodyInset = bodyInset,
+                                    titleGap = titleGap,
+                                    theme = theme,
+                                    imageCache = imageCache,
+                                )
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .testTag("reader_turn_from")
+                                    .graphicsLayer { translationX = dragDelta }
+                            ) {
+                                PageContent(
+                                    page = currentPage,
+                                    book = book,
+                                    store = store,
+                                    bodyStyle = bodyStyle,
+                                    headingStyle = headingStyle,
+                                    bodyInset = bodyInset,
+                                    titleGap = titleGap,
+                                    theme = theme,
+                                    imageCache = imageCache,
+                                )
+                            }
+                        }
+                        else -> {
+                            PageContent(
+                                page = currentPage,
+                                book = book,
+                                store = store,
+                                bodyStyle = bodyStyle,
+                                headingStyle = headingStyle,
+                                bodyInset = bodyInset,
+                                titleGap = titleGap,
+                                theme = theme,
+                                imageCache = imageCache,
+                                modifier = Modifier.graphicsLayer { translationX = animOffset.value },
+                            )
                         }
                     }
                     Row(modifier = Modifier.matchParentSize()) {
@@ -787,6 +915,58 @@ private fun BatteryIcon(level: Int, color: Color) {
                 topLeft = Offset(inset, inset),
                 size = Size(fillWidth, size.height - inset * 2)
             )
+        }
+    }
+}
+
+/** 一页的内容（章首标题 + 文本段落 + 插图），供翻页动画的旧页/新页复用。 */
+@Composable
+private fun PageContent(
+    page: ReaderPage,
+    book: BookMeta,
+    store: LibraryStore,
+    bodyStyle: TextStyle,
+    headingStyle: TextStyle,
+    bodyInset: Dp,
+    titleGap: Dp,
+    theme: ReaderTheme,
+    imageCache: SnapshotStateMap<String, ImageBitmap>,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier.fillMaxSize()) {
+        page.heading?.let {
+            Text(
+                text = it,
+                style = headingStyle,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("reader_heading")
+            )
+            Spacer(Modifier.height(titleGap))
+        }
+        page.items.forEach { item ->
+            when (item) {
+                is PageItem.Text -> Text(
+                    text = item.text,
+                    style = bodyStyle,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = bodyInset)
+                        .testTag("reader_page")
+                )
+                is PageItem.Image -> EpubImage(
+                    book = book,
+                    store = store,
+                    src = item.src,
+                    alt = item.alt,
+                    widthPx = item.widthPx,
+                    heightPx = item.heightPx,
+                    background = theme.panel,
+                    contentColor = theme.muted,
+                    cache = imageCache,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
         }
     }
 }
