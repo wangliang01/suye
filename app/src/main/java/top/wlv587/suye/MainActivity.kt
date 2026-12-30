@@ -9,17 +9,20 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.MaterialTheme
@@ -30,6 +33,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -37,12 +42,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import top.wlv587.suye.library.BookMeta
 import top.wlv587.suye.library.LibraryStore
+import top.wlv587.suye.reader.ReaderTextStyle
+import top.wlv587.suye.reader.paginateChapters
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -151,7 +160,8 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
     val chapters = remember(book.id) {
         runCatching { store.readChapters(book.id) }.getOrDefault(emptyList())
     }
-    val first = chapters.firstOrNull()
+    val measurer = rememberTextMeasurer()
+    var pageIndex by remember(book.id) { mutableIntStateOf(0) }
 
     Scaffold(
         topBar = {
@@ -165,30 +175,65 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
             )
         }
     ) { innerPadding ->
-        Column(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 16.dp)
-                .testTag("reader_content")
         ) {
-            if (first != null) {
-                Text(
-                    text = first.title,
-                    style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.testTag("reader_chapter_title")
-                )
-                Spacer(Modifier.height(12.dp))
-                first.paragraphs.forEach { paragraph ->
-                    Text(
-                        text = paragraph.text,
-                        style = MaterialTheme.typography.bodyLarge,
-                        modifier = Modifier.padding(vertical = 6.dp)
-                    )
-                }
-            } else {
+            val widthPx = constraints.maxWidth
+            val heightPx = constraints.maxHeight
+            val pages = remember(chapters, widthPx, heightPx) {
+                paginateChapters(chapters, measurer, widthPx, heightPx)
+            }
+            if (pages.isEmpty()) {
                 Text("没有可显示的内容")
+            } else {
+                val index = pageIndex.coerceIn(0, pages.lastIndex)
+                val dragThreshold = with(LocalDensity.current) { 56.dp.toPx() }
+                val dragTotal = remember { mutableFloatStateOf(0f) }
+                val turnTo: (Int) -> Unit = { target -> pageIndex = target.coerceIn(0, pages.lastIndex) }
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .testTag("reader_content")
+                        .draggable(
+                            state = rememberDraggableState { delta -> dragTotal.floatValue += delta },
+                            orientation = Orientation.Horizontal,
+                            onDragStarted = { dragTotal.floatValue = 0f },
+                            onDragStopped = { _ ->
+                                if (dragTotal.floatValue <= -dragThreshold) turnTo(index + 1)
+                                else if (dragTotal.floatValue >= dragThreshold) turnTo(index - 1)
+                                dragTotal.floatValue = 0f
+                            }
+                        )
+                ) {
+                    Text(
+                        text = pages[index].text,
+                        style = ReaderTextStyle,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .testTag("reader_page")
+                    )
+                    Row(modifier = Modifier.matchParentSize()) {
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .testTag("reader_prev")
+                                .clickable(interactionSource = null, indication = null) { turnTo(index - 1) }
+                        )
+                        Spacer(Modifier.weight(1f).fillMaxHeight())
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .testTag("reader_next")
+                                .clickable(interactionSource = null, indication = null) { turnTo(index + 1) }
+                        )
+                    }
+                }
             }
         }
     }

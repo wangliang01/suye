@@ -10,8 +10,9 @@ fn parses_utf8_sample_into_three_chapters() {
     assert_eq!(chapters[0].title, "第一章 清晨");
     assert_eq!(chapters[1].title, "第二章 午后");
     assert_eq!(chapters[2].title, "第三章 夜晚");
-    assert_eq!(chapters[0].paragraphs.len(), 2);
+    assert_eq!(chapters[0].paragraphs.len(), 8);
     assert!(chapters[0].paragraphs[0].text.starts_with("清晨的阳光照进窗台"));
+    assert_eq!(chapters[1].paragraphs.len(), 5);
     assert_eq!(chapters[2].paragraphs.len(), 3);
     assert!(chapters[2].paragraphs[1].text.contains("不需要弹窗、广告和登录"));
 }

@@ -5,8 +5,9 @@
 ## 当前状态（2026-12-30）
 
 - 已就绪：git + GitHub 公开仓库（wangliang01/suye）、Android Compose 骨架、验证环境（AVD `suye_api33` + `.agent/skills/verify-suye`）。
-- T1 完成（issue #2）：Rust core（`suye-core`，UniFFI 0.33）解析 TXT（编码识别 + 章节切分）→ Kotlin 经 UniFFI 调用 → 系统文件选择器导入 → 书架列表 → 阅读页显示第一章；书库持久化（`filesDir/library/<id>/`）。
-- 下一步：ticket #3（T2 阅读页分页与翻页）；frontier 查询见 GitHub Issues（blocked_by=0）。
+- T1 完成（issue #2）：Rust core（`suye-core`，UniFFI 0.33）解析 TXT（编码识别 + 章节切分）→ Kotlin 经 UniFFI 调用 → 系统文件选择器导入 → 书架列表 → 阅读页；书库持久化（`filesDir/library/<id>/`）。
+- T2 完成（issue #3）：阅读页按屏幕可用宽高用 Compose `TextMeasurer` 分页（`reader/Pagination.kt`），点击左右 1/3 或左右滑动翻页（阈值 56dp），可跨章；句柄 `reader_content`/`reader_page`/`reader_next`/`reader_prev`/`reader_back`。
+- 下一步：frontier 见 GitHub Issues（blocked_by=0，当前 T3–T7 就绪）；按顺序先做 #4（T3 排版设置）。
 
 ## 技术基线
 
