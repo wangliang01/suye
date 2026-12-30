@@ -82,16 +82,20 @@ import androidx.core.view.WindowInsetsControllerCompat
 import kotlinx.coroutines.delay
 import top.wlv587.suye.library.BookMeta
 import top.wlv587.suye.library.LibraryStore
+import top.wlv587.suye.reader.Bookmark
 import top.wlv587.suye.reader.ReadingProgress
 import top.wlv587.suye.reader.ReaderMutedStyle
+import top.wlv587.suye.reader.ReaderPage
 import top.wlv587.suye.reader.ReaderTheme
 import top.wlv587.suye.reader.TypographySettings
 import top.wlv587.suye.reader.bodyInsetDp
 import top.wlv587.suye.reader.bodyStyle
 import top.wlv587.suye.reader.headingStyle
+import top.wlv587.suye.reader.loadBookmarks
 import top.wlv587.suye.reader.loadProgress
 import top.wlv587.suye.reader.loadTypography
 import top.wlv587.suye.reader.paginateChapters
+import top.wlv587.suye.reader.saveBookmarks
 import top.wlv587.suye.reader.resolvePageIndex
 import top.wlv587.suye.reader.saveProgress
 import top.wlv587.suye.reader.saveTypography
@@ -202,7 +206,7 @@ fun BookshelfScreen(
     }
 }
 
-private enum class ReaderPanel { NONE, SETTINGS, TOC }
+private enum class ReaderPanel { NONE, SETTINGS, TOC, BOOKMARKS }
 
 @Composable
 fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
@@ -213,6 +217,7 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
     val measurer = rememberTextMeasurer()
     var pageIndex by remember(book.id) { mutableIntStateOf(-1) }
     val savedProgress = remember(book.id) { loadProgress(context, book.id) }
+    var bookmarks by remember(book.id) { mutableStateOf(loadBookmarks(context, book.id)) }
     var settings by remember { mutableStateOf(loadTypography(context)) }
     var theme by remember { mutableStateOf(ReaderTheme.load(context)) }
     var panel by remember { mutableStateOf(ReaderPanel.NONE) }
@@ -385,6 +390,7 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
                             ReaderTheme.save(context, updated)
                         },
                         onOpenToc = { panel = ReaderPanel.TOC },
+                        onOpenBookmarks = { panel = ReaderPanel.BOOKMARKS },
                         onClose = { panel = ReaderPanel.NONE },
                         modifier = Modifier.align(Alignment.BottomCenter),
                     )
@@ -396,6 +402,40 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
                             val target = pages.indexOfFirst { it.chapterIndex == chapterIdx }
                             if (target >= 0) pageIndex = target
                             panel = ReaderPanel.NONE
+                        },
+                        onClose = { panel = ReaderPanel.NONE },
+                        modifier = Modifier.align(Alignment.BottomCenter),
+                    )
+                    ReaderPanel.BOOKMARKS -> BookmarkPanel(
+                        bookmarks = bookmarks,
+                        chapters = chapters,
+                        pages = pages,
+                        pageIndex = index,
+                        theme = theme,
+                        onToggleCurrent = {
+                            val page = pages.getOrNull(index)
+                            if (page != null) {
+                                val existing = bookmarks.indexOfFirst {
+                                    resolvePageIndex(pages, ReadingProgress(it.chapterIndex, it.offset)) == index
+                                }
+                                val updated = if (existing >= 0) {
+                                    bookmarks.filterIndexed { i, _ -> i != existing }
+                                } else {
+                                    (bookmarks + Bookmark(page.chapterIndex, page.startOffset))
+                                        .sortedWith(compareBy({ it.chapterIndex }, { it.offset }))
+                                }
+                                bookmarks = updated
+                                saveBookmarks(context, book.id, updated)
+                            }
+                        },
+                        onSelect = { mark ->
+                            pageIndex = resolvePageIndex(pages, ReadingProgress(mark.chapterIndex, mark.offset))
+                            panel = ReaderPanel.NONE
+                        },
+                        onDelete = { i ->
+                            val updated = bookmarks.filterIndexed { j, _ -> j != i }
+                            bookmarks = updated
+                            saveBookmarks(context, book.id, updated)
                         },
                         onClose = { panel = ReaderPanel.NONE },
                         modifier = Modifier.align(Alignment.BottomCenter),
@@ -414,6 +454,7 @@ private fun TypographyPanel(
     onChange: (TypographySettings) -> Unit,
     onThemeChange: (ReaderTheme) -> Unit,
     onOpenToc: () -> Unit,
+    onOpenBookmarks: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -434,6 +475,8 @@ private fun TypographyPanel(
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f)
                 )
+                PanelButton("书签", "bookmark_button", theme, onClick = onOpenBookmarks)
+                Spacer(Modifier.width(8.dp))
                 PanelButton("目录", "toc_button", theme, onClick = onOpenToc)
                 Spacer(Modifier.width(8.dp))
                 PanelButton("完成", "typo_close", theme, onClick = onClose)
@@ -513,6 +556,89 @@ private fun TocPanel(
                             .clickable(interactionSource = null, indication = null) { onSelect(i) }
                             .padding(vertical = 14.dp)
                     )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BookmarkPanel(
+    bookmarks: List<Bookmark>,
+    chapters: List<Chapter>,
+    pages: List<ReaderPage>,
+    pageIndex: Int,
+    theme: ReaderTheme,
+    onToggleCurrent: () -> Unit,
+    onSelect: (Bookmark) -> Unit,
+    onDelete: (Int) -> Unit,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val marked = bookmarks.any {
+        resolvePageIndex(pages, ReadingProgress(it.chapterIndex, it.offset)) == pageIndex
+    }
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("bookmark_panel"),
+        color = theme.panel,
+        shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
+        shadowElevation = 12.dp,
+    ) {
+        Column(modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = "书签",
+                    color = theme.ink,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f)
+                )
+                PanelButton(
+                    label = if (marked) "取消当前页" else "添加当前页",
+                    tag = "bookmark_toggle",
+                    theme = theme,
+                    onClick = onToggleCurrent,
+                )
+                Spacer(Modifier.width(8.dp))
+                PanelButton("完成", "bookmark_close", theme, onClick = onClose)
+            }
+            Spacer(Modifier.height(4.dp))
+            if (bookmarks.isEmpty()) {
+                Text(
+                    text = "还没有书签",
+                    color = theme.muted,
+                    fontSize = 14.sp,
+                    modifier = Modifier.padding(vertical = 20.dp),
+                )
+            } else {
+                LazyColumn(modifier = Modifier.heightIn(max = 480.dp)) {
+                    itemsIndexed(bookmarks) { i, mark ->
+                        val target = resolvePageIndex(pages, ReadingProgress(mark.chapterIndex, mark.offset))
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("bookmark_item_$i")
+                                .clickable(interactionSource = null, indication = null) { onSelect(mark) }
+                                .padding(vertical = 8.dp)
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = chapters.getOrNull(mark.chapterIndex)?.title ?: "",
+                                    color = theme.ink,
+                                    fontSize = 15.sp,
+                                )
+                                Text(
+                                    text = "第 ${target + 1} 页",
+                                    color = theme.muted,
+                                    fontSize = 12.sp,
+                                )
+                            }
+                            PanelButton("删除", "bookmark_delete_$i", theme) { onDelete(i) }
+                        }
+                    }
                 }
             }
         }

@@ -1,31 +1,39 @@
 # 书签
 
-在阅读页添加/删除书签，并在书签列表里跳回书签位置。
+在阅读页添加/删除书签，并在书签列表里跳回书签位置；书签本地持久化，重启保留。
 
 ## Sub-features
 
-- `bookmark-add` 当前页添加书签。
-- `bookmark-list` 打开书签列表。
-- `bookmark-jump` 点书签跳到对应位置。
-- `bookmark-remove` 删除书签。
+- `bookmark-add` 当前页添加书签（`bookmark_toggle`，已是书签时变「取消当前页」）。
+- `bookmark-list` 书签面板列出全部书签（章节标题 + 当前分页下的页码）。
+- `bookmark-jump` 点书签条目跳到对应页并关闭面板。
+- `bookmark-remove` 每条书签右侧「删除」，或对当前页点「取消当前页」。
 
 ## How to get to it (user POV)
 
-- 阅读页 → 菜单 → 添加书签 / 书签列表。
+- 阅读页点中间 1/3 → 排版面板 → 右上「书签」→ 书签面板。
+- 面板右上「添加当前页 / 取消当前页」；条目点击跳转，行尾「删除」。
 
 ## Driving it with adb
 
 Preconditions:
 
-- 已导入样例书并进入阅读页。
+- 已导入样例书（`verification/fixtures/sample.txt`，默认版式 8 页）并进入阅读页。
 
-- **添加书签。** 阅读页菜单 → `suye-verify.sh tap-id bookmark_add`。期望：出现「已添加书签」提示或书签标记。
-- **书签列表。** `suye-verify.sh tap-id bookmark_list`。期望：列表出现该书签条目（章节/位置/摘要）。
-- **跳转。** 翻到别页 → 打开书签列表 → `suye-verify.sh tap-text <书签条目>` → 正文回到书签页。
-- **删除。** 书签列表删除该书签 → 条目消失。
-- **Proof。** 书签列表截图 + `ui.xml` 放 `verification/evidence/bookmarks/`。
+Stable handles: `bookmark_button`（排版面板里的书签按钮）、`bookmark_panel`、`bookmark_toggle`（子文本「添加当前页」/「取消当前页」）、`bookmark_close`、`bookmark_item_<i>`（子文本为章节标题与「第 N 页」）、`bookmark_delete_<i>`。
+
+- **打开书签面板。** `tap-id reader_menu` → `tap-id bookmark_button`。空态：文本「还没有书签」，`bookmark_toggle` 子文本「添加当前页」。
+- **添加当前页。** 1/8 页 `tap-id bookmark_toggle`。期望：`bookmark_item_0` 出现，子文本「第一章 清晨」「第 1 页」；toggle 变「取消当前页」；`run-as cat shared_prefs/reader_bookmarks.xml` 为 `<string name="<bookId>">0:0</string>`。
+- **再添一条。** `tap-id bookmark_close` → `tap-id reader_next` ×2（3/8）→ 重开面板 → `tap-id bookmark_toggle`。期望两项「第 1 页」「第 3 页」，prefs `0:0;0:273`（按章节/偏移排序）。
+- **跳转。** `tap-id bookmark_item_0`。期望：面板关闭，`reader_page_indicator` = `1/8`。
+- **删除。** 重开面板 → `tap-id bookmark_delete_1`。期望：只剩「第 1 页」一项，prefs `0:0`。
+- **重启保留。** `am force-stop top.wlv587.suye` → `launch` → `tap-text sample` → 重开面板：条目仍在（09-after-restart.png 与 04-bookmark-added-1.png 字节一致）。
+- **取消当前页。** 在书签页对 `bookmark_toggle` 点一次：条目消失、回到「还没有书签」、toggle 变回「添加当前页」，prefs 值为空串。
+- **Proof。** 过程 dump/截图放 `verification/evidence/bookmarks/run-001/`（01–10 + 标准 `screenshot.png`/`ui.xml`/`logcat.txt`/`metrics.txt`）。
 
 ## Gotchas
 
-- 未实现（2026-12-30 骨架阶段）。
-- 书签跳转后要核对正文文本与添加时一致。
+- `PanelButton` 是 Box+Text：节点自身 `text` 为空，按钮文案在子 TextView 上；判断文案用 grep `text="添加当前页"` 等。
+- 书签存 `章节:章节正文字符偏移`（`reader/Bookmarks.kt`，prefs `reader_bookmarks`，key=bookId）；跳转与「当前页是否已加书签」都经 `resolvePageIndex` 映射，重新分页后仍落在最近页。
+- 删除 prefs 文件后同一进程有实例缓存，需 `am force-stop` 才生效（同进度）。
+- 样例书三章中第一章占 1–4 页，所以 1/8 与 3/8 两个书签的章节标题都是「第一章 清晨」。
