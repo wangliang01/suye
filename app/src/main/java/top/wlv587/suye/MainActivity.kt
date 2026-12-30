@@ -3,6 +3,7 @@ package top.wlv587.suye
 import android.app.Activity
 import android.content.Intent
 import android.content.IntentFilter
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.BatteryManager
 import android.os.Bundle
@@ -13,6 +14,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
@@ -51,10 +53,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -62,8 +66,11 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
@@ -79,11 +86,15 @@ import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import top.wlv587.suye.library.BookMeta
 import top.wlv587.suye.library.LibraryStore
 import top.wlv587.suye.reader.Bookmark
+import top.wlv587.suye.reader.PageItem
 import top.wlv587.suye.reader.ReadingProgress
+import top.wlv587.suye.reader.ReaderChapter
 import top.wlv587.suye.reader.ReaderMutedStyle
 import top.wlv587.suye.reader.ReaderPage
 import top.wlv587.suye.reader.ReaderTheme
@@ -95,12 +106,12 @@ import top.wlv587.suye.reader.loadBookmarks
 import top.wlv587.suye.reader.loadProgress
 import top.wlv587.suye.reader.loadTypography
 import top.wlv587.suye.reader.paginateChapters
-import top.wlv587.suye.reader.saveBookmarks
 import top.wlv587.suye.reader.resolvePageIndex
+import top.wlv587.suye.reader.saveBookmarks
 import top.wlv587.suye.reader.saveProgress
 import top.wlv587.suye.reader.saveTypography
 import top.wlv587.suye.reader.titleGapDp
-import uniffi.suye_core.Chapter
+import top.wlv587.suye.reader.toReaderChapter
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -127,7 +138,7 @@ fun SuyeApp(store: LibraryStore) {
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) {
-            runCatching { store.importTxt(uri) }
+            runCatching { store.importBook(uri) }
                 .onSuccess { book ->
                     books = store.listBooks()
                     Toast.makeText(context, "已导入：${book.title}", Toast.LENGTH_SHORT).show()
@@ -210,17 +221,27 @@ private enum class ReaderPanel { NONE, SETTINGS, TOC, BOOKMARKS }
 
 @Composable
 fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
-    val chapters = remember(book.id) {
-        runCatching { store.readChapters(book.id) }.getOrDefault(emptyList())
-    }
     val context = LocalContext.current
     val measurer = rememberTextMeasurer()
+    val format = remember(book.id) { store.bookFormat(book.id) }
     var pageIndex by remember(book.id) { mutableIntStateOf(-1) }
     val savedProgress = remember(book.id) { loadProgress(context, book.id) }
     var bookmarks by remember(book.id) { mutableStateOf(loadBookmarks(context, book.id)) }
     var settings by remember { mutableStateOf(loadTypography(context)) }
     var theme by remember { mutableStateOf(ReaderTheme.load(context)) }
     var panel by remember { mutableStateOf(ReaderPanel.NONE) }
+    val imageCache = remember(book.id) { mutableStateMapOf<String, ImageBitmap>() }
+    val chapters: List<ReaderChapter> = remember(book.id, format, settings.fontSizeSp) {
+        when (format) {
+            "epub" -> runCatching { store.readEpubBook(book.id) }.getOrNull()
+                ?.chapters
+                ?.map { it.toReaderChapter(rubyFontSizeSp = settings.fontSizeSp * 0.55f) }
+                ?: emptyList()
+            else -> runCatching { store.readChapters(book.id) }.getOrNull()
+                ?.map { it.toReaderChapter() }
+                ?: emptyList()
+        }
+    }
     val view = LocalView.current
     DisposableEffect(Unit) {
         val window = (view.context as? Activity)?.window
@@ -256,6 +277,10 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
             val titleGap = settings.titleGapDp()
             val widthPx = constraints.maxWidth - with(density) { (settings.marginDp * 2).dp.roundToPx() }
             val heightPx = constraints.maxHeight - with(density) { (84 + 44).dp.roundToPx() }
+            val dimCache = remember(book.id) { HashMap<String, Pair<Int, Int>>() }
+            val imageSize: (String) -> Pair<Int, Int>? = { src ->
+                dimCache[src] ?: store.epubImageSize(book.id, src)?.also { dimCache[src] = it }
+            }
             val pages = remember(chapters, widthPx, heightPx, settings) {
                 paginateChapters(
                     chapters = chapters,
@@ -267,6 +292,7 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
                     bodyInsetPx = with(density) { bodyInset.roundToPx() },
                     titleGapPx = with(density) { titleGap.roundToPx() },
                     bodyFontSizeSp = settings.fontSizeSp,
+                    imageSize = imageSize,
                 )
             }
             val index = if (pages.isEmpty()) 0 else {
@@ -304,9 +330,9 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
                 } else {
                     val page = pages[index]
                     Column(modifier = Modifier.fillMaxSize()) {
-                        if (page.heading != null) {
+                        page.heading?.let {
                             Text(
-                                text = page.heading,
+                                text = it,
                                 style = headingStyle,
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -314,14 +340,30 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
                             )
                             Spacer(Modifier.height(titleGap))
                         }
-                        Text(
-                            text = page.text,
-                            style = bodyStyle,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(start = bodyInset)
-                                .testTag("reader_page")
-                        )
+                        page.items.forEach { item ->
+                            when (item) {
+                                is PageItem.Text -> Text(
+                                    text = item.text,
+                                    style = bodyStyle,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(start = bodyInset)
+                                        .testTag("reader_page")
+                                )
+                                is PageItem.Image -> EpubImage(
+                                    book = book,
+                                    store = store,
+                                    src = item.src,
+                                    alt = item.alt,
+                                    widthPx = item.widthPx,
+                                    heightPx = item.heightPx,
+                                    background = theme.panel,
+                                    contentColor = theme.muted,
+                                    cache = imageCache,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
+                        }
                     }
                     Row(modifier = Modifier.matchParentSize()) {
                         Box(
@@ -516,7 +558,7 @@ private fun TypographyPanel(
 
 @Composable
 private fun TocPanel(
-    chapters: List<Chapter>,
+    chapters: List<ReaderChapter>,
     currentChapter: Int,
     theme: ReaderTheme,
     onSelect: (Int) -> Unit,
@@ -565,7 +607,7 @@ private fun TocPanel(
 @Composable
 private fun BookmarkPanel(
     bookmarks: List<Bookmark>,
-    chapters: List<Chapter>,
+    chapters: List<ReaderChapter>,
     pages: List<ReaderPage>,
     pageIndex: Int,
     theme: ReaderTheme,
@@ -745,6 +787,55 @@ private fun BatteryIcon(level: Int, color: Color) {
                 topLeft = Offset(inset, inset),
                 size = Size(fillWidth, size.height - inset * 2)
             )
+        }
+    }
+}
+
+/** EPUB 插图：按排版算好的显示尺寸渲染；解码走 IO 线程并按 src 缓存位图。 */
+@Composable
+private fun EpubImage(
+    book: BookMeta,
+    store: LibraryStore,
+    src: String,
+    alt: String,
+    widthPx: Int,
+    heightPx: Int,
+    background: Color,
+    contentColor: Color,
+    cache: SnapshotStateMap<String, ImageBitmap>,
+    modifier: Modifier = Modifier,
+) {
+    val density = LocalDensity.current
+    val bitmap = cache[src]
+    val sizeModifier = with(density) { Modifier.size(widthPx.toDp(), heightPx.toDp()) }
+    Box(modifier = modifier, contentAlignment = Alignment.Center) {
+        if (bitmap != null) {
+            Image(
+                bitmap = bitmap,
+                contentDescription = alt,
+                contentScale = ContentScale.Fit,
+                modifier = sizeModifier.testTag("reader_image"),
+            )
+        } else {
+            Box(
+                modifier = sizeModifier
+                    .background(background)
+                    .testTag("reader_image_loading"),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (alt.isNotEmpty()) {
+                    Text(
+                        text = alt,
+                        style = ReaderMutedStyle.copy(color = contentColor),
+                        modifier = Modifier.padding(8.dp),
+                    )
+                }
+            }
+            LaunchedEffect(src) {
+                val data = withContext(Dispatchers.IO) { store.readEpubImage(book.id, src) }
+                val bmp = data?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }?.asImageBitmap()
+                if (bmp != null) cache[src] = bmp
+            }
         }
     }
 }

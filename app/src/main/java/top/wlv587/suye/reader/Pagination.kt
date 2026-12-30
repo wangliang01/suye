@@ -11,7 +11,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.sp
-import uniffi.suye_core.Chapter
 
 /** 正文基样式：默认宋体 24sp / 行高 48sp / 左对齐；字体、字号、行距、对齐、颜色由设置与主题派生。 */
 val ReaderBodyStyle = TextStyle(
@@ -32,10 +31,18 @@ val ReaderHeadingStyle = TextStyle(
     fontWeight = FontWeight.Bold,
 )
 
-/** 一页：来自哪一章 + 本页正文（含在章节正文中的起始字符偏移，用于进度记忆）；章首页额外带章节标题。 */
+/** 一页里的一个内容项：富文本段落 或 插图。 */
+sealed interface PageItem {
+    data class Text(val text: AnnotatedString) : PageItem
+
+    /** `widthPx`/`heightPx` 是按版心宽度等比缩放后的显示尺寸（像素）。 */
+    data class Image(val src: String, val alt: String, val widthPx: Int, val heightPx: Int) : PageItem
+}
+
+/** 一页：来自哪一章 + 本页内容项（含在章节正文中的起始字符偏移，用于进度记忆）；章首页额外带章节标题。 */
 data class ReaderPage(
     val chapterIndex: Int,
-    val text: AnnotatedString,
+    val items: List<PageItem>,
     val heading: AnnotatedString? = null,
     val startOffset: Int = 0,
 )
@@ -74,10 +81,13 @@ fun headingAnnotated(title: String, bodyFontSizeSp: Int = 24): AnnotatedString {
 
 /**
  * 用 Compose 文本栈（TextMeasurer）按可用宽高把全部章节切成页。
- * 章首页先放标题块（占高度），正文每行不跨页；页间字符连续，无重复无丢失。
+ * 章首页先放标题块（占高度）；正文按行切分，行不跨页；插图整块放置，放不下时换页。
+ * 页间字符连续，无重复无丢失。TXT 章节是单个文本块，行为与旧版一致。
+ *
+ * @param imageSize 返回图片原始像素尺寸（宽, 高）；返回 null 表示图片不可用，跳过。
  */
 fun paginateChapters(
-    chapters: List<Chapter>,
+    chapters: List<ReaderChapter>,
     measurer: TextMeasurer,
     widthPx: Int,
     heightPx: Int,
@@ -86,33 +96,104 @@ fun paginateChapters(
     bodyInsetPx: Int = 0,
     titleGapPx: Int = 0,
     bodyFontSizeSp: Int = 24,
+    imageSize: (String) -> Pair<Int, Int>? = { null },
 ): List<ReaderPage> {
     if (widthPx <= 0 || heightPx <= 0) return emptyList()
     val pages = mutableListOf<ReaderPage>()
+    val textWidthPx = (widthPx - bodyInsetPx).coerceAtLeast(1)
+
     chapters.forEachIndexed { chapterIndex, chapter ->
         val heading = headingAnnotated(chapter.title, bodyFontSizeSp)
         val headingHeight = measurer.measure(
             heading, headingStyle, constraints = Constraints(maxWidth = widthPx)
         ).size.height
-        val body = AnnotatedString(chapter.paragraphs.joinToString("\n") { it.text })
-        val bodyLayout = measurer.measure(
-            body, bodyStyle, constraints = Constraints(maxWidth = (widthPx - bodyInsetPx).coerceAtLeast(1))
-        )
-        var line = 0
-        var first = true
-        while (line < bodyLayout.lineCount) {
-            val top = bodyLayout.getLineTop(line)
-            val available = if (first) heightPx - headingHeight - titleGapPx else heightPx
-            var end = line
-            while (end < bodyLayout.lineCount && bodyLayout.getLineBottom(end) - top <= available) end++
-            if (end == line) end = line + 1
-            val lineStart = bodyLayout.getLineStart(line)
-            val slice = body.subSequence(lineStart, bodyLayout.getLineEnd(end - 1))
-            pages += ReaderPage(chapterIndex, slice.trimEndNewlines(), if (first) heading else null, lineStart)
-            first = false
-            line = end
+
+        var items = mutableListOf<PageItem>()
+        var usedHeight = 0
+        var headingPending = true
+        var charOffset = 0
+        var pageStartOffset = 0
+        var emitted = false
+
+        fun availableHeight(): Int {
+            val head = if (headingPending) headingHeight + titleGapPx else 0
+            return heightPx - head - usedHeight
         }
-        if (bodyLayout.lineCount == 0) pages += ReaderPage(chapterIndex, body, heading, 0)
+
+        fun flushPage() {
+            if (items.isEmpty()) return
+            pages += ReaderPage(
+                chapterIndex = chapterIndex,
+                items = items.toList(),
+                heading = if (headingPending) heading else null,
+                startOffset = pageStartOffset,
+            )
+            items = mutableListOf()
+            usedHeight = 0
+            headingPending = false
+            pageStartOffset = charOffset
+            emitted = true
+        }
+
+        fun addText(text: AnnotatedString) {
+            if (text.isEmpty()) return
+            val layout = measurer.measure(
+                text, bodyStyle, constraints = Constraints(maxWidth = textWidthPx)
+            )
+            var line = 0
+            while (line < layout.lineCount) {
+                val top = layout.getLineTop(line)
+                var end = line
+                val avail = availableHeight()
+                while (end < layout.lineCount && layout.getLineBottom(end) - top <= avail) end++
+                if (end == line) {
+                    if (items.isNotEmpty() || !headingPending) {
+                        flushPage()
+                        continue
+                    }
+                    end = line + 1 // 空页也要至少放一行，避免死循环
+                }
+                val consumed = layout.getLineEnd(end - 1) - layout.getLineStart(line)
+                val slice = text
+                    .subSequence(layout.getLineStart(line), layout.getLineEnd(end - 1))
+                    .trimEndNewlines()
+                if (slice.isNotEmpty()) {
+                    items += PageItem.Text(slice)
+                    usedHeight += (layout.getLineBottom(end - 1) - top).toInt()
+                }
+                charOffset += consumed
+                line = end
+            }
+        }
+
+        fun addImage(src: String, alt: String) {
+            val (origW, origH) = imageSize(src) ?: return
+            if (origW <= 0 || origH <= 0) return
+            var h = (widthPx.toDouble() * origH / origW).toInt().coerceAtMost(heightPx)
+            var w = (h.toDouble() * origW / origH).toInt()
+            if (usedHeight + h > availableHeight()) {
+                if (items.isNotEmpty() || !headingPending) flushPage()
+                val availH = availableHeight()
+                if (h > availH) {
+                    h = availH.coerceAtLeast(1)
+                    w = (h.toDouble() * origW / origH).toInt().coerceAtLeast(1)
+                }
+            }
+            items += PageItem.Image(src, alt, w, h)
+            usedHeight += h
+        }
+
+        chapter.blocks.forEach { block ->
+            when (block) {
+                is ReaderBlock.Paragraph -> addText(block.text)
+                is ReaderBlock.Image -> addImage(block.src, block.alt)
+            }
+        }
+        flushPage()
+        if (!emitted) {
+            // 空章节：只放标题
+            pages += ReaderPage(chapterIndex, listOf(PageItem.Text(AnnotatedString(""))), heading, 0)
+        }
     }
     return pages
 }

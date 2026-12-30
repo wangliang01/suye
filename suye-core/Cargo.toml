@@ -15,3 +15,6 @@ path = "uniffi-bindgen.rs"
 uniffi = { version = "0.33.0", features = ["cli"] }
 encoding_rs = "0.8.44"
 chardetng = "1.0.0"
+rbook = "0.7.13"
+scraper = "0.29.0"
+ego-tree = "0.11.1"

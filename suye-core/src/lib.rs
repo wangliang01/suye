@@ -1,5 +1,9 @@
 uniffi::setup_scaffolding!();
 
+mod epub;
+
+pub use epub::{parse_epub, read_epub_image, EpubBlock, EpubBook, EpubChapter, InlineRun};
+
 #[derive(Debug, uniffi::Record)]
 pub struct Paragraph {
     pub text: String,
@@ -14,12 +18,18 @@ pub struct Chapter {
 #[derive(Debug, PartialEq, uniffi::Error)]
 pub enum ParseError {
     Empty,
+    InvalidEpub,
+    UnsupportedFixedLayout,
+    ResourceNotFound,
 }
 
 impl std::fmt::Display for ParseError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             ParseError::Empty => write!(f, "input is empty"),
+            ParseError::InvalidEpub => write!(f, "invalid or unreadable EPUB"),
+            ParseError::UnsupportedFixedLayout => write!(f, "fixed-layout EPUB is not supported"),
+            ParseError::ResourceNotFound => write!(f, "EPUB resource not found"),
         }
     }
 }

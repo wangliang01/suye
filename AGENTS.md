@@ -11,7 +11,8 @@
 - T4 完成（issue #5）：阅读主题 护眼/日间/夜间（`reader/ReaderTheme.kt`，SharedPreferences `reader_theme`）；面板顶部「主题」三芯片即时切换（选中态 ui.xml 显示 `checked="true"`），重启保留。
 - T5 完成（issue #6）：目录与进度记忆（`reader/Progress.kt`；SharedPreferences `reader_progress`，每本书 `bookId -> "章节:字符偏移"`）；排版面板右上「目录」→ `TocPanel`（`toc_item_<i>`，当前章粗体）点击跳到该章首页；`ReaderPage.startOffset` 支撑重新分页后按偏移恢复最近页；翻页/跳章即写进度，force-stop 重启回到原页。
 - T6 完成（issue #7）：书签（`reader/Bookmarks.kt`，SharedPreferences `reader_bookmarks`，每本书 `bookId -> "章节:偏移;..."`）；排版面板右上「书签」→ `BookmarkPanel`（`bookmark_toggle` 添加/取消当前页、条目 `bookmark_item_<i>` 点击跳转、`bookmark_delete_<i>` 删除），重启保留。
-- 下一步：frontier 见 GitHub Issues（blocked_by=0，当前 #8 T7 EPUB 就绪）。
+- T7 完成（issue #8）：EPUB 导入与阅读。Rust `suye-core/src/epub.rs`（rbook 0.7.13 + scraper 0.29）`parse_epub` / `read_epub_image` 输出章节→段落 run（粗/斜/下划线/ruby）+ 图片块；固定版式 EPUB 返回 `UnsupportedFixedLayout`，导入 Toast「导入失败：不支持固定版式 EPUB」；`LibraryStore.importBook` 按扩展名分派；`reader/Document.kt` + 重写的 `Pagination.kt`（`PageItem.Text|Image`）分页；`reader_image` 句柄；素材 `scripts/make-epub-fixtures.py`。决策见 `docs/adr/0001-epub-parse-and-render.md`。
+- 下一步：frontier 见 GitHub Issues（blocked_by=0，当前 #9 T8 翻页动画就绪）。
 
 ## 技术基线
 

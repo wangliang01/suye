@@ -5,7 +5,8 @@
 ## Sub-features
 
 - `reader-open` 从书架点击一本书进入阅读页（T1 已实现；T2 起为沉浸式版面）。
-- `reader-content` 正文按章节/段落排版并按屏幕可用宽高分页（T1 显示整章滚动；T2 分页 + 番茄式版面；EPUB T7）。
+- `reader-content` 正文按章节/段落排版并按屏幕可用宽高分页（T1 显示整章滚动；T2 分页 + 番茄式版面）。
+- `reader-epub` EPUB 阅读（T7）：内联样式（粗体/斜体/下划线）以 SpanStyle 呈现，ruby 注音以 0.55 倍正文字号的上标紧随基字，插图按版心等比缩放整块放置（放不下换页）；句柄 `reader_image`（已加载）/ `reader_image_loading`（解码中占位，子文本为 alt）。固定版式 EPUB 导入时报「不支持固定版式 EPUB」。
 - `reader-turn` 点击左右区域或左右滑动翻到上一页/下一页，可跨章（T2 已实现）。
 - `reader-pageanim` 翻页动画（T8，未实现）。
 - `reader-theme` 阅读主题切换：护眼（米黄纸底，默认）/ 日间（白底）/ 夜间（深色），即时生效并持久化（T4 已实现）。
@@ -41,6 +42,14 @@ Preconditions:
   - `screenshot-01.png`（第 1 页：章首标题 + 正文）、`screenshot-02.png`（第 2 页：段中续页）、`prev-check.xml`、`ui.xml`/`screenshot.png`（标准证据，第 1 页）、`logcat.txt`、`metrics.txt`。
   - T2 第一版（Material 默认样式）的证据保留在 `run-002/`。
 - **翻页帧率（未实现，T8）。** 连续翻页后 `suye-verify.sh evidence reader run-XXX`，看 `metrics.txt` 的 gfxinfo。
+- **EPUB 阅读（T7）。** 前提：书架已导入 `verification/fixtures/sample.epub`（书名「素页样例 EPUB」，2 章排成 3 页）。`tap-text "素页样例 EPUB"`。期望：
+  - 1/3：`reader_heading` = `第一章&#10;晨光`；两段 `reader_page` 分别为「清晨的光落在书页上，加粗的句子、倾斜的字和带下划线的词都能看清。」和「生僻字也能注音：漢字hàn zì是书中常见的 ruby 写法。」（截图可见粗体/斜体/下划线、`hàn zì` 小号上标）。
+  - `tap-id reader_next` → 2/3：出现 `reader_image`，随后 `reader_page` = 「图片下面还有一段正文，用来确认图文顺序：一页一句，翻页不丢字。」
+  - `tap-id reader_next` → 3/3：`reader_heading` = `第二章&#10;夜读`，两段正文（含 strong/em 的粗体「重点」、斜体「强调」）。
+  - 目录：`tap-id reader_menu` → `tap-id toc_button` → `toc_item_0`「第一章 晨光」、`toc_item_1`「第二章 夜读」；点 `toc_item_0` 回 `1/3`。
+  - 进度：force-stop → launch → 重开该书仍为 `1/3`。
+  - TXT 回归：同样 8 页，`verification/evidence/reader/run-005/txt-pages/page-01..08.xml` 与 T2 证据 `run-003` 的 `reader_heading`/`reader_page`/`reader_page_indicator` 逐页逐字一致。
+  - **Proof。** `verification/evidence/reader/run-005/`：`01-epub-first-page.png/xml`、`02-epub-page2.png/xml`、`03-epub-page3.png/xml`、`04-epub-toc.xml`、`05-epub-toc-jump.xml`、`06-epub-after-restart.xml`、`07-shelf-both.xml`、`08-txt-regression-p1.xml`、`txt-pages/`，以及标准证据。
 
 ## Gotchas
 
@@ -52,3 +61,6 @@ Preconditions:
 - T4（2026-12-30）主题：`reader/ReaderTheme.kt`（EYE 护眼 `#E8E3CF`/DAY 日间 `#FFFFFF`/NIGHT 夜间 `#141312`，SharedPreferences `reader_theme`）；正文/标题/顶栏/页脚/面板颜色都随主题变。主题芯片的选中态用 semantics `selected`，在 ui.xml 里显示为 `checkable="true" checked="true"`（不是 `selected="true"`）。重置主题：`adb -s emulator-5554 shell run-as top.wlv587.suye rm -f shared_prefs/reader_theme.xml` 后 force-stop 重启。
 - 进度恢复要用 `adb -s emulator-5554 shell am force-stop top.wlv587.suye` 后 `suye-verify.sh launch` 验证（T5 才做进度持久化，T2 重进书从第一页开始）。
 - 帧率以 release 构建真机数据为准；模拟器 debug 的 gfxinfo 只作趋势参考。
+- T7（2026-12-30）分页重写为「内容项列表」模型：`reader/Pagination.kt` 的 `ReaderPage.items: List<PageItem>`（`PageItem.Text` 富文本段落 / `PageItem.Image` 插图）；TXT 章节经 `reader/Document.kt` 的 `toReaderChapter()` 仍是单个文本块，行为不变。EPUB 章节由 Rust `parseEpub` 输出块（段落 run + 图片），Kotlin `toReaderChapter(rubyFontSizeSp)` 转成 AnnotatedString；图片尺寸经 `LibraryStore.epubImageSize`（BitmapFactory 只读头）读取后等比缩放到版心宽、上限为版心高。
+- 同页可能有多段 `reader_page`（EPUB 每个段落一个 Text）；TXT 仍只有一段。插图解码在 IO 线程，缓存 key 为图片 src（同一 `ReaderScreen` 内复用）。
+- EPUB 解析细节见 `docs/adr/0001-epub-parse-and-render.md`。

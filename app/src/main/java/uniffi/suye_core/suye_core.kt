@@ -734,6 +734,10 @@ internal object IntegrityCheckingUniffiLib {
     internal fun ensureInitialized() = Unit
     external fun uniffi_suye_core_checksum_func_parse_txt(
     ): Int
+    external fun uniffi_suye_core_checksum_func_parse_epub(
+    ): Int
+    external fun uniffi_suye_core_checksum_func_read_epub_image(
+    ): Int
     external fun ffi_suye_core_uniffi_contract_version(
     ): Int
 
@@ -751,6 +755,10 @@ internal object UniffiLib {
 
     internal fun ensureInitialized() = Unit
     external fun uniffi_suye_core_fn_func_parse_txt(`bytes`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_suye_core_fn_func_parse_epub(`bytes`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_suye_core_fn_func_read_epub_image(`bytes`: RustBuffer.ByValue,`href`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun ffi_suye_core_rustbuffer_alloc(`size`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
@@ -874,6 +882,12 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_suye_core_checksum_func_parse_txt() and 0xFFFF) != 47951) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if ((lib.uniffi_suye_core_checksum_func_parse_epub() and 0xFFFF) != 45655) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_suye_core_checksum_func_read_epub_image() and 0xFFFF) != 9523) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
 }
 
 /**
@@ -966,6 +980,29 @@ object UniffiWithHandle
  * @suppress
  * */
 object NoHandle
+
+/**
+ * @suppress
+ */
+public object FfiConverterBoolean: FfiConverter<Boolean, Byte> {
+    override fun lift(value: Byte): Boolean {
+        return value.toInt() != 0
+    }
+
+    override fun read(buf: ByteBuffer): Boolean {
+        return lift(buf.get())
+    }
+
+    override fun lower(value: Boolean): Byte {
+        return if (value) 1.toByte() else 0.toByte()
+    }
+
+    override fun allocationSize(value: Boolean) = 1UL
+
+    override fun write(value: Boolean, buf: ByteBuffer) {
+        buf.put(lower(value))
+    }
+}
 
 /**
  * @suppress
@@ -1083,6 +1120,138 @@ public object FfiConverterTypeChapter: FfiConverterRustBuffer<Chapter> {
 
 
 
+data class EpubBook (
+    var `title`: kotlin.String
+    , 
+    var `chapters`: List<EpubChapter>
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeEpubBook: FfiConverterRustBuffer<EpubBook> {
+    override fun read(buf: ByteBuffer): EpubBook {
+        return EpubBook(
+            FfiConverterString.read(buf),
+            FfiConverterSequenceTypeEpubChapter.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: EpubBook) = (
+            FfiConverterString.allocationSize(value.`title`) +
+            FfiConverterSequenceTypeEpubChapter.allocationSize(value.`chapters`)
+    )
+
+    override fun write(value: EpubBook, buf: ByteBuffer) {
+            FfiConverterString.write(value.`title`, buf)
+            FfiConverterSequenceTypeEpubChapter.write(value.`chapters`, buf)
+    }
+}
+
+
+
+data class EpubChapter (
+    var `title`: kotlin.String
+    , 
+    var `blocks`: List<EpubBlock>
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeEpubChapter: FfiConverterRustBuffer<EpubChapter> {
+    override fun read(buf: ByteBuffer): EpubChapter {
+        return EpubChapter(
+            FfiConverterString.read(buf),
+            FfiConverterSequenceTypeEpubBlock.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: EpubChapter) = (
+            FfiConverterString.allocationSize(value.`title`) +
+            FfiConverterSequenceTypeEpubBlock.allocationSize(value.`blocks`)
+    )
+
+    override fun write(value: EpubChapter, buf: ByteBuffer) {
+            FfiConverterString.write(value.`title`, buf)
+            FfiConverterSequenceTypeEpubBlock.write(value.`blocks`, buf)
+    }
+}
+
+
+
+/**
+ * 一段带内联样式的文字；`ruby` 是注音（HTML `<ruby>` 的 `<rt>`），无注音时为 None。
+ */
+data class InlineRun (
+    var `text`: kotlin.String
+    , 
+    var `bold`: kotlin.Boolean
+    , 
+    var `italic`: kotlin.Boolean
+    , 
+    var `underline`: kotlin.Boolean
+    , 
+    var `ruby`: kotlin.String?
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeInlineRun: FfiConverterRustBuffer<InlineRun> {
+    override fun read(buf: ByteBuffer): InlineRun {
+        return InlineRun(
+            FfiConverterString.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterOptionalString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: InlineRun) = (
+            FfiConverterString.allocationSize(value.`text`) +
+            FfiConverterBoolean.allocationSize(value.`bold`) +
+            FfiConverterBoolean.allocationSize(value.`italic`) +
+            FfiConverterBoolean.allocationSize(value.`underline`) +
+            FfiConverterOptionalString.allocationSize(value.`ruby`)
+    )
+
+    override fun write(value: InlineRun, buf: ByteBuffer) {
+            FfiConverterString.write(value.`text`, buf)
+            FfiConverterBoolean.write(value.`bold`, buf)
+            FfiConverterBoolean.write(value.`italic`, buf)
+            FfiConverterBoolean.write(value.`underline`, buf)
+            FfiConverterOptionalString.write(value.`ruby`, buf)
+    }
+}
+
+
+
 data class Paragraph (
     var `text`: kotlin.String
     
@@ -1116,11 +1285,122 @@ public object FfiConverterTypeParagraph: FfiConverterRustBuffer<Paragraph> {
 
 
 
+sealed class EpubBlock {
+    
+    /**
+     * 一个段落（由内联 run 组成）。
+     */
+    data class Paragraph(
+        val `runs`: List<uniffi.suye_core.InlineRun>) : EpubBlock()
+        
+    {
+        
+
+        companion object
+    }
+    
+    /**
+     * 一张插图；`src` 是相对 OPF 目录的 zip 内路径，可用 `read_epub_image` 取字节。
+     */
+    data class Image(
+        val `src`: kotlin.String, 
+        val `alt`: kotlin.String) : EpubBlock()
+        
+    {
+        
+
+        companion object
+    }
+    
+
+    
+
+    
+    
+
+
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeEpubBlock : FfiConverterRustBuffer<EpubBlock>{
+    override fun read(buf: ByteBuffer): EpubBlock {
+        return when(buf.getInt()) {
+            1 -> EpubBlock.Paragraph(
+                FfiConverterSequenceTypeInlineRun.read(buf),
+                )
+            2 -> EpubBlock.Image(
+                FfiConverterString.read(buf),
+                FfiConverterString.read(buf),
+                )
+            else -> throw RuntimeException("invalid enum value, something is very wrong!!")
+        }
+    }
+
+    override fun allocationSize(value: EpubBlock): ULong = when(value) {
+        is EpubBlock.Paragraph -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterSequenceTypeInlineRun.allocationSize(value.`runs`)
+            )
+        }
+        is EpubBlock.Image -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`src`)
+                + FfiConverterString.allocationSize(value.`alt`)
+            )
+        }
+    }
+
+    override fun write(value: EpubBlock, buf: ByteBuffer) {
+        when(value) {
+            is EpubBlock.Paragraph -> {
+                buf.putInt(1)
+                FfiConverterSequenceTypeInlineRun.write(value.`runs`, buf)
+                Unit
+            }
+            is EpubBlock.Image -> {
+                buf.putInt(2)
+                FfiConverterString.write(value.`src`, buf)
+                FfiConverterString.write(value.`alt`, buf)
+                Unit
+            }
+        }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
+    }
+}
+
+
+
+
+
 
 
 sealed class ParseException: kotlin.Exception() {
     
     class Empty(
+        ) : ParseException() {
+        override val message
+            get() = ""
+    }
+    
+    class InvalidEpub(
+        ) : ParseException() {
+        override val message
+            get() = ""
+    }
+    
+    class UnsupportedFixedLayout(
+        ) : ParseException() {
+        override val message
+            get() = ""
+    }
+    
+    class ResourceNotFound(
         ) : ParseException() {
         override val message
             get() = ""
@@ -1146,6 +1426,9 @@ public object FfiConverterTypeParseError : FfiConverterRustBuffer<ParseException
 
         return when(buf.getInt()) {
             1 -> ParseException.Empty()
+            2 -> ParseException.InvalidEpub()
+            3 -> ParseException.UnsupportedFixedLayout()
+            4 -> ParseException.ResourceNotFound()
             else -> throw RuntimeException("invalid error enum value, something is very wrong!!")
         }
     }
@@ -1153,6 +1436,18 @@ public object FfiConverterTypeParseError : FfiConverterRustBuffer<ParseException
     override fun allocationSize(value: ParseException): ULong {
         return when(value) {
             is ParseException.Empty -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+            )
+            is ParseException.InvalidEpub -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+            )
+            is ParseException.UnsupportedFixedLayout -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+            )
+            is ParseException.ResourceNotFound -> (
                 // Add the size for the Int that specifies the variant plus the size needed for all fields
                 4UL
             )
@@ -1165,9 +1460,53 @@ public object FfiConverterTypeParseError : FfiConverterRustBuffer<ParseException
                 buf.putInt(1)
                 Unit
             }
+            is ParseException.InvalidEpub -> {
+                buf.putInt(2)
+                Unit
+            }
+            is ParseException.UnsupportedFixedLayout -> {
+                buf.putInt(3)
+                Unit
+            }
+            is ParseException.ResourceNotFound -> {
+                buf.putInt(4)
+                Unit
+            }
         }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
     }
 
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalString: FfiConverterRustBuffer<kotlin.String?> {
+    override fun read(buf: ByteBuffer): kotlin.String? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterString.read(buf)
+    }
+
+    override fun allocationSize(value: kotlin.String?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterString.allocationSize(value)
+        }
+    }
+
+    override fun write(value: kotlin.String?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterString.write(value, buf)
+        }
+    }
 }
 
 
@@ -1204,6 +1543,62 @@ public object FfiConverterSequenceTypeChapter: FfiConverterRustBuffer<List<Chapt
 /**
  * @suppress
  */
+public object FfiConverterSequenceTypeEpubChapter: FfiConverterRustBuffer<List<EpubChapter>> {
+    override fun read(buf: ByteBuffer): List<EpubChapter> {
+        val len = buf.getInt()
+        return List<EpubChapter>(len) {
+            FfiConverterTypeEpubChapter.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<EpubChapter>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeEpubChapter.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<EpubChapter>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeEpubChapter.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeInlineRun: FfiConverterRustBuffer<List<InlineRun>> {
+    override fun read(buf: ByteBuffer): List<InlineRun> {
+        val len = buf.getInt()
+        return List<InlineRun>(len) {
+            FfiConverterTypeInlineRun.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<InlineRun>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeInlineRun.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<InlineRun>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeInlineRun.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterSequenceTypeParagraph: FfiConverterRustBuffer<List<Paragraph>> {
     override fun read(buf: ByteBuffer): List<Paragraph> {
         val len = buf.getInt()
@@ -1225,6 +1620,34 @@ public object FfiConverterSequenceTypeParagraph: FfiConverterRustBuffer<List<Par
         }
     }
 }
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeEpubBlock: FfiConverterRustBuffer<List<EpubBlock>> {
+    override fun read(buf: ByteBuffer): List<EpubBlock> {
+        val len = buf.getInt()
+        return List<EpubBlock>(len) {
+            FfiConverterTypeEpubBlock.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<EpubBlock>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeEpubBlock.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<EpubBlock>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeEpubBlock.write(it, buf)
+        }
+    }
+}
         /**
          * 解析 TXT 字节流：编码识别（UTF-8/UTF-16 BOM/GBK/GB18030 等）→ 章节切分 → 段落。
          * 章节标题匹配行首「第<数字>章/回/节/卷」；首个标题前的内容归入「前言」；
@@ -1237,6 +1660,38 @@ public object FfiConverterSequenceTypeParagraph: FfiConverterRustBuffer<List<Par
     
         
         FfiConverterByteArray.lower(`bytes`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * 解析 EPUB：spine 顺序的每个 XHTML 章节 → 段落/图片块（粗体/斜体/下划线/ruby 内联样式）。
+         * 复杂 CSS 忽略（只保留上述内联语义）；固定版式（pre-paginated）EPUB 返回 UnsupportedFixedLayout。
+         */
+    @Throws(ParseException::class) fun `parseEpub`(`bytes`: kotlin.ByteArray): EpubBook {
+            return FfiConverterTypeEpubBook.lift(
+    uniffiRustCallWithError(ParseException) { _status ->
+    UniffiLib.uniffi_suye_core_fn_func_parse_epub(
+    
+        
+        FfiConverterByteArray.lower(`bytes`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * 读取 EPUB 内的一张资源（图片）。`href` 为 `parse_epub` 输出的 `src`（相对 OPF 目录）。
+         */
+    @Throws(ParseException::class) fun `readEpubImage`(`bytes`: kotlin.ByteArray, `href`: kotlin.String): kotlin.ByteArray {
+            return FfiConverterByteArray.lift(
+    uniffiRustCallWithError(ParseException) { _status ->
+    UniffiLib.uniffi_suye_core_fn_func_read_epub_image(
+    
+        
+        FfiConverterByteArray.lower(`bytes`),
+        FfiConverterString.lower(`href`),_status)
 }
     )
     }

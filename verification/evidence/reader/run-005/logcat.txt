@@ -1,0 +1,509 @@
+--------- beginning of main
+12-30 12:51:00.037   742   742 D SsMediaDataProvider: Forwarding Smartspace updates []
+12-30 12:51:00.038   742   889 D EGL_emulation: app_time_stats: avg=59988.55ms min=59988.55ms max=59988.55ms count=1
+12-30 12:51:00.513  1072  1072 D TaplEvents: TIS / TouchInteractionService.onInputEvent: MotionEvent { action=ACTION_DOWN, actionButton=0, id[0]=0, x[0]=850.0, y[0]=1346.0, toolType[0]=TOOL_TYPE_FINGER, buttonState=0, classification=NONE, metaState=0, flags=0x0, edgeFlags=0x0, pointerCount=1, historySize=0, eventTime=25003512, downTime=25003512, deviceId=-1, source=0x1002, displayId=0, eventId=-696233729 }
+12-30 12:51:00.515  1072  1072 D TaplEvents: TIS / TouchInteractionService.onInputEvent: MotionEvent { action=ACTION_UP, actionButton=0, id[0]=0, x[0]=850.0, y[0]=1346.0, toolType[0]=TOOL_TYPE_FINGER, buttonState=0, classification=NONE, metaState=0, flags=0x0, edgeFlags=0x0, pointerCount=1, historySize=0, eventTime=25003512, downTime=25003512, deviceId=-1, source=0x1002, displayId=0, eventId=-470598707 }
+12-30 12:51:00.608 16435 16454 D EGL_emulation: app_time_stats: avg=5116.64ms min=5116.64ms max=5116.64ms count=1
+12-30 12:51:00.616   383   494 D AudioFlinger: mixer(0x7ce4f45f09a0) throttle end: throttle time(35)
+12-30 12:51:01.347 17289 17289 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-30 12:51:01.350 17289 17289 I AndroidRuntime: Using default boot image
+12-30 12:51:01.350 17289 17289 I AndroidRuntime: Leaving lock profiling enabled
+12-30 12:51:01.351 17289 17289 I app_process: Core platform API reporting enabled, enforcing=false
+12-30 12:51:01.352 17289 17289 I app_process: Using CollectorTypeCC GC.
+12-30 12:51:01.410 17289 17289 D app_process: Time zone APEX ICU file found: /apex/com.android.tzdata/etc/icu/icu_tzdata.dat
+12-30 12:51:01.410 17289 17289 D app_process: I18n APEX ICU file found: /apex/com.android.i18n/etc/icu/icudt70l.dat
+12-30 12:51:01.413 17289 17289 W app_process: Unexpected CPU variant for x86: x86_64.
+12-30 12:51:01.413 17289 17289 W app_process: Known variants: atom, sandybridge, silvermont, kabylake, default
+12-30 12:51:01.415 17289 17289 W app_process: ClassLoaderContext classpath size mismatch. expected=0, found=1 (PCL[] | PCL[/system/framework/android.test.runner.jar*2649186567])
+12-30 12:51:01.428 17289 17289 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-30 12:51:01.432  1471  1898 I AiAiEcho: Settings cha with uri: content://settings/secure/accessibility_enabled
+--------- beginning of system
+12-30 12:51:01.433   521   521 D BatterySaverPolicy: accessibility changed to true, updating policy.
+12-30 12:51:01.433  1779  2115 I A       : NGA disabled due to not being eligible.
+12-30 12:51:01.434  1471  1883 I AiAiEcho: Predicting[0]: 
+12-30 12:51:01.434 17289 17305 V UiAutomation: Init UiAutomation@743a6d4[id=326, flags=0]
+12-30 12:51:01.434  1471  1883 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-30 12:51:01.434  1471  1883 I AiAiEcho: Predicting[0]: 
+12-30 12:51:01.434  1471  1883 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-30 12:51:01.434  1471  1883 I AiAiEcho: Predicting[0]: 
+12-30 12:51:01.435  1471  1883 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-30 12:51:01.435  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-30 12:51:01.436  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-30 12:51:01.437  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface media_data_manager with targets# 0
+12-30 12:51:01.437  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-30 12:51:01.437  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-30 12:51:01.437  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface media_data_manager with targets# 0
+12-30 12:51:01.437  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-30 12:51:01.438  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-30 12:51:01.438  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface media_data_manager with targets# 0
+12-30 12:51:01.439  1471  1898 I AiAiEcho: Settings cha with uri: content://settings/secure/accessibility_enabled
+12-30 12:51:01.440  1471  1883 I AiAiEcho: Predicting[0]: 
+12-30 12:51:01.440  1471  1883 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-30 12:51:01.440  1471  1883 I AiAiEcho: Predicting[0]: 
+12-30 12:51:01.440  1471  1883 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-30 12:51:01.440  1471  1883 I AiAiEcho: Predicting[0]: 
+12-30 12:51:01.440  1471  1883 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-30 12:51:01.440  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-30 12:51:01.441 16810 16810 V SafetyCenterAccessibilityListener: accessibility event occurred, safety center feature not enabled.
+12-30 12:51:01.441  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-30 12:51:01.441  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface media_data_manager with targets# 0
+12-30 12:51:01.441  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-30 12:51:01.441  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-30 12:51:01.441  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface media_data_manager with targets# 0
+12-30 12:51:01.441  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-30 12:51:01.441  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-30 12:51:01.442  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface media_data_manager with targets# 0
+12-30 12:51:01.445   742   742 D SsMediaDataProvider: Forwarding Smartspace updates []
+12-30 12:51:01.445   742   742 D SsMediaDataProvider: Forwarding Smartspace updates []
+12-30 12:51:01.445   742   742 D SsMediaDataProvider: Forwarding Smartspace updates []
+12-30 12:51:01.445   742   742 D SsMediaDataProvider: Forwarding Smartspace updates []
+12-30 12:51:01.445   742   742 D SsMediaDataProvider: Forwarding Smartspace updates []
+12-30 12:51:01.445   742   742 D SsMediaDataProvider: Forwarding Smartspace updates []
+12-30 12:51:02.445 17289 17289 W AccessibilityNodeInfoDumper: Fetch time: 3ms
+12-30 12:51:02.448  1471  1898 I AiAiEcho: Settings cha with uri: content://settings/secure/accessibility_enabled
+12-30 12:51:02.450 17289 17289 D AndroidRuntime: Shutting down VM
+12-30 12:51:02.450   521   521 D BatterySaverPolicy: accessibility changed to false, updating policy.
+12-30 12:51:02.450  1779  2118 I A       : NGA disabled due to not being eligible.
+12-30 12:51:02.453  1471  1883 I AiAiEcho: Predicting[0]: 
+12-30 12:51:02.453  1471  1883 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-30 12:51:02.454  1471  1883 I AiAiEcho: Predicting[0]: 
+12-30 12:51:02.454  1471  1883 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-30 12:51:02.454  1471  1883 I AiAiEcho: Predicting[0]: 
+12-30 12:51:02.454  1471  1883 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-30 12:51:02.454  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-30 12:51:02.455  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-30 12:51:02.456  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface media_data_manager with targets# 0
+12-30 12:51:02.456  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-30 12:51:02.457  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-30 12:51:02.457  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface media_data_manager with targets# 0
+12-30 12:51:02.457  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-30 12:51:02.457  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-30 12:51:02.458  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface media_data_manager with targets# 0
+12-30 12:51:02.458   742   742 D SsMediaDataProvider: Forwarding Smartspace updates []
+12-30 12:51:02.458   742   742 D SsMediaDataProvider: Forwarding Smartspace updates []
+12-30 12:51:02.458   742   742 D SsMediaDataProvider: Forwarding Smartspace updates []
+12-30 12:51:02.465   395   410 W TransactionTracing: Could not find layer handle 0x76c76656d090
+12-30 12:51:02.482   395   410 W TransactionTracing: Could not find layer id -1
+12-30 12:51:03.573 17308 17308 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-30 12:51:03.576 17308 17308 I AndroidRuntime: Using default boot image
+12-30 12:51:03.576 17308 17308 I AndroidRuntime: Leaving lock profiling enabled
+12-30 12:51:03.577 17308 17308 I app_process: Core platform API reporting enabled, enforcing=false
+12-30 12:51:03.577 17308 17308 I app_process: Using CollectorTypeCC GC.
+12-30 12:51:03.629 17308 17308 D app_process: Time zone APEX ICU file found: /apex/com.android.tzdata/etc/icu/icu_tzdata.dat
+12-30 12:51:03.630 17308 17308 D app_process: I18n APEX ICU file found: /apex/com.android.i18n/etc/icu/icudt70l.dat
+12-30 12:51:03.632 17308 17308 W app_process: Unexpected CPU variant for x86: x86_64.
+12-30 12:51:03.632 17308 17308 W app_process: Known variants: atom, sandybridge, silvermont, kabylake, default
+12-30 12:51:03.634 17308 17308 W app_process: ClassLoaderContext classpath size mismatch. expected=0, found=1 (PCL[] | PCL[/system/framework/android.test.runner.jar*2649186567])
+12-30 12:51:03.646 17308 17308 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-30 12:51:03.652  1471  1898 I AiAiEcho: Settings cha with uri: content://settings/secure/accessibility_enabled
+12-30 12:51:03.652   521   521 D BatterySaverPolicy: accessibility changed to true, updating policy.
+12-30 12:51:03.653  1471  1883 I AiAiEcho: Predicting[0]: 
+12-30 12:51:03.653  1471  1883 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-30 12:51:03.653  1471  1883 I AiAiEcho: Predicting[0]: 
+12-30 12:51:03.653  1471  1883 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-30 12:51:03.653  1471  1883 I AiAiEcho: Predicting[0]: 
+12-30 12:51:03.653  1471  1883 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-30 12:51:03.653  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-30 12:51:03.654  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-30 12:51:03.655  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface media_data_manager with targets# 0
+12-30 12:51:03.655  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-30 12:51:03.655 17308 17325 V UiAutomation: Init UiAutomation@c88dba6[id=327, flags=0]
+12-30 12:51:03.655  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-30 12:51:03.655  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface media_data_manager with targets# 0
+12-30 12:51:03.656  1779  2093 I A       : NGA disabled due to not being eligible.
+12-30 12:51:03.656  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-30 12:51:03.656  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-30 12:51:03.657  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface media_data_manager with targets# 0
+12-30 12:51:03.657  1471  1898 I AiAiEcho: Settings cha with uri: content://settings/secure/accessibility_enabled
+12-30 12:51:03.659 16810 16810 V SafetyCenterAccessibilityListener: accessibility event occurred, safety center feature not enabled.
+12-30 12:51:03.659  1471  1883 I AiAiEcho: Predicting[0]: 
+12-30 12:51:03.659  1471  1883 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-30 12:51:03.659  1471  1883 I AiAiEcho: Predicting[0]: 
+12-30 12:51:03.659  1471  1883 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-30 12:51:03.659  1471  1883 I AiAiEcho: Predicting[0]: 
+12-30 12:51:03.659  1471  1883 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-30 12:51:03.659  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-30 12:51:03.660  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-30 12:51:03.660  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface media_data_manager with targets# 0
+12-30 12:51:03.660  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-30 12:51:03.660  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-30 12:51:03.660  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface media_data_manager with targets# 0
+12-30 12:51:03.660  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-30 12:51:03.661  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-30 12:51:03.661  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface media_data_manager with targets# 0
+12-30 12:51:03.671   742   742 D SsMediaDataProvider: Forwarding Smartspace updates []
+12-30 12:51:03.672   742   742 D SsMediaDataProvider: Forwarding Smartspace updates []
+12-30 12:51:03.672   742   742 D SsMediaDataProvider: Forwarding Smartspace updates []
+12-30 12:51:03.672   742   742 D SsMediaDataProvider: Forwarding Smartspace updates []
+12-30 12:51:03.672   742   742 D SsMediaDataProvider: Forwarding Smartspace updates []
+12-30 12:51:03.672   742   742 D SsMediaDataProvider: Forwarding Smartspace updates []
+12-30 12:51:04.662 17308 17308 W AccessibilityNodeInfoDumper: Fetch time: 1ms
+12-30 12:51:04.664  1471  1898 I AiAiEcho: Settings cha with uri: content://settings/secure/accessibility_enabled
+12-30 12:51:04.664  1471  1883 I AiAiEcho: Predicting[0]: 
+12-30 12:51:04.665  1471  1883 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-30 12:51:04.665  1779  2074 I A       : NGA disabled due to not being eligible.
+12-30 12:51:04.665  1471  1883 I AiAiEcho: Predicting[0]: 
+12-30 12:51:04.665  1471  1883 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-30 12:51:04.665  1471  1883 I AiAiEcho: Predicting[0]: 
+12-30 12:51:04.665  1471  1883 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-30 12:51:04.665  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-30 12:51:04.666 17308 17308 D AndroidRuntime: Shutting down VM
+12-30 12:51:04.667  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-30 12:51:04.667  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface media_data_manager with targets# 0
+12-30 12:51:04.667  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-30 12:51:04.667   521   521 D BatterySaverPolicy: accessibility changed to false, updating policy.
+12-30 12:51:04.667  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-30 12:51:04.667  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface media_data_manager with targets# 0
+12-30 12:51:04.667  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-30 12:51:04.668  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-30 12:51:04.668  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface media_data_manager with targets# 0
+12-30 12:51:04.672   742   742 D SsMediaDataProvider: Forwarding Smartspace updates []
+12-30 12:51:04.672   742   742 D SsMediaDataProvider: Forwarding Smartspace updates []
+12-30 12:51:04.672   742   742 D SsMediaDataProvider: Forwarding Smartspace updates []
+12-30 12:51:04.686   395   410 W TransactionTracing: Could not find layer handle 0x76c76656bfb0
+12-30 12:51:05.707  1072  1072 D TaplEvents: TIS / TouchInteractionService.onInputEvent: MotionEvent { action=ACTION_DOWN, actionButton=0, id[0]=0, x[0]=850.0, y[0]=1346.0, toolType[0]=TOOL_TYPE_FINGER, buttonState=0, classification=NONE, metaState=0, flags=0x0, edgeFlags=0x0, pointerCount=1, historySize=0, eventTime=25008706, downTime=25008706, deviceId=-1, source=0x1002, displayId=0, eventId=-719341043 }
+12-30 12:51:05.708  1072  1072 D TaplEvents: TIS / TouchInteractionService.onInputEvent: MotionEvent { action=ACTION_UP, actionButton=0, id[0]=0, x[0]=850.0, y[0]=1346.0, toolType[0]=TOOL_TYPE_FINGER, buttonState=0, classification=NONE, metaState=0, flags=0x0, edgeFlags=0x0, pointerCount=1, historySize=0, eventTime=25008706, downTime=25008706, deviceId=-1, source=0x1002, displayId=0, eventId=-355857197 }
+12-30 12:51:05.721   383   494 D AudioFlinger: mixer(0x7ce4f45f09a0) throttle end: throttle time(43)
+12-30 12:51:05.742 16435 16454 D EGL_emulation: app_time_stats: avg=5133.20ms min=5133.20ms max=5133.20ms count=1
+12-30 12:51:06.419 17333 17333 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-30 12:51:06.422 17333 17333 I AndroidRuntime: Using default boot image
+12-30 12:51:06.422 17333 17333 I AndroidRuntime: Leaving lock profiling enabled
+12-30 12:51:06.423 17333 17333 I app_process: Core platform API reporting enabled, enforcing=false
+12-30 12:51:06.423 17333 17333 I app_process: Using CollectorTypeCC GC.
+12-30 12:51:06.470 17333 17333 D app_process: Time zone APEX ICU file found: /apex/com.android.tzdata/etc/icu/icu_tzdata.dat
+12-30 12:51:06.470 17333 17333 D app_process: I18n APEX ICU file found: /apex/com.android.i18n/etc/icu/icudt70l.dat
+12-30 12:51:06.473 17333 17333 W app_process: Unexpected CPU variant for x86: x86_64.
+12-30 12:51:06.473 17333 17333 W app_process: Known variants: atom, sandybridge, silvermont, kabylake, default
+12-30 12:51:06.476 17333 17333 W app_process: ClassLoaderContext classpath size mismatch. expected=0, found=1 (PCL[] | PCL[/system/framework/android.test.runner.jar*2649186567])
+12-30 12:51:06.485 17333 17333 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-30 12:51:06.491  1471  2491 I AiAiEcho: Settings cha with uri: content://settings/secure/accessibility_enabled
+12-30 12:51:06.491   521   521 D BatterySaverPolicy: accessibility changed to true, updating policy.
+12-30 12:51:06.492  1779  2115 I A       : NGA disabled due to not being eligible.
+12-30 12:51:06.493 17333 17349 V UiAutomation: Init UiAutomation@470aae1[id=328, flags=0]
+12-30 12:51:06.493  1471  1883 I AiAiEcho: Predicting[0]: 
+12-30 12:51:06.493  1471  1883 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-30 12:51:06.493  1471  1883 I AiAiEcho: Predicting[0]: 
+12-30 12:51:06.493  1471  1883 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-30 12:51:06.493  1471  1883 I AiAiEcho: Predicting[0]: 
+12-30 12:51:06.493  1471  1883 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-30 12:51:06.494  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-30 12:51:06.494  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-30 12:51:06.494  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface media_data_manager with targets# 0
+12-30 12:51:06.495  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-30 12:51:06.495  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-30 12:51:06.495  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface media_data_manager with targets# 0
+12-30 12:51:06.495  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-30 12:51:06.495  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-30 12:51:06.495  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface media_data_manager with targets# 0
+12-30 12:51:06.496  1471  2491 I AiAiEcho: Settings cha with uri: content://settings/secure/accessibility_enabled
+12-30 12:51:06.497 16810 16810 V SafetyCenterAccessibilityListener: accessibility event occurred, safety center feature not enabled.
+12-30 12:51:06.497  1471  1883 I AiAiEcho: Predicting[0]: 
+12-30 12:51:06.497  1471  1883 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-30 12:51:06.497  1471  1883 I AiAiEcho: Predicting[0]: 
+12-30 12:51:06.497  1471  1883 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-30 12:51:06.497  1471  1883 I AiAiEcho: Predicting[0]: 
+12-30 12:51:06.497  1471  1883 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-30 12:51:06.498  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-30 12:51:06.498  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-30 12:51:06.498  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface media_data_manager with targets# 0
+12-30 12:51:06.498  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-30 12:51:06.498  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-30 12:51:06.499  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface media_data_manager with targets# 0
+12-30 12:51:06.499  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-30 12:51:06.499  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-30 12:51:06.499  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface media_data_manager with targets# 0
+12-30 12:51:06.504   742   742 D SsMediaDataProvider: Forwarding Smartspace updates []
+12-30 12:51:06.504   742   742 D SsMediaDataProvider: Forwarding Smartspace updates []
+12-30 12:51:06.504   742   742 D SsMediaDataProvider: Forwarding Smartspace updates []
+12-30 12:51:06.504   742   742 D SsMediaDataProvider: Forwarding Smartspace updates []
+12-30 12:51:06.504   742   742 D SsMediaDataProvider: Forwarding Smartspace updates []
+12-30 12:51:06.504   742   742 D SsMediaDataProvider: Forwarding Smartspace updates []
+12-30 12:51:07.503 17333 17333 W AccessibilityNodeInfoDumper: Fetch time: 7ms
+12-30 12:51:07.505  1471  2491 I AiAiEcho: Settings cha with uri: content://settings/secure/accessibility_enabled
+12-30 12:51:07.505 17333 17333 D AndroidRuntime: Shutting down VM
+12-30 12:51:07.507  1471  1883 I AiAiEcho: Predicting[0]: 
+12-30 12:51:07.508  1471  1883 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-30 12:51:07.509  1471  1883 I AiAiEcho: Predicting[0]: 
+12-30 12:51:07.509  1471  1883 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-30 12:51:07.509  1471  1883 I AiAiEcho: Predicting[0]: 
+12-30 12:51:07.509  1471  1883 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-30 12:51:07.509  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-30 12:51:07.509  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-30 12:51:07.510   521   521 D BatterySaverPolicy: accessibility changed to false, updating policy.
+12-30 12:51:07.510  1779  2118 I A       : NGA disabled due to not being eligible.
+12-30 12:51:07.511  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface media_data_manager with targets# 0
+12-30 12:51:07.511  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-30 12:51:07.511  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-30 12:51:07.511  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface media_data_manager with targets# 0
+12-30 12:51:07.512  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-30 12:51:07.512  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-30 12:51:07.512  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface media_data_manager with targets# 0
+12-30 12:51:07.518   742   742 D SsMediaDataProvider: Forwarding Smartspace updates []
+12-30 12:51:07.518   742   742 D SsMediaDataProvider: Forwarding Smartspace updates []
+12-30 12:51:07.518   742   742 D SsMediaDataProvider: Forwarding Smartspace updates []
+12-30 12:51:07.913   735   735 I wpa_supplicant: wlan0: CTRL-EVENT-BEACON-LOSS 
+12-30 12:51:10.908 16435 16454 D EGL_emulation: app_time_stats: avg=5166.17ms min=5166.17ms max=5166.17ms count=1
+12-30 12:51:15.848   735   735 I wpa_supplicant: wlan0: CTRL-EVENT-BEACON-LOSS 
+12-30 12:51:23.554   742   889 D EGL_emulation: app_time_stats: avg=23515.57ms min=23515.57ms max=23515.57ms count=1
+12-30 12:51:23.786   735   735 I wpa_supplicant: wlan0: CTRL-EVENT-BEACON-LOSS 
+--------- beginning of kernel
+12-30 12:51:25.069     0     0 W healthd : battery l=100 v=5000 t=25.0 h=2 st=2 c=900000 fc=3000000 cc=10 chg=a
+12-30 12:51:31.980   735   735 I wpa_supplicant: wlan0: CTRL-EVENT-BEACON-LOSS 
+12-30 12:51:39.912   735   735 I wpa_supplicant: wlan0: CTRL-EVENT-BEACON-LOSS 
+12-30 12:51:40.820  1234 17353 I NetworkScheduler.Stats: Task com.google.android.gms/com.google.android.gms.icing.indexapi.OneoffRebuildIndexService started execution. cause:4 exec_start_elapsed_seconds: 25043 [CONTEXT service_id=218 ]
+12-30 12:51:40.822 13364 13364 D BoundBrokerSvc: onBind: Intent { act=com.google.android.gms.feedback.internal.IFeedbackService dat=chimera-action:/... cmp=com.google.android.gms/.chimera.GmsBoundBrokerService }
+12-30 12:51:40.822 13364 13364 D BoundBrokerSvc: Loading bound service for intent: Intent { act=com.google.android.gms.feedback.internal.IFeedbackService dat=chimera-action:/... cmp=com.google.android.gms/.chimera.GmsBoundBrokerService }
+12-30 12:51:40.823  1234 17236 I NetworkScheduler.Stats: Task com.google.android.gms/com.google.android.gms.icing.indexapi.OneoffRebuildIndexService finished executing. cause:4 result: 3 elapsed_millis: 11 uptime_millis: 11 exec_start_elapsed_seconds: 25043 [CONTEXT service_id=218 ]
+12-30 12:51:40.863  1234  1243 W .gms.persistent: Reducing the number of considered missed Gc histogram windows from 237 to 100
+12-30 12:51:47.848   735   735 I wpa_supplicant: wlan0: CTRL-EVENT-BEACON-LOSS 
+12-30 12:51:53.549   742   889 D EGL_emulation: app_time_stats: avg=29995.34ms min=29995.34ms max=29995.34ms count=1
+12-30 12:51:55.784   735   735 I wpa_supplicant: wlan0: CTRL-EVENT-BEACON-LOSS 
+12-30 12:51:55.856 13364 13364 D BoundBrokerSvc: onUnbind: Intent { act=com.google.android.gms.feedback.internal.IFeedbackService dat=chimera-action:/... cmp=com.google.android.gms/.chimera.GmsBoundBrokerService }
+12-30 12:52:00.019  1471  1883 I AiAiEcho: Predicting[0]: 
+12-30 12:52:00.019  1471  1883 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-30 12:52:00.020  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-30 12:52:00.021  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-30 12:52:00.021  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface media_data_manager with targets# 0
+12-30 12:52:00.037   742   742 D SsMediaDataProvider: Forwarding Smartspace updates []
+12-30 12:52:00.038   742   889 D EGL_emulation: app_time_stats: avg=6488.06ms min=6488.06ms max=6488.06ms count=1
+12-30 12:52:02.481 17355 17355 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-30 12:52:02.484 17355 17355 I AndroidRuntime: Using default boot image
+12-30 12:52:02.484 17355 17355 I AndroidRuntime: Leaving lock profiling enabled
+12-30 12:52:02.486 17355 17355 I app_process: Core platform API reporting enabled, enforcing=false
+12-30 12:52:02.486 17355 17355 I app_process: Using CollectorTypeCC GC.
+12-30 12:52:02.539 17355 17355 D app_process: Time zone APEX ICU file found: /apex/com.android.tzdata/etc/icu/icu_tzdata.dat
+12-30 12:52:02.539 17355 17355 D app_process: I18n APEX ICU file found: /apex/com.android.i18n/etc/icu/icudt70l.dat
+12-30 12:52:02.542 17355 17355 W app_process: Unexpected CPU variant for x86: x86_64.
+12-30 12:52:02.542 17355 17355 W app_process: Known variants: atom, sandybridge, silvermont, kabylake, default
+12-30 12:52:02.544 17355 17355 W app_process: ClassLoaderContext classpath size mismatch. expected=0, found=1 (PCL[] | PCL[/system/framework/android.test.runner.jar*2649186567])
+12-30 12:52:02.555 17355 17355 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-30 12:52:02.559  1471  2491 I AiAiEcho: Settings cha with uri: content://settings/secure/accessibility_enabled
+12-30 12:52:02.559 17355 17371 V UiAutomation: Init UiAutomation@80271d9[id=329, flags=0]
+12-30 12:52:02.560   521   521 D BatterySaverPolicy: accessibility changed to true, updating policy.
+12-30 12:52:02.560  1779  2093 I A       : NGA disabled due to not being eligible.
+12-30 12:52:02.561  1471  1883 I AiAiEcho: Predicting[0]: 
+12-30 12:52:02.561  1471  1883 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-30 12:52:02.561  1471  1883 I AiAiEcho: Predicting[0]: 
+12-30 12:52:02.561  1471  1883 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-30 12:52:02.561  1471  1883 I AiAiEcho: Predicting[0]: 
+12-30 12:52:02.561  1471  1883 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-30 12:52:02.562  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-30 12:52:02.562  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-30 12:52:02.562  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface media_data_manager with targets# 0
+12-30 12:52:02.562  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-30 12:52:02.562  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-30 12:52:02.562  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface media_data_manager with targets# 0
+12-30 12:52:02.562  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-30 12:52:02.562  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-30 12:52:02.562  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface media_data_manager with targets# 0
+12-30 12:52:02.564  1471  2491 I AiAiEcho: Settings cha with uri: content://settings/secure/accessibility_enabled
+12-30 12:52:02.565  1471  1883 I AiAiEcho: Predicting[0]: 
+12-30 12:52:02.565  1471  1883 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-30 12:52:02.565  1471  1883 I AiAiEcho: Predicting[0]: 
+12-30 12:52:02.565  1471  1883 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-30 12:52:02.565  1471  1883 I AiAiEcho: Predicting[0]: 
+12-30 12:52:02.565  1471  1883 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-30 12:52:02.565 16810 16810 V SafetyCenterAccessibilityListener: accessibility event occurred, safety center feature not enabled.
+12-30 12:52:02.565  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-30 12:52:02.565  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-30 12:52:02.565  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface media_data_manager with targets# 0
+12-30 12:52:02.565  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-30 12:52:02.565  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-30 12:52:02.566  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface media_data_manager with targets# 0
+12-30 12:52:02.566  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-30 12:52:02.567  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-30 12:52:02.567  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface media_data_manager with targets# 0
+12-30 12:52:02.569   742   742 D SsMediaDataProvider: Forwarding Smartspace updates []
+12-30 12:52:02.570   742   742 D SsMediaDataProvider: Forwarding Smartspace updates []
+12-30 12:52:02.570   742   742 D SsMediaDataProvider: Forwarding Smartspace updates []
+12-30 12:52:02.571   742   742 D SsMediaDataProvider: Forwarding Smartspace updates []
+12-30 12:52:02.572   742   742 D SsMediaDataProvider: Forwarding Smartspace updates []
+12-30 12:52:02.572   742   742 D SsMediaDataProvider: Forwarding Smartspace updates []
+12-30 12:52:03.575 17355 17355 W AccessibilityNodeInfoDumper: Fetch time: 9ms
+12-30 12:52:03.576  1471  4401 I AiAiEcho: Settings cha with uri: content://settings/secure/accessibility_enabled
+12-30 12:52:03.577  1471  1883 I AiAiEcho: Predicting[0]: 
+12-30 12:52:03.577  1471  1883 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-30 12:52:03.577  1471  1883 I AiAiEcho: Predicting[0]: 
+12-30 12:52:03.577  1471  1883 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-30 12:52:03.577  1471  1883 I AiAiEcho: Predicting[0]: 
+12-30 12:52:03.577  1471  1883 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-30 12:52:03.577 17355 17355 D AndroidRuntime: Shutting down VM
+12-30 12:52:03.577   521   521 D BatterySaverPolicy: accessibility changed to false, updating policy.
+12-30 12:52:03.578  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-30 12:52:03.578  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-30 12:52:03.578  1779  2074 I A       : NGA disabled due to not being eligible.
+12-30 12:52:03.579  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface media_data_manager with targets# 0
+12-30 12:52:03.579  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-30 12:52:03.579  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-30 12:52:03.580  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface media_data_manager with targets# 0
+12-30 12:52:03.580  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-30 12:52:03.580  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-30 12:52:03.580  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface media_data_manager with targets# 0
+12-30 12:52:03.589   742   742 D SsMediaDataProvider: Forwarding Smartspace updates []
+12-30 12:52:03.589   742   742 D SsMediaDataProvider: Forwarding Smartspace updates []
+12-30 12:52:03.589   742   742 D SsMediaDataProvider: Forwarding Smartspace updates []
+12-30 12:52:03.976   735   735 I wpa_supplicant: wlan0: CTRL-EVENT-BEACON-LOSS 
+12-30 12:52:04.676  1072  1072 D TaplEvents: TIS / TouchInteractionService.onInputEvent: MotionEvent { action=ACTION_DOWN, actionButton=0, id[0]=0, x[0]=132.0, y[0]=167.0, toolType[0]=TOOL_TYPE_FINGER, buttonState=0, classification=NONE, metaState=0, flags=0x0, edgeFlags=0x0, pointerCount=1, historySize=0, eventTime=25067675, downTime=25067675, deviceId=-1, source=0x1002, displayId=0, eventId=-495966768 }
+12-30 12:52:04.677  1072  1072 D TaplEvents: TIS / TouchInteractionService.onInputEvent: MotionEvent { action=ACTION_UP, actionButton=0, id[0]=0, x[0]=132.0, y[0]=167.0, toolType[0]=TOOL_TYPE_FINGER, buttonState=0, classification=NONE, metaState=0, flags=0x0, edgeFlags=0x0, pointerCount=1, historySize=0, eventTime=25067675, downTime=25067675, deviceId=-1, source=0x1002, displayId=0, eventId=-922887749 }
+12-30 12:52:04.720 16435 16454 D EGL_emulation: app_time_stats: avg=53811.57ms min=53811.57ms max=53811.57ms count=1
+12-30 12:52:05.569 17382 17382 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-30 12:52:05.571 17382 17382 I AndroidRuntime: Using default boot image
+12-30 12:52:05.572 17382 17382 I AndroidRuntime: Leaving lock profiling enabled
+12-30 12:52:05.573 17382 17382 I app_process: Core platform API reporting enabled, enforcing=false
+12-30 12:52:05.573 17382 17382 I app_process: Using CollectorTypeCC GC.
+12-30 12:52:05.624 17382 17382 D app_process: Time zone APEX ICU file found: /apex/com.android.tzdata/etc/icu/icu_tzdata.dat
+12-30 12:52:05.624 17382 17382 D app_process: I18n APEX ICU file found: /apex/com.android.i18n/etc/icu/icudt70l.dat
+12-30 12:52:05.626 17382 17382 W app_process: Unexpected CPU variant for x86: x86_64.
+12-30 12:52:05.626 17382 17382 W app_process: Known variants: atom, sandybridge, silvermont, kabylake, default
+12-30 12:52:05.628 17382 17382 W app_process: ClassLoaderContext classpath size mismatch. expected=0, found=1 (PCL[] | PCL[/system/framework/android.test.runner.jar*2649186567])
+12-30 12:52:05.637 17382 17382 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-30 12:52:05.642  1471  4401 I AiAiEcho: Settings cha with uri: content://settings/secure/accessibility_enabled
+12-30 12:52:05.643  1779  2093 I A       : NGA disabled due to not being eligible.
+12-30 12:52:05.643  1471  1883 I AiAiEcho: Predicting[0]: 
+12-30 12:52:05.643  1471  1883 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-30 12:52:05.643  1471  1883 I AiAiEcho: Predicting[0]: 
+12-30 12:52:05.643  1471  1883 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-30 12:52:05.643  1471  1883 I AiAiEcho: Predicting[0]: 
+12-30 12:52:05.643  1471  1883 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-30 12:52:05.643  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-30 12:52:05.644  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-30 12:52:05.644  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface media_data_manager with targets# 0
+12-30 12:52:05.644  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-30 12:52:05.644  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-30 12:52:05.644  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface media_data_manager with targets# 0
+12-30 12:52:05.644  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-30 12:52:05.644  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-30 12:52:05.644  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface media_data_manager with targets# 0
+12-30 12:52:05.645   521   521 D BatterySaverPolicy: accessibility changed to true, updating policy.
+12-30 12:52:05.646 17382 17398 V UiAutomation: Init UiAutomation@fea4114[id=330, flags=0]
+12-30 12:52:05.647  1471  1898 I AiAiEcho: Settings cha with uri: content://settings/secure/accessibility_enabled
+12-30 12:52:05.647 16810 16810 V SafetyCenterAccessibilityListener: accessibility event occurred, safety center feature not enabled.
+12-30 12:52:05.647  1471  1883 I AiAiEcho: Predicting[0]: 
+12-30 12:52:05.647  1471  1883 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-30 12:52:05.647  1471  1883 I AiAiEcho: Predicting[0]: 
+12-30 12:52:05.647  1471  1883 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-30 12:52:05.647  1471  1883 I AiAiEcho: Predicting[0]: 
+12-30 12:52:05.647  1471  1883 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-30 12:52:05.647  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-30 12:52:05.648  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-30 12:52:05.648  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface media_data_manager with targets# 0
+12-30 12:52:05.648  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-30 12:52:05.648  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-30 12:52:05.648  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface media_data_manager with targets# 0
+12-30 12:52:05.648  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-30 12:52:05.648  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-30 12:52:05.648  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface media_data_manager with targets# 0
+12-30 12:52:05.655   742   742 D SsMediaDataProvider: Forwarding Smartspace updates []
+12-30 12:52:05.656   742   742 D SsMediaDataProvider: Forwarding Smartspace updates []
+12-30 12:52:05.656   742   742 D SsMediaDataProvider: Forwarding Smartspace updates []
+12-30 12:52:05.657   742   742 D SsMediaDataProvider: Forwarding Smartspace updates []
+12-30 12:52:05.657   742   742 D SsMediaDataProvider: Forwarding Smartspace updates []
+12-30 12:52:05.657   742   742 D SsMediaDataProvider: Forwarding Smartspace updates []
+12-30 12:52:06.652 17382 17382 W AccessibilityNodeInfoDumper: Fetch time: 2ms
+12-30 12:52:06.654 17382 17382 D AndroidRuntime: Shutting down VM
+12-30 12:52:06.655  1471  1898 I AiAiEcho: Settings cha with uri: content://settings/secure/accessibility_enabled
+12-30 12:52:06.658  1471  1883 I AiAiEcho: Predicting[0]: 
+12-30 12:52:06.658  1471  1883 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-30 12:52:06.659  1471  1883 I AiAiEcho: Predicting[0]: 
+12-30 12:52:06.659  1471  1883 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-30 12:52:06.659  1471  1883 I AiAiEcho: Predicting[0]: 
+12-30 12:52:06.659  1471  1883 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-30 12:52:06.659  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-30 12:52:06.659  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-30 12:52:06.659  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface media_data_manager with targets# 0
+12-30 12:52:06.660  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-30 12:52:06.660  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-30 12:52:06.660  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface media_data_manager with targets# 0
+12-30 12:52:06.661  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-30 12:52:06.661  1779  2074 I A       : NGA disabled due to not being eligible.
+12-30 12:52:06.662  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-30 12:52:06.662   521   521 D BatterySaverPolicy: accessibility changed to false, updating policy.
+12-30 12:52:06.663  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface media_data_manager with targets# 0
+12-30 12:52:06.674   742   742 D SsMediaDataProvider: Forwarding Smartspace updates []
+12-30 12:52:06.674   742   742 D SsMediaDataProvider: Forwarding Smartspace updates []
+12-30 12:52:06.675   742   742 D SsMediaDataProvider: Forwarding Smartspace updates []
+12-30 12:52:07.721  1072  1072 D TaplEvents: TIS / TouchInteractionService.onInputEvent: MotionEvent { action=ACTION_DOWN, actionButton=0, id[0]=0, x[0]=540.0, y[0]=516.0, toolType[0]=TOOL_TYPE_FINGER, buttonState=0, classification=NONE, metaState=0, flags=0x0, edgeFlags=0x0, pointerCount=1, historySize=0, eventTime=25070720, downTime=25070720, deviceId=-1, source=0x1002, displayId=0, eventId=-97036872 }
+12-30 12:52:07.727  1072  1072 D TaplEvents: TIS / TouchInteractionService.onInputEvent: MotionEvent { action=ACTION_UP, actionButton=0, id[0]=0, x[0]=540.0, y[0]=516.0, toolType[0]=TOOL_TYPE_FINGER, buttonState=0, classification=NONE, metaState=0, flags=0x0, edgeFlags=0x0, pointerCount=1, historySize=0, eventTime=25070720, downTime=25070720, deviceId=-1, source=0x1002, displayId=0, eventId=-432352208 }
+12-30 12:52:07.752   395   727 I BpBinder: onLastStrongRef automatically unlinking death recipients: <uncached descriptor>
+12-30 12:52:07.762   383   494 D AudioFlinger: mixer(0x7ce4f45f09a0) throttle end: throttle time(36)
+12-30 12:52:07.775 16435 16454 D EGL_emulation: app_time_stats: avg=142.27ms min=3.40ms max=2706.96ms count=20
+12-30 12:52:09.458 17409 17409 W ProcessState: Extra binder thread started, but 0 threads requested. Do not use *startThreadPool when zero threads are requested.
+12-30 12:52:09.466   157   157 I hwservicemanager: getTransport: Cannot find entry android.hardware.graphics.mapper@4.0::IMapper/default in either framework or device VINTF manifest.
+12-30 12:52:09.466 17409 17410 I Gralloc4: mapper 4.x is not supported
+12-30 12:52:09.481 17409 17410 D HostConnection: HostComposition ext ANDROID_EMU_CHECKSUM_HELPER_v1 ANDROID_EMU_native_sync_v2 ANDROID_EMU_dma_v1 ANDROID_EMU_direct_mem ANDROID_EMU_host_composition_v1 ANDROID_EMU_host_composition_v2 ANDROID_EMU_vulkan ANDROID_EMU_deferred_vulkan_commands ANDROID_EMU_vulkan_null_optional_strings ANDROID_EMU_vulkan_create_resources_with_requirements ANDROID_EMU_YUV_Cache ANDROID_EMU_vulkan_ignored_handles ANDROID_EMU_has_shared_slots_host_memory_allocator ANDROID_EMU_vulkan_free_memory_sync ANDROID_EMU_vulkan_shader_float16_int8 ANDROID_EMU_vulkan_async_queue_submit ANDROID_EMU_vulkan_queue_submit_with_commands ANDROID_EMU_sync_buffer_data ANDROID_EMU_vulkan_async_qsri ANDROID_EMU_read_color_buffer_dma ANDROID_EMU_hwc_multi_configs ANDROID_EMU_hwc_color_transform GL_OES_EGL_image_external_essl3 GL_OES_vertex_array_object GL_KHR_texture_compression_astc_ldr ANDROID_EMU_host_side_tracing ANDROID_EMU_gles_max_version_3_0 
+12-30 12:52:09.687 17412 17412 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-30 12:52:09.689 17412 17412 I AndroidRuntime: Using default boot image
+12-30 12:52:09.689 17412 17412 I AndroidRuntime: Leaving lock profiling enabled
+12-30 12:52:09.690 17412 17412 I app_process: Core platform API reporting enabled, enforcing=false
+12-30 12:52:09.691 17412 17412 I app_process: Using CollectorTypeCC GC.
+12-30 12:52:09.744 17412 17412 D app_process: Time zone APEX ICU file found: /apex/com.android.tzdata/etc/icu/icu_tzdata.dat
+12-30 12:52:09.744 17412 17412 D app_process: I18n APEX ICU file found: /apex/com.android.i18n/etc/icu/icudt70l.dat
+12-30 12:52:09.747 17412 17412 W app_process: Unexpected CPU variant for x86: x86_64.
+12-30 12:52:09.747 17412 17412 W app_process: Known variants: atom, sandybridge, silvermont, kabylake, default
+12-30 12:52:09.749 17412 17412 W app_process: ClassLoaderContext classpath size mismatch. expected=0, found=1 (PCL[] | PCL[/system/framework/android.test.runner.jar*2649186567])
+12-30 12:52:09.759 17412 17412 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-30 12:52:09.765   521   521 D BatterySaverPolicy: accessibility changed to true, updating policy.
+12-30 12:52:09.765  1471  1898 I AiAiEcho: Settings cha with uri: content://settings/secure/accessibility_enabled
+12-30 12:52:09.765 17412 17428 V UiAutomation: Init UiAutomation@a74aab8[id=331, flags=0]
+12-30 12:52:09.767  1471  1883 I AiAiEcho: Predicting[0]: 
+12-30 12:52:09.767  1471  1883 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-30 12:52:09.767  1471  1883 I AiAiEcho: Predicting[0]: 
+12-30 12:52:09.767  1471  1883 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-30 12:52:09.767  1471  1883 I AiAiEcho: Predicting[0]: 
+12-30 12:52:09.767  1471  1883 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-30 12:52:09.768  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-30 12:52:09.768  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-30 12:52:09.768  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface media_data_manager with targets# 0
+12-30 12:52:09.768  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-30 12:52:09.768  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-30 12:52:09.768  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface media_data_manager with targets# 0
+12-30 12:52:09.768  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-30 12:52:09.768  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-30 12:52:09.768  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface media_data_manager with targets# 0
+12-30 12:52:09.771  1779  2115 I A       : NGA disabled due to not being eligible.
+12-30 12:52:09.773   742   742 D SsMediaDataProvider: Forwarding Smartspace updates []
+12-30 12:52:09.773   742   742 D SsMediaDataProvider: Forwarding Smartspace updates []
+12-30 12:52:09.773   742   742 D SsMediaDataProvider: Forwarding Smartspace updates []
+12-30 12:52:09.774  1471  1898 I AiAiEcho: Settings cha with uri: content://settings/secure/accessibility_enabled
+12-30 12:52:09.775  1471  1883 I AiAiEcho: Predicting[0]: 
+12-30 12:52:09.775  1471  1883 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-30 12:52:09.775  1471  1883 I AiAiEcho: Predicting[0]: 
+12-30 12:52:09.775 16810 16810 V SafetyCenterAccessibilityListener: accessibility event occurred, safety center feature not enabled.
+12-30 12:52:09.775  1471  1883 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-30 12:52:09.775  1471  1883 I AiAiEcho: Predicting[0]: 
+12-30 12:52:09.776  1471  1883 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-30 12:52:09.776  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-30 12:52:09.776  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-30 12:52:09.776  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface media_data_manager with targets# 0
+12-30 12:52:09.777  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-30 12:52:09.777  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-30 12:52:09.777  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface media_data_manager with targets# 0
+12-30 12:52:09.777  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-30 12:52:09.777  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-30 12:52:09.778  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface media_data_manager with targets# 0
+12-30 12:52:09.787   742   742 D SsMediaDataProvider: Forwarding Smartspace updates []
+12-30 12:52:09.787   742   742 D SsMediaDataProvider: Forwarding Smartspace updates []
+12-30 12:52:09.787   742   742 D SsMediaDataProvider: Forwarding Smartspace updates []
+12-30 12:52:10.783 17412 17412 W AccessibilityNodeInfoDumper: Fetch time: 7ms
+12-30 12:52:10.784  1471  1898 I AiAiEcho: Settings cha with uri: content://settings/secure/accessibility_enabled
+12-30 12:52:10.785  1779  2118 I A       : NGA disabled due to not being eligible.
+12-30 12:52:10.785   521   521 D BatterySaverPolicy: accessibility changed to false, updating policy.
+12-30 12:52:10.785  1471  1883 I AiAiEcho: Predicting[0]: 
+12-30 12:52:10.786  1471  1883 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-30 12:52:10.786  1471  1883 I AiAiEcho: Predicting[0]: 
+12-30 12:52:10.787 17412 17412 D AndroidRuntime: Shutting down VM
+12-30 12:52:10.787  1471  1883 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-30 12:52:10.787  1471  1883 I AiAiEcho: Predicting[0]: 
+12-30 12:52:10.787  1471  1883 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-30 12:52:10.787  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-30 12:52:10.787  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-30 12:52:10.787  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface media_data_manager with targets# 0
+12-30 12:52:10.787  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-30 12:52:10.787  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-30 12:52:10.787  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface media_data_manager with targets# 0
+12-30 12:52:10.787  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-30 12:52:10.788  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-30 12:52:10.788  1471  1883 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface media_data_manager with targets# 0
+12-30 12:52:10.788   742   742 D SsMediaDataProvider: Forwarding Smartspace updates []
+12-30 12:52:10.788   742   742 D SsMediaDataProvider: Forwarding Smartspace updates []
+12-30 12:52:10.788   742   742 D SsMediaDataProvider: Forwarding Smartspace updates []
