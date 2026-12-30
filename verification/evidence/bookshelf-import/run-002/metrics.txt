@@ -1,0 +1,21 @@
+# suye metrics — 2026-12-30 13:51:10
+serial=emulator-5554
+## apk
+-rw-r--r-- 1 Administrator 197121 15947687 Dec 30 13:48 /d/wangliang/ai/suye/app/build/outputs/apk/debug/app-debug.apk
+## versionName
+    versionName=0.1.0
+## meminfo
+        TOTAL    92103    61828    19308       76   169288    32748    22305     5479
+           TOTAL PSS:    92103            TOTAL RSS:   169288       TOTAL SWAP PSS:       76
+## gfxinfo
+Total frames rendered: 6
+Janky frames: 5 (83.33%)
+Janky frames (legacy): 5 (83.33%)
+50th percentile: 46ms
+90th percentile: 550ms
+95th percentile: 550ms
+99th percentile: 550ms
+50th gpu percentile: 4950ms
+90th gpu percentile: 4950ms
+95th gpu percentile: 4950ms
+99th gpu percentile: 4950ms

@@ -133,6 +133,7 @@ _tap_node() {
 
 cmd_tap_id()   { local id="${1:?usage: tap-id <resource-id>}"; _tap_node resource-id "$id"; }
 cmd_tap_text() { local t="${1:?usage: tap-text <text>}"; _tap_node text "$t"; }
+cmd_tap_desc() { local d="${1:?usage: tap-desc <content-desc>}"; _tap_node content-desc "$d"; }
 
 cmd_toast_text() {
   local t
@@ -198,6 +199,7 @@ usage: suye-verify.sh <command> [args]
   screenshot <path>            保存 PNG 截图
   tap-id <resource-id>         按 resource-id 点击节点中心
   tap-text <text>              按 text 点击节点中心
+  tap-desc <content-desc>      按 content-desc 点击节点中心
   toast-text                   打印当前 Toast 文本（dumpsys notification）
   evidence <feature> <run-id>  采集截图/UI树/logcat/metrics 到 verification/evidence/
   cleanup                      adb emu kill 关闭本次模拟器；证据保留
@@ -215,6 +217,7 @@ case "${1:-}" in
   screenshot)     shift; cmd_screenshot "$@" ;;
   tap-id)         shift; cmd_tap_id "$@" ;;
   tap-text)       shift; cmd_tap_text "$@" ;;
+  tap-desc)       shift; cmd_tap_desc "$@" ;;
   toast-text)     cmd_toast_text ;;
   evidence)       shift; cmd_evidence "$@" ;;
   cleanup)        cmd_cleanup ;;

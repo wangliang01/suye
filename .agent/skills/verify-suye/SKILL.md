@@ -53,6 +53,7 @@ description: 验证素页（SuYe）Android 阅读器：用 adb 驱动 suye_api33
 
 - `suye-verify.sh tap-id import_fab` —— dump UI 树，取该节点 bounds 中心，`input tap`
 - `suye-verify.sh tap-text 导入` —— 同上，按 `text` 定位
+- `suye-verify.sh tap-desc "Show roots"` —— 同上，按 `content-desc` 定位（系统 DocumentsUI 等没有 resource-id/text 的按钮）
 - `suye-verify.sh dump-ui` —— 打印当前 UI 树 XML（判断当前状态）
 - `suye-verify.sh wait-ui 素页` —— 轮询直到 UI 树出现该文本
 - `suye-verify.sh toast-text` —— 打印当前 Toast 文本（Toast 不在 UI 树里，用 `dumpsys notification` 的 Toast Queue；点击后约 2 秒内执行）
@@ -80,5 +81,5 @@ description: 验证素页（SuYe）Android 阅读器：用 adb 驱动 suye_api33
 ## Helpers
 
 - `.agent/skills/verify-suye/scripts/suye-verify.sh`（可执行）
-- 子命令：`doctor`、`emulator-start`、`build`、`install`、`launch`、`wait-ui <text>`、`dump-ui`、`screenshot <path>`、`tap-id <id>`、`tap-text <text>`、`toast-text`、`evidence <feature> <run-id>`、`cleanup`；无参数运行打印用法。
+- 子命令：`doctor`、`emulator-start`、`build`、`install`、`launch`、`wait-ui <text>`、`dump-ui`、`screenshot <path>`、`tap-id <id>`、`tap-text <text>`、`tap-desc <desc>`、`toast-text`、`evidence <feature> <run-id>`、`cleanup`；无参数运行打印用法。
 - 功能地图：`.agent/skills/verify-suye/features/README.md`（先读索引再驱动）。

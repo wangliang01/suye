@@ -4,15 +4,17 @@
 
 ## 当前状态（2026-12-30）
 
-- 已就绪：git + GitHub 公开仓库（wangliang01/suye）、Android Compose 骨架（书架空态页 + 导入 FAB 占位）、验证环境（AVD `suye_api33` + `.agent/skills/verify-suye`）。
-- 下一步：按 `交接文件.md` 的「下一步」推进（Rust core + UniFFI → 排版分页 → v1 功能闭环 → 基准测试）。
+- 已就绪：git + GitHub 公开仓库（wangliang01/suye）、Android Compose 骨架、验证环境（AVD `suye_api33` + `.agent/skills/verify-suye`）。
+- T1 完成（issue #2）：Rust core（`suye-core`，UniFFI 0.33）解析 TXT（编码识别 + 章节切分）→ Kotlin 经 UniFFI 调用 → 系统文件选择器导入 → 书架列表 → 阅读页显示第一章；书库持久化（`filesDir/library/<id>/`）。
+- 下一步：ticket #3（T2 阅读页分页与翻页）；frontier 查询见 GitHub Issues（blocked_by=0）。
 
 ## 技术基线
 
-- 包名 `top.wlv587.suye`；Kotlin + Jetpack Compose；Rust core 走 UniFFI（待接入）
+- 包名 `top.wlv587.suye`；Kotlin + Jetpack Compose；Rust core（`suye-core/`）经 UniFFI 0.33 桥接，Kotlin 绑定生成在 `app/src/main/java/uniffi/suye_core/`，.so 在 `app/src/main/jniLibs/{x86_64,arm64-v8a}/`
 - AGP 9.5.3（内置 Kotlin，不再应用 kotlin-android 插件）/ Kotlin 2.2.10 / Compose BOM 2026.12.00 / Gradle 9.9.4
-- compileSdk 37.2（`compileSdk { version = release(37) { minorApiLevel = 2 } }`）、minSdk 24、JDK 17
-- 构建：`./gradlew :app:assembleDebug`
+- compileSdk 37.2（`compileSdk { version = release(37) { minorApiLevel = 2 } }`）、minSdk 24、JDK 17；JNA 5.19.1（UniFFI Kotlin 运行时依赖）
+- 构建 APK：`./gradlew :app:assembleDebug`；构建 Rust core（测试 + 绑定 + 交叉编译）：`scripts/build-rust.sh`（Windows 上依赖 MSVC link.exe + Windows SDK lib，脚本内已设默认路径）
+- Rust 测试：`cd suye-core && cargo test`（需要同样的 MSVC/SDK 环境，直接跑 `scripts/build-rust.sh` 会先跑测试）
 - 协议：AGPL-3.0
 
 ## 验证（改代码前后必看）
