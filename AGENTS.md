@@ -2,7 +2,7 @@
 
 免费、无广告的开源 Android 电子书阅读器。范围与决策见 `交接文件.md`，依据见 `2026-12-30-讨论记录.md`。
 
-## 当前状态（2026-12-30）
+## 当前状态（2026-12-31）
 
 - 已就绪：git + GitHub 公开仓库（wangliang01/suye）、Android Compose 骨架、验证环境（AVD `suye_api33` + `.agent/skills/verify-suye`）。
 - T1 完成（issue #2）：Rust core（`suye-core`，UniFFI 0.33）解析 TXT（编码识别 + 章节切分）→ Kotlin 经 UniFFI 调用 → 系统文件选择器导入 → 书架列表 → 阅读页；书库持久化（`filesDir/library/<id>/`）。
@@ -13,7 +13,8 @@
 - T6 完成（issue #7）：书签（`reader/Bookmarks.kt`，SharedPreferences `reader_bookmarks`，每本书 `bookId -> "章节:偏移;..."`）；排版面板右上「书签」→ `BookmarkPanel`（`bookmark_toggle` 添加/取消当前页、条目 `bookmark_item_<i>` 点击跳转、`bookmark_delete_<i>` 删除），重启保留。
 - T7 完成（issue #8）：EPUB 导入与阅读。Rust `suye-core/src/epub.rs`（rbook 0.7.13 + scraper 0.29）`parse_epub` / `read_epub_image` 输出章节→段落 run（粗/斜/下划线/ruby）+ 图片块；固定版式 EPUB 返回 `UnsupportedFixedLayout`，导入 Toast「导入失败：不支持固定版式 EPUB」；`LibraryStore.importBook` 按扩展名分派；`reader/Document.kt` + 重写的 `Pagination.kt`（`PageItem.Text|Image`）分页；`reader_image` 句柄；素材 `scripts/make-epub-fixtures.py`。决策见 `docs/adr/0001-epub-parse-and-render.md`。
 - T8 完成（issue #9）：翻页动画（横向滑动式）。`Animatable<Float>` + `graphicsLayer` 平移：拖动时当前页跟手、相邻页从另一侧滑入，松手从拖动位移续滑（spring），点击从 0 滑到目标；动画结束提交 `pageIndex` 后归零偏移。句柄 `reader_turn_from`/`reader_turn_to`（动画中）。模拟器 debug gfxinfo 连续 20 次翻页：Janky frames 2.80%（18/642）、p50 17ms / p90 21ms / p95 23ms（仅趋势参考，release 真机为准）。证据 `verification/evidence/reader/run-006/`。
-- 下一步：frontier 见 GitHub Issues（blocked_by=0，当前 #10 T9 基准测试与发布就绪）。
+- T9 完成（issue #10）：release 签名构建（`keystore.properties` + `keystore/` 本地不入库）、LICENSE（AGPL-3.0）、README（下载/截图/技术亮点/基准）、GitHub Release `v0.1.0`（附件 `suye-0.1.0.apk`，16,384,301 bytes）；基准（模拟器 release）：冷启动 693/631/600ms（中位 631ms）、阅读页 PSS 61,470KB（sample）/119,467KB（10MB）、20 次翻页 gfxinfo 3.93% janky（p50 17ms）、打开 10MB TXT 首屏 377ms（冷进程）/321ms（重开）、27,801 页约 3.1s 后台补齐。大书改为分批分页（首章同步 + 每批 16 章后台补齐，`docs/adr/0003-incremental-pagination.md`）；logcat `SuyeBench` 打点 `click/parse/first-page/paged`。ReadEra 同机对比未测（x86_64 模拟器装不上，仅 arm64 原生库），记录在 `verification/evidence/benchmarks/run-001/readera-attempt.txt`。证据 `verification/evidence/benchmarks/run-001/`。
+- 下一步：v1（#1）ticket #2–#10 已全部完成；后续改进见 GitHub Issues（书架页仍为 Material 默认风格，可按番茄风格打磨；ReadEra 真机对比待补）。
 
 ## 技术基线
 

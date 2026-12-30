@@ -1,0 +1,5 @@
+--------- beginning of main
+         1798653340.091  1332  1332 I SuyeBench: click 827d3796
+         1798653340.276  1332  1332 I SuyeBench: parse 827d3796 176ms chapters=372
+         1798653340.468  1332  1332 I SuyeBench: first-page 827d3796 368ms
+         1798653343.174  1332  1332 I SuyeBench: paged 827d3796 3073ms pages=27801

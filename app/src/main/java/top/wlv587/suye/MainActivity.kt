@@ -7,6 +7,7 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.BatteryManager
 import android.os.Bundle
+import android.util.Log
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -96,6 +97,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.yield
 import top.wlv587.suye.library.BookMeta
 import top.wlv587.suye.library.LibraryStore
 import top.wlv587.suye.reader.Bookmark
@@ -167,7 +169,10 @@ fun SuyeApp(store: LibraryStore) {
             BookshelfScreen(
                 books = books,
                 onImportClick = { picker.launch(arrayOf("*/*")) },
-                onBookClick = { openBookId = it.id }
+                onBookClick = {
+                    Log.i("SuyeBench", "click ${it.id.take(8)}")
+                    openBookId = it.id
+                }
             )
         } else {
             ReaderScreen(book = book, store = store, onBack = { openBookId = null })
@@ -231,8 +236,12 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
     val context = LocalContext.current
     val measurer = rememberTextMeasurer()
     val format = remember(book.id) { store.bookFormat(book.id) }
+    // 基准打点（SuyeBench）：打开书 → 首屏可见 → 全书分页完成的耗时，供 verification/evidence/benchmarks 采集。
+    val benchStart = remember(book.id) { System.nanoTime() }
     var pageIndex by remember(book.id) { mutableIntStateOf(-1) }
     val savedProgress = remember(book.id) { loadProgress(context, book.id) }
+    // 当前阅读位置的锚点：重新分页（改字号/行距/边距等）后按它定位，不依赖旧页号。
+    var anchor by remember(book.id) { mutableStateOf(savedProgress) }
     var bookmarks by remember(book.id) { mutableStateOf(loadBookmarks(context, book.id)) }
     var settings by remember { mutableStateOf(loadTypography(context)) }
     var theme by remember { mutableStateOf(ReaderTheme.load(context)) }
@@ -246,7 +255,7 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
     var dragDelta by remember { mutableFloatStateOf(0f) }
     val imageCache = remember(book.id) { mutableStateMapOf<String, ImageBitmap>() }
     val chapters: List<ReaderChapter> = remember(book.id, format, settings.fontSizeSp) {
-        when (format) {
+        val result = when (format) {
             "epub" -> runCatching { store.readEpubBook(book.id) }.getOrNull()
                 ?.chapters
                 ?.map { it.toReaderChapter(rubyFontSizeSp = settings.fontSizeSp * 0.55f) }
@@ -255,6 +264,8 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
                 ?.map { it.toReaderChapter() }
                 ?: emptyList()
         }
+        Log.i("SuyeBench", "parse ${book.id.take(8)} ${(System.nanoTime() - benchStart) / 1_000_000}ms chapters=${result.size}")
+        result
     }
     val view = LocalView.current
     DisposableEffect(Unit) {
@@ -295,26 +306,56 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
             val imageSize: (String) -> Pair<Int, Int>? = { src ->
                 dimCache[src] ?: store.epubImageSize(book.id, src)?.also { dimCache[src] = it }
             }
-            val pages = remember(chapters, widthPx, heightPx, settings) {
-                paginateChapters(
-                    chapters = chapters,
-                    measurer = measurer,
-                    widthPx = widthPx,
-                    heightPx = heightPx,
-                    bodyStyle = bodyStyle,
-                    headingStyle = headingStyle,
-                    bodyInsetPx = with(density) { bodyInset.roundToPx() },
-                    titleGapPx = with(density) { titleGap.roundToPx() },
-                    bodyFontSizeSp = settings.fontSizeSp,
-                    imageSize = imageSize,
-                )
+            // 分批分页：首章同步分完（首屏立即可见），其余章节每批 16 章、批间 yield 让出主线程。
+            // 10MB / 372 章的书：首屏在首章分完时可见，约 2.8 万页在约 3s 内补齐（页表只追加，已显示的页号不变）。
+            fun paginateBatch(from: Int, to: Int): List<ReaderPage> = paginateChapters(
+                chapters = chapters.subList(from, to),
+                measurer = measurer,
+                widthPx = widthPx,
+                heightPx = heightPx,
+                bodyStyle = bodyStyle,
+                headingStyle = headingStyle,
+                bodyInsetPx = with(density) { bodyInset.roundToPx() },
+                titleGapPx = with(density) { titleGap.roundToPx() },
+                bodyFontSizeSp = settings.fontSizeSp,
+                imageSize = imageSize,
+                chapterOffset = from,
+            )
+            val firstPages = remember(chapters, widthPx, heightPx, settings) {
+                if (chapters.isEmpty()) emptyList() else paginateBatch(0, 1)
+            }
+            var pages by remember(chapters, widthPx, heightPx, settings) { mutableStateOf(firstPages) }
+            var pagesComplete by remember(chapters, widthPx, heightPx, settings) {
+                mutableStateOf(chapters.size <= 1)
+            }
+            LaunchedEffect(chapters, widthPx, heightPx, settings) {
+                pageIndex = -1 // 重新分页后按 anchor（当前阅读位置）定位
+                if (chapters.size > 1) {
+                    val acc = firstPages.toMutableList()
+                    var next = 1
+                    while (next < chapters.size) {
+                        val end = minOf(next + 16, chapters.size)
+                        acc += paginateBatch(next, end)
+                        pages = acc.toList()
+                        next = end
+                        if (next >= chapters.size) pagesComplete = true
+                        yield()
+                    }
+                }
+                Log.i("SuyeBench", "paged ${book.id.take(8)} ${(System.nanoTime() - benchStart) / 1_000_000}ms pages=${pages.size}")
+            }
+            LaunchedEffect(pages.isNotEmpty()) {
+                if (pages.isNotEmpty()) {
+                    Log.i("SuyeBench", "first-page ${book.id.take(8)} ${(System.nanoTime() - benchStart) / 1_000_000}ms")
+                }
             }
             val index = if (pages.isEmpty()) 0 else {
-                val raw = if (pageIndex < 0) resolvePageIndex(pages, savedProgress) else pageIndex
+                val raw = if (pageIndex < 0) resolvePageIndex(pages, anchor) else pageIndex
                 raw.coerceIn(0, pages.lastIndex)
             }
             LaunchedEffect(pages, index) {
-                if (pages.isNotEmpty()) {
+                // 分页未完成时只用锚点定位、不写回进度，避免部分页表把已保存进度覆盖成第 1 页
+                if (pages.isNotEmpty() && (pagesComplete || pageIndex >= 0)) {
                     val page = pages[index]
                     saveProgress(context, book.id, ReadingProgress(page.chapterIndex, page.startOffset))
                 }
@@ -333,6 +374,7 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
                         animTarget = clamped
                         animOffset.animateTo(-step * turnWidthPx, spring(dampingRatio = 0.85f, stiffness = 420f))
                         pageIndex = clamped
+                        anchor = ReadingProgress(pages[clamped].chapterIndex, pages[clamped].startOffset)
                         animBase = -1
                         animTarget = -1
                         animOffset.snapTo(0f)
@@ -570,7 +612,14 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
                         theme = theme,
                         onSelect = { chapterIdx ->
                             val target = pages.indexOfFirst { it.chapterIndex == chapterIdx }
-                            if (target >= 0) pageIndex = target
+                            if (target >= 0) {
+                                pageIndex = target
+                                anchor = ReadingProgress(pages[target].chapterIndex, pages[target].startOffset)
+                            } else {
+                                // 分页还没补到这一章：记下锚点，补到后自动定位过去
+                                pageIndex = -1
+                                anchor = ReadingProgress(chapterIdx, 0)
+                            }
                             panel = ReaderPanel.NONE
                         },
                         onClose = { panel = ReaderPanel.NONE },
@@ -599,7 +648,8 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
                             }
                         },
                         onSelect = { mark ->
-                            pageIndex = resolvePageIndex(pages, ReadingProgress(mark.chapterIndex, mark.offset))
+                            pageIndex = -1
+                            anchor = ReadingProgress(mark.chapterIndex, mark.offset)
                             panel = ReaderPanel.NONE
                         },
                         onDelete = { i ->

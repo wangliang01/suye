@@ -70,7 +70,7 @@ description: 验证素页（SuYe）Android 阅读器：用 adb 驱动 suye_api33
   - 同时抓「动作」和「动作后的状态」：操作前 dump-ui / 截图，操作后 dump-ui / 截图 / toast-text。
   - 可见状态与副作用一起验（如导入后书架出现书名，同时文件已落盘）。
   - 清理只删实例和临时状态，证据永远保留在 `verification/evidence/`。
-  - 验收硬指标（交接文件 Q12）：冷启动 < 1s、阅读页 PSS < 150MB、翻页 60fps、APK < 20MB、打开 10MB TXT < 1s —— 以 release 构建、中端真机为准；模拟器 debug 的 `metrics.txt` 只作趋势参考（2026-12-30 骨架实测：debug APK 12.2MB，模拟器冷启动 TotalTime 1992ms）。
+  - 验收硬指标（交接文件 Q12）：冷启动 < 1s、阅读页 PSS < 150MB、翻页 60fps、APK < 20MB、打开 10MB TXT < 1s —— 以 release 构建、中端真机为准；模拟器 debug 的 `metrics.txt` 只作趋势参考（2026-12-30 骨架实测：debug APK 12.2MB，模拟器冷启动 TotalTime 1992ms）。release 基准与配方见 `features/benchmarks.md` 和 `verification/evidence/benchmarks/run-001/`（2026-12-31）。
 
 ## Cleanup
 

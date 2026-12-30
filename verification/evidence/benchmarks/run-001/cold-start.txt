@@ -1,0 +1,12 @@
+# release APK 冷启动 — am start -W（每次先 am force-stop；模拟器 suye_api33 / Android 13 / x86_64）
+# 2026-12-31 01:54:37
+# versionName=0.1.0
+--- run 1
+TotalTime: 693
+WaitTime: 695
+--- run 2
+TotalTime: 631
+WaitTime: 636
+--- run 3
+TotalTime: 600
+WaitTime: 601

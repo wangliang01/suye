@@ -85,6 +85,7 @@ fun headingAnnotated(title: String, bodyFontSizeSp: Int = 24): AnnotatedString {
  * 页间字符连续，无重复无丢失。TXT 章节是单个文本块，行为与旧版一致。
  *
  * @param imageSize 返回图片原始像素尺寸（宽, 高）；返回 null 表示图片不可用，跳过。
+ * @param chapterOffset 这批章节在全书中的起始序号（分批分页时用，默认 0）。
  */
 fun paginateChapters(
     chapters: List<ReaderChapter>,
@@ -97,12 +98,14 @@ fun paginateChapters(
     titleGapPx: Int = 0,
     bodyFontSizeSp: Int = 24,
     imageSize: (String) -> Pair<Int, Int>? = { null },
+    chapterOffset: Int = 0,
 ): List<ReaderPage> {
     if (widthPx <= 0 || heightPx <= 0) return emptyList()
     val pages = mutableListOf<ReaderPage>()
     val textWidthPx = (widthPx - bodyInsetPx).coerceAtLeast(1)
 
-    chapters.forEachIndexed { chapterIndex, chapter ->
+    chapters.forEachIndexed { i, chapter ->
+        val chapterIndex = i + chapterOffset
         val heading = headingAnnotated(chapter.title, bodyFontSizeSp)
         val headingHeight = measurer.measure(
             heading, headingStyle, constraints = Constraints(maxWidth = widthPx)

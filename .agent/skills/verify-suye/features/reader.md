@@ -10,6 +10,7 @@
 - `reader-turn` 点击左右区域或左右滑动翻到上一页/下一页，可跨章（T2 已实现）。
 - `reader-pageanim` 翻页动画（T8 已实现）：横向滑动式 —— 当前页与相邻页保持一整页宽间距；拖动时两页跟随手指，松手或点击后用 spring 滑到位，动画结束后才提交 `pageIndex`。动画进行中 UI 树短暂出现 `reader_turn_from`（旧页）/`reader_turn_to`（新页），静止时只渲染当前页。点击动画约 200–300ms，`dump-ui` 来不及抓中间节点；中间帧用录屏抽帧证明（见 Proof）。
 - `reader-theme` 阅读主题切换：护眼（米黄纸底，默认）/ 日间（白底）/ 夜间（深色），即时生效并持久化（T4 已实现）。
+- `reader-progressive-pagination` 大书分批分页（T9 已实现）：首章同步分完（首屏立即可见），其余章节每批 16 章后台补齐；页表只追加，页码总数随补齐增长到 `1/总页数`；改排版重新分页后按当前阅读位置（章节 + 字符偏移）定位。
 
 ## How to get to it (user POV)
 
@@ -71,3 +72,5 @@ Preconditions:
 - 同页可能有多段 `reader_page`（EPUB 每个段落一个 Text）；TXT 仍只有一段。插图解码在 IO 线程，缓存 key 为图片 src（同一 `ReaderScreen` 内复用）。
 - EPUB 解析细节见 `docs/adr/0001-epub-parse-and-render.md`。
 - T8 动画在 `ReaderScreen` 内用 `Animatable<Float>` + `graphicsLayer { translationX }`：拖动时当前页跟手、相邻页从另一侧滑入；松手后从拖动位移续滑（spring 到 `-step * widthPx`），点击则从 0 滑到目标。动画结束后必须先复位 `animBase/animTarget` 再 `animOffset.snapTo(0f)`，否则新页会带着终点位移渲染成空白页（已踩坑并修复）。`reader_page` 在动画中间帧可能短暂出现两个（旧页+新页），静止后只剩当前页。
+- T9（2026-12-31）分页改为分批：`remember` 里同步分第 1 章（`firstPages`），`LaunchedEffect` 每批 16 章分页、批间 `yield()`，`pages` 状态只追加；`pagesComplete` 之前不写回进度（避免部分页表把已保存进度覆盖成第 1 页）；翻页/目录/书签跳转更新 `anchor: ReadingProgress`，重新分页后按它定位。10MB / 372 章：点击→首屏 377ms（冷进程），27,801 页约 3.1s 补齐。细节见 `docs/adr/0003-incremental-pagination.md`。
+- logcat `SuyeBench` 打点（release 保留）：`click` / `parse` / `first-page` / `paged`，基准采集见 `features/benchmarks.md`。

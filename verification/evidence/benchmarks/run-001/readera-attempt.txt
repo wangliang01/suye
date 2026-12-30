@@ -1,0 +1,27 @@
+# 同机同书对标 ReadEra — 尝试记录（2026-12-31）
+
+结论：本机验证环境（x86_64 模拟器 suye_api33）装不上 ReadEra，**同机同书对比未测**，不伪造对比数据；待有 arm64 真机或可安装来源时补测。
+
+## 尝试过的路径
+
+1. 官网 https://readera.org/ 可访问（HTTP 200），但只提供 Google Play / AppGallery / App Store 链接，没有直接 APK 下载。
+2. 模拟器自带 Play Store（com.android.vending），但 `adb shell dumpsys account` 显示 `Accounts: 0`（未登录 Google 账号），无法通过 Play 安装。
+3. 第三方镜像 apkpure.net（apkpure.com / apkcombo / apkmirror 在本机网络不可达）下载到 XAPK：
+   - 文件：build/readera/readera-latest.xapk（18,614,587 bytes，未入库）
+   - manifest：package org.readera，versionName 26.12.04+2380，minSdk 23，targetSdk 36
+   - split：org.readera.apk（base，无 native 库）、config.arm64_v8a.apk（全部原生库：liberacomic/liberadjvu/liberaepub/liberamobi/liberapdf/libfontmanager/libreadera，均为 lib/arm64-v8a/*.so）、config.mdpi.apk
+   - 只有 arm64-v8a，没有 x86_64 split。
+4. 模拟器无 ARM 转译：`getprop ro.dalvik.vm.native.bridge` = 0，`ro.product.cpu.abilist` = x86_64。
+5. 安装尝试：
+
+   ```
+   adb -s emulator-5554 install-multiple -r org.readera.apk config.arm64_v8a.apk config.mdpi.apk
+   Failure [INSTALL_FAILED_NO_MATCHING_ABIS: Failed to extract native libraries, res=-113]
+   ```
+
+## 已测的本机数据（供后续同机对照）
+
+- 冷启动 TotalTime：693 / 631 / 600 ms（中位数 631ms）— cold-start.txt
+- 阅读页 PSS：sample 61,470 KB；10MB TXT 119,467 KB — pss-reader.txt / pss-10mb-reader.txt
+- 20 次翻页 gfxinfo：915 帧，Janky 36（3.93%），p50 17ms / p90 24ms / p95 27ms — gfxinfo-release.txt
+- 打开 10MB TXT（372 章、27,801 页）：点击→首屏 377ms（冷进程）/ 321ms（同进程重开）；点击→全书分页完成 3083ms / 3045ms — open-10mb-cold.txt / open-10mb-warm.txt

@@ -45,3 +45,4 @@
 - [排版设置](./typography.md) —— 字体、字号、行距、边距、对齐与持久化。
 - [目录与进度](./toc-progress.md) —— 目录、章节跳转、进度保存与恢复。
 - [书签](./bookmarks.md) —— 添加、列表、跳转、删除。
+- [基准与发布](./benchmarks.md) —— release 基准（冷启动/PSS/翻页帧率/APK 体积/打开 10MB TXT）与 GitHub Release。

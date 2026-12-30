@@ -5,3 +5,5 @@ local.properties
 *.iml
 .kotlin/
 suye-core/target/
+keystore/
+keystore.properties
