@@ -1,6 +1,6 @@
 # 排版设置
 
-阅读页内的圆角底部弹窗：标题行「排版设置」+ 书签/目录/完成按钮 + 实时预览卡片（跟随设置与主题）；并列选项行是主题（护眼/日间/夜间）、字体（宋体/黑体）、对齐（左对齐/两端对齐），步进器行是字号（16–32sp，步进 2）、行距（1.4–2.4，步进 0.1）、边距（12–40dp，步进 4）。修改后正文立即重新分页，设置全局持久化（重启保留）。默认值（T11 起）：宋体 / 22sp / 行距 1.6 / 边距 16dp / 左对齐（T13 面板重做，见 `docs/adr/0005-continuous-page-turn-and-typography.md`）。
+阅读页内的圆角底部弹窗（T15 起从菜单态工具栏的「设置」`toolbar_settings` 进入，不再由点中间 1/3 直接弹出——那是 `docs/adr/0007-dual-state-topbar-and-bottom-toolbar.md` 的工具栏）：标题行「排版设置」+ 书签/目录/完成按钮 + 实时预览卡片（跟随设置与主题）；并列选项行是主题（护眼/日间/夜间）、字体（宋体/黑体）、对齐（左对齐/两端对齐），步进器行是字号（16–32sp，步进 2）、行距（1.4–2.4，步进 0.1）、边距（12–40dp，步进 4）。修改后正文立即重新分页，设置全局持久化（重启保留）。默认值（T11 起）：宋体 / 22sp / 行距 1.6 / 边距 16dp / 左对齐（T13 面板重做，见 `docs/adr/0005-continuous-page-turn-and-typography.md`）。
 
 ## Sub-features
 
@@ -16,7 +16,7 @@
 
 ## How to get to it (user POV)
 
-- 阅读页 → 点屏幕中间 1/3 → 底部弹出「排版设置」面板；点「完成」或面板外遮罩关闭。
+- 阅读页 → 点屏幕中间 1/3 → 呼出工具栏（`reader_toolbar`）→ 点「设置」（`toolbar_settings`）→ 底部弹出「排版设置」面板；点「完成」或面板外遮罩关闭（回到阅读态）。
 
 ## Driving it with adb
 
@@ -26,10 +26,10 @@ Preconditions:
 - 设置初始为默认值（T11 起）：宋体 / 22 / 1.6 / 16 / 左对齐（T3–T10 为 宋体 / 24 / 2.0 / 28 / 左对齐）。重置方法：`adb -s emulator-5554 shell run-as top.wlv587.suye rm -f shared_prefs/reader_typography.xml` 后 `am force-stop` 重启应用（release 不可 run-as，只能 `pm clear`）。
 - `suye-verify.sh doctor` 输出 `doctor: PASS`。
 
-- **打开设置面板。** `suye-verify.sh tap-id reader_menu`。期望：出现 `typography_panel`，控件 `typo_font_serif`/`typo_font_sans`、`typo_align_start`/`typo_align_justify`、`theme_eye`/`theme_day`/`theme_night`（`checkable="true" checked="true"` 表示选中，文案在子节点）、`typo_size_dec`/`typo_size_value`（`22`）/`typo_size_inc`、`typo_lineheight_dec`/`typo_lineheight_value`（`1.6`）/`typo_lineheight_inc`、`typo_margin_dec`/`typo_margin_value`（`16`）/`typo_margin_inc`、`bookmark_button`/`toc_button`/`typo_close`（子节点 text `完成`）、`typo_scrim`。T13 前的 `typo_font` 与 `typo_align_toggle` 已移除。
+- **打开设置面板。** `suye-verify.sh tap-id reader_menu` → `suye-verify.sh tap-id toolbar_settings`。期望：出现 `typography_panel`，控件 `typo_font_serif`/`typo_font_sans`、`typo_align_start`/`typo_align_justify`、`theme_eye`/`theme_day`/`theme_night`（`checkable="true" checked="true"` 表示选中，文案在子节点）、`typo_size_dec`/`typo_size_value`（`22`）/`typo_size_inc`、`typo_lineheight_dec`/`typo_lineheight_value`（`1.6`）/`typo_lineheight_inc`、`typo_margin_dec`/`typo_margin_value`（`16`）/`typo_margin_inc`、`bookmark_button`/`toc_button`/`typo_close`（子节点 text `完成`）、`typo_scrim`。T13 前的 `typo_font` 与 `typo_align_toggle` 已移除。
 - **改字号。** `suye-verify.sh tap-id typo_size_inc` → `typo_size_value` 变 `24`；`suye-verify.sh tap-id typo_close` 后 `reader_page_indicator` 保持 `1/6`（22→24 时 sample 恰巧仍是 6 页），但截图可见字号变大、行距变宽，正文按新设置重排；再加到 26 也仍为 6 页（`build/rel-size26.png` 为本机抽查，证据以 run-009 为准）。
 - **改其他项。** 依次 `tap-id typo_font_sans`（宋体 → 黑体）、`typo_lineheight_inc`（1.6 → 1.7）、`typo_margin_dec`（16 → 12）、`typo_align_justify`（左对齐 → 两端对齐），面板取值随之变化，关闭后正文即时重排（黑体、两端对齐、边距收窄）。
-- **持久化。** `adb -s emulator-5554 shell am force-stop top.wlv587.suye` → `suye-verify.sh launch` → `suye-verify.sh tap-text sample`。期望：正文与重启前一致（重启前后 `reader_heading`/`reader_page`/`reader_page_indicator` 相同，均为 `1/6`，只有时钟不同；字号等设置仍为修改后的值）；`tap-id reader_menu` 后面板取值仍为 黑体 / 24 / 1.7 / 12 / 两端对齐。
+- **持久化。** `adb -s emulator-5554 shell am force-stop top.wlv587.suye` → `suye-verify.sh launch` → `suye-verify.sh tap-text sample`。期望：正文与重启前一致（重启前后 `reader_heading`/`reader_page`/`reader_page_indicator` 相同，均为 `1/6`，只有时钟不同；字号等设置仍为修改后的值）；`tap-id reader_menu` → `tap-id toolbar_settings` 后面板取值仍为 黑体 / 24 / 1.7 / 12 / 两端对齐。
 - **默认值迁移（T11）。** force-stop 后把 `shared_prefs/reader_typography.xml` 写成旧默认（`SERIF/24/20/28/START`）→ launch → 打开 sample → 面板应显示 宋体 / 22 / 1.6 / 16 / 左对齐，且 prefs 写入 `defaultsVersion=2`；若旧值里有用户改动（如 `SANS/26/20/28/JUSTIFY`），迁移后保留 黑体/26/两端对齐，只把 2.0→1.6、28→16。
 - **Proof。** `verification/evidence/typography/run-001/`（T3 原始证据，页面数为旧版面 8→10 页）：`before-default.png`/`before.xml`（默认）、`panel-open.png`/`panel-open.xml`、`panel-size-26.png`、`after-size-26.png`/`after-size-26.xml`、`panel-all-changed.png`/`panel-all-changed.xml`、`after-all.png`/`after-all.xml`、`after-restart-reader.png`/`after-restart-reader.xml`、`panel-after-restart.png`/`panel-after-restart.xml`、`swipe-from-menu-zone.xml`（中间区起手滑动仍翻页）、`screenshot.png`/`ui.xml`/`logcat.txt`/`metrics.txt`。
 - **Proof（T13 面板重做）。** `verification/evidence/reader/run-009/`：`02-panel-default.png/xml`（默认选中态）、`05-panel-changed.png`（黑体/24/1.7/20 的预览与正文）、`06-restart-changed.png`、`03-panel-day.png`、`04-panel-night.png`、`08-align-start.png`/`08-align-justify.png`（同一页两种对齐逐字节相同）、`results.txt`（全部动作与断言结果）；release 抽查 `verification/evidence/benchmarks/run-004/release-panel.png/xml`。
@@ -42,6 +42,7 @@ Preconditions:
 - T13 像素级实测：`TextAlign.Start` 与 `TextAlign.Justify` 在纯中文正文下渲染逐字节相同（同一页两图 sha256 一致），默认取 START；T13 开发中的 v3/v4 迁移未发布过，已删除，`defaultsVersion` 仍为 2。
 - T11（2026-12-31）：默认 22 / 1.6 / 16，边距范围 12–40；删除 `bodyInsetDp`（段首缩进改由 `ReaderParagraphIndent` 处理，不再依赖字号设置）；`loadTypography` 用 `defaultsVersion=2` 迁移旧默认值，`saveTypography` 每次写入 `defaultsVersion=2`。新增的排版偏好只影响「仍在旧默认值」的项。
 - 阅读页中间 1/3（`reader_menu`）用 `pointerInput` 的 `detectTapGestures` 而不是 `clickable`：用 `clickable` 时同级的 `reader_heading`/`reader_page` 会从无障碍树消失（ui.xml 抓不到正文）。不要改回 `clickable`。
+- T15（2026-12-31）：`reader_menu` 现在呼出工具栏（`panel = TOOLBAR`），排版面板经 `toolbar_settings` 进入；`typography_panel` 内 `toc_button`/`bookmark_button` 仍可用。`toolbar_night_toggle` 可在工具栏一键切夜间（回切到 `lastLightTheme`），主题三芯片仍在面板的「主题」行。证据 `verification/evidence/reader/run-011/`。
 - 面板按钮的 text 在子节点上（clickable 节点自身 text 为空），取文本要取子节点。
 - 面板打开时 `typo_scrim` 遮罩挡住翻页与顶部返回；点 `typo_close` 或遮罩关闭。
 - 设置是全局的（不按书保存）；改设置后按页码钳制，不保证停在同一段（进度锚点 T5 再做）。

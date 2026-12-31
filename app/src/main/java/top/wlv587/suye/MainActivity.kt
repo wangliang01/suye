@@ -10,6 +10,7 @@ import android.os.Bundle
 import android.util.Log
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -51,8 +52,13 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -81,6 +87,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -92,6 +100,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
@@ -399,7 +408,7 @@ private fun coverTitleSize(title: String, availableDp: Float): Float {
 private fun displayTitle(title: String): String =
     title.substringBefore("【").trim().ifEmpty { title }
 
-private enum class ReaderPanel { NONE, SETTINGS, TOC, BOOKMARKS }
+private enum class ReaderPanel { NONE, TOOLBAR, SETTINGS, TOC, BOOKMARKS }
 
 @Composable
 fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
@@ -415,6 +424,8 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
     var bookmarks by remember(book.id) { mutableStateOf(loadBookmarks(context, book.id)) }
     var settings by remember { mutableStateOf(loadTypography(context)) }
     var theme by remember { mutableStateOf(ReaderTheme.load(context)) }
+    // 记住切到夜间前的明亮主题，点「日间/护眼」一键切回原来的明亮底色。
+    var lastLightTheme by remember { mutableStateOf(if (theme == ReaderTheme.NIGHT) ReaderTheme.EYE else theme) }
     var panel by remember { mutableStateOf(ReaderPanel.NONE) }
     // 翻页（T14，番茄「覆盖」）：一次手势只翻一页，手指不松可以一直拖到这一页的尽头。
     // offset = 这一页的过渡进度，单位「页」：0 停在 index；负 = 向左滑（当前页滑出、下一页原地露出），正 = 向右滑（上一页从左侧盖入）。
@@ -443,65 +454,43 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
         val window = (view.context as? Activity)?.window
         val controller = window?.let { WindowCompat.getInsetsController(it, view) }
         controller?.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-        controller?.hide(WindowInsetsCompat.Type.systemBars())
         onDispose { controller?.show(WindowInsetsCompat.Type.systemBars()) }
     }
+    // 沉浸态隐藏系统栏；呼出工具栏或子面板时平滑恢复状态栏，并按主题同步浅色/深色状态栏图标。
+    LaunchedEffect(panel, theme) {
+        val window = (view.context as? Activity)?.window ?: return@LaunchedEffect
+        val controller = WindowCompat.getInsetsController(window, view)
+        controller.isAppearanceLightStatusBars = theme != ReaderTheme.NIGHT
+        if (panel == ReaderPanel.NONE) {
+            controller.hide(WindowInsetsCompat.Type.systemBars())
+        } else {
+            controller.show(WindowInsetsCompat.Type.statusBars())
+        }
+    }
+    BackHandler(enabled = panel != ReaderPanel.NONE) {
+        panel = ReaderPanel.NONE
+    }
 
-    Column(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .background(theme.paper)
             .testTag("reader_root")
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 12.dp, end = 24.dp, top = 40.dp)
-        ) {
-            Row(
-                modifier = Modifier
-                    .weight(1f, fill = false)
-                    .heightIn(min = 40.dp)
-                    .clip(RoundedCornerShape(50))
-                    .background(theme.ink.copy(alpha = 0.09f))
-                    .clickable(interactionSource = null, indication = null, onClick = onBack)
-                    .padding(start = 12.dp, end = 16.dp, top = 9.dp, bottom = 9.dp)
-                    .testTag("reader_back"),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Canvas(modifier = Modifier.size(width = 8.dp, height = 14.dp)) {
-                    val stroke = 2.dp.toPx()
-                    val tip = Offset(0f, size.height * 0.5f)
-                    drawLine(theme.ink, Offset(size.width, size.height * 0.1f), tip, strokeWidth = stroke, cap = StrokeCap.Round)
-                    drawLine(theme.ink, tip, Offset(size.width, size.height * 0.9f), strokeWidth = stroke, cap = StrokeCap.Round)
-                }
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    text = displayTitle(book.title),
-                    style = ReaderMutedStyle.copy(color = theme.ink.copy(alpha = 0.86f), fontSize = 14.sp),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-        BoxWithConstraints(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f)
-        ) {
-            val density = LocalDensity.current
-            val bodyStyle = settings.bodyStyle(theme)
-            val headingStyle = settings.headingStyle(theme)
-            val titleGap = settings.titleGapDp()
-            val contentTop = 24.dp
-            val contentBottom = 44.dp
-            // 左右对称：页边距 = 设置边距（默认 16dp）+ 2dp，给两端对齐/字形的侧边留一点余量，
-            // 保证最左和最右的字离屏幕边缘一样远（原来左 16dp、右只剩字内边距，肉眼看着右边空）。
-            val sideInset = (settings.marginDp + 2).dp
-            val widthPx = constraints.maxWidth - with(density) { (sideInset * 2).roundToPx() }
-            val heightPx = constraints.maxHeight - with(density) { (contentTop + contentBottom).roundToPx() }
-            // 段间距 1em（一个字高）：番茄正文实测段间空白约为字号的 1.7 倍，而本应用行高 1.6 比番茄紧，
-            // 需要 1em 额外间距才能达到接近的段落分隔观感。分页与渲染用同一个值。
+        val topHeaderHeight = 80.dp
+        val density = LocalDensity.current
+        val bodyStyle = settings.bodyStyle(theme)
+        val headingStyle = settings.headingStyle(theme)
+        val titleGap = settings.titleGapDp()
+        val contentTop = 24.dp
+        val contentBottom = 44.dp
+        // 左右对称：页边距 = 设置边距（默认 16dp）+ 2dp，给两端对齐/字形的侧边留一点余量，
+        // 保证最左和最右的字离屏幕边缘一样远（原来左 16dp、右只剩字内边距，肉眼看着右边空）。
+        val sideInset = (settings.marginDp + 2).dp
+        val widthPx = constraints.maxWidth - with(density) { (sideInset * 2).roundToPx() }
+        val heightPx = constraints.maxHeight - with(density) { (topHeaderHeight + contentTop + contentBottom).roundToPx() }
+        // 段间距 1em（一个字高）：番茄正文实测段间空白约为字号的 1.7 倍，而本应用行高 1.6 比番茄紧，
+        // 需要 1em 额外间距才能达到接近的段落分隔观感。分页与渲染用同一个值。
             val paragraphGapDp = settings.fontSizeSp.dp
             val paragraphGapPx = with(density) { paragraphGapDp.roundToPx() }
             val dimCache = remember(book.id) { HashMap<String, Pair<Int, Int>>() }
@@ -672,10 +661,54 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
                 settleTo(curIndex() - delta)
             }
 
+            val currentChapter = if (pages.isEmpty()) -1 else pages[index].chapterIndex
+            val currentChapterTitle = chapters.getOrNull(currentChapter)?.title ?: displayTitle(book.title)
+            val isCurrentBookmarked = pages.isNotEmpty() && bookmarks.any {
+                resolvePageIndex(pages, ReadingProgress(it.chapterIndex, it.offset)) == index
+            }
+            fun toggleCurrentBookmark() {
+                val page = pages.getOrNull(index) ?: return
+                val existing = bookmarks.indexOfFirst {
+                    resolvePageIndex(pages, ReadingProgress(it.chapterIndex, it.offset)) == index
+                }
+                val updated = if (existing >= 0) {
+                    bookmarks.filterIndexed { i, _ -> i != existing }
+                } else {
+                    (bookmarks + Bookmark(page.chapterIndex, page.startOffset))
+                        .sortedWith(compareBy({ it.chapterIndex }, { it.offset }))
+                }
+                bookmarks = updated
+                saveBookmarks(context, book.id, updated)
+            }
+            fun jumpToPage(targetPage: Int) {
+                if (pages.isEmpty()) return
+                val target = targetPage.coerceIn(0, pages.lastIndex)
+                animJob?.cancel()
+                turnTarget = -1
+                offset = 0f
+                pageIndex = target
+                anchor = ReadingProgress(pages[target].chapterIndex, pages[target].startOffset)
+            }
+            fun jumpToChapter(chapterIdx: Int) {
+                if (chapters.isEmpty()) return
+                val clamped = chapterIdx.coerceIn(0, chapters.lastIndex)
+                val target = pages.indexOfFirst { it.chapterIndex == clamped }
+                if (target >= 0) {
+                    jumpToPage(target)
+                } else {
+                    // 分页还没补到这一章：记下锚点，补到后自动定位过去
+                    animJob?.cancel()
+                    turnTarget = -1
+                    offset = 0f
+                    pageIndex = -1
+                    anchor = ReadingProgress(clamped, 0)
+                }
+            }
+
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(start = sideInset, end = sideInset, top = contentTop, bottom = contentBottom)
+                    .padding(start = sideInset, end = sideInset, top = topHeaderHeight + contentTop, bottom = contentBottom)
                     .testTag("reader_content")
                     .pointerInput(pages.size, widthPx, heightPx, settings) {
                         detectHorizontalDragGestures(
@@ -813,7 +846,7 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
                                 .weight(1f)
                                 .fillMaxHeight()
                                 .testTag("reader_menu")
-                                .pointerInput(Unit) { detectTapGestures { panel = ReaderPanel.SETTINGS } }
+                                .pointerInput(Unit) { detectTapGestures { panel = ReaderPanel.TOOLBAR } }
                         )
                         Box(
                             modifier = Modifier
@@ -848,15 +881,74 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
                 Spacer(Modifier.width(6.dp))
                 BatteryIcon(level = rememberBatteryLevel(), color = theme.muted)
             }
+            // 阅读态顶栏（番茄沉浸态）：弱化色细箭头 + 当前章节标题，纯文字无胶囊；打开工具栏或子面板时隐藏，避免与系统状态栏抢焦点。
+            if (panel == ReaderPanel.NONE) {
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 24.dp, top = 40.dp)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .weight(1f, fill = false)
+                            .heightIn(min = 40.dp)
+                            .clickable(interactionSource = null, indication = null, onClick = onBack)
+                            .padding(end = 12.dp, top = 9.dp, bottom = 9.dp)
+                            .testTag("reader_back"),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        ChevronLeftIcon(color = theme.muted, strokeWidth = 1.6.dp)
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = currentChapterTitle,
+                            style = ReaderMutedStyle.copy(color = theme.muted, fontSize = 13.sp),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.testTag("reader_header_title"),
+                        )
+                    }
+                }
+            }
             if (panel != ReaderPanel.NONE) {
+                val scrimColor = if (panel == ReaderPanel.TOOLBAR) Color(0x14000000) else Color(0x55000000)
                 Box(
                     modifier = Modifier
                         .matchParentSize()
-                        .background(Color(0x55000000))
+                        .background(scrimColor)
                         .clickable(interactionSource = null, indication = null) { panel = ReaderPanel.NONE }
                         .testTag("typo_scrim")
                 )
                 when (panel) {
+                    ReaderPanel.TOOLBAR -> {
+                        ReaderTopOverlayBar(
+                            theme = theme,
+                            bookmarked = isCurrentBookmarked,
+                            onBack = onBack,
+                            onToggleBookmark = { toggleCurrentBookmark() },
+                            onOpenBookmarks = { panel = ReaderPanel.BOOKMARKS },
+                            modifier = Modifier.align(Alignment.TopCenter),
+                        )
+                        ReaderToolbar(
+                            chapters = chapters,
+                            pages = pages,
+                            pageIndex = index,
+                            currentChapter = currentChapter,
+                            theme = theme,
+                            lastLightTheme = lastLightTheme,
+                            onPrevChapter = { jumpToChapter(currentChapter - 1) },
+                            onNextChapter = { jumpToChapter(currentChapter + 1) },
+                            onJumpPage = { jumpToPage(it) },
+                            onOpenToc = { panel = ReaderPanel.TOC },
+                            onToggleNight = {
+                                val updated = if (theme == ReaderTheme.NIGHT) lastLightTheme else ReaderTheme.NIGHT
+                                theme = updated
+                                ReaderTheme.save(context, updated)
+                            },
+                            onOpenSettings = { panel = ReaderPanel.SETTINGS },
+                            modifier = Modifier.align(Alignment.BottomCenter),
+                        )
+                    }
                     ReaderPanel.SETTINGS -> TypographyPanel(
                         settings = settings,
                         theme = theme,
@@ -866,6 +958,7 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
                         },
                         onThemeChange = { updated ->
                             theme = updated
+                            if (updated != ReaderTheme.NIGHT) lastLightTheme = updated
                             ReaderTheme.save(context, updated)
                         },
                         onOpenToc = { panel = ReaderPanel.TOC },
@@ -875,18 +968,10 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
                     )
                     ReaderPanel.TOC -> TocPanel(
                         chapters = chapters,
-                        currentChapter = if (pages.isEmpty()) -1 else pages[index].chapterIndex,
+                        currentChapter = currentChapter,
                         theme = theme,
                         onSelect = { chapterIdx ->
-                            val target = pages.indexOfFirst { it.chapterIndex == chapterIdx }
-                            if (target >= 0) {
-                                pageIndex = target
-                                anchor = ReadingProgress(pages[target].chapterIndex, pages[target].startOffset)
-                            } else {
-                                // 分页还没补到这一章：记下锚点，补到后自动定位过去
-                                pageIndex = -1
-                                anchor = ReadingProgress(chapterIdx, 0)
-                            }
+                            jumpToChapter(chapterIdx)
                             panel = ReaderPanel.NONE
                         },
                         onClose = { panel = ReaderPanel.NONE },
@@ -898,23 +983,11 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
                         pages = pages,
                         pageIndex = index,
                         theme = theme,
-                        onToggleCurrent = {
-                            val page = pages.getOrNull(index)
-                            if (page != null) {
-                                val existing = bookmarks.indexOfFirst {
-                                    resolvePageIndex(pages, ReadingProgress(it.chapterIndex, it.offset)) == index
-                                }
-                                val updated = if (existing >= 0) {
-                                    bookmarks.filterIndexed { i, _ -> i != existing }
-                                } else {
-                                    (bookmarks + Bookmark(page.chapterIndex, page.startOffset))
-                                        .sortedWith(compareBy({ it.chapterIndex }, { it.offset }))
-                                }
-                                bookmarks = updated
-                                saveBookmarks(context, book.id, updated)
-                            }
-                        },
+                        onToggleCurrent = { toggleCurrentBookmark() },
                         onSelect = { mark ->
+                            animJob?.cancel()
+                            turnTarget = -1
+                            offset = 0f
                             pageIndex = -1
                             anchor = ReadingProgress(mark.chapterIndex, mark.offset)
                             panel = ReaderPanel.NONE
@@ -930,6 +1003,384 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
                     ReaderPanel.NONE -> Unit
                 }
             }
+        }
+}
+
+/** 菜单态覆层顶栏：高对比度纯返回箭头 + 本地图标（切换当前页书签、打开书签列表）。 */
+@Composable
+private fun ReaderTopOverlayBar(
+    theme: ReaderTheme,
+    bookmarked: Boolean,
+    onBack: () -> Unit,
+    onToggleBookmark: () -> Unit,
+    onOpenBookmarks: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("reader_top_toolbar"),
+        color = theme.panel,
+        shadowElevation = 4.dp,
+    ) {
+        Column {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .height(42.dp)
+                    .padding(horizontal = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(width = 48.dp, height = 42.dp)
+                        .clickable(interactionSource = null, indication = null, onClick = onBack)
+                        .semantics { contentDescription = "返回书架" }
+                        .testTag("reader_back"),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    ChevronLeftIcon(color = theme.ink, strokeWidth = 2.dp)
+                }
+                Spacer(Modifier.weight(1f))
+                Box(
+                    modifier = Modifier
+                        .size(width = 44.dp, height = 42.dp)
+                        .clickable(interactionSource = null, indication = null, onClick = onToggleBookmark)
+                        .semantics {
+                            contentDescription = if (bookmarked) "取消当前页书签" else "添加当前页书签"
+                            selected = bookmarked
+                        }
+                        .testTag("toolbar_bookmark_toggle"),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    BookmarkRibbonIcon(
+                        color = if (bookmarked) ShelfSeal else theme.ink,
+                        filled = bookmarked,
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .size(width = 44.dp, height = 42.dp)
+                        .clickable(interactionSource = null, indication = null, onClick = onOpenBookmarks)
+                        .semantics { contentDescription = "书签列表" }
+                        .testTag("toolbar_bookmarks"),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    BookmarkListIcon(color = theme.ink)
+                }
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(0.5.dp)
+                    .background(theme.ink.copy(alpha = 0.08f))
+            )
+        }
+    }
+}
+
+/** 菜单态底部三段式工具栏：进度行 → 上一章/进度滑块/下一章 → 目录/夜间/设置。 */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ReaderToolbar(
+    chapters: List<ReaderChapter>,
+    pages: List<ReaderPage>,
+    pageIndex: Int,
+    currentChapter: Int,
+    theme: ReaderTheme,
+    lastLightTheme: ReaderTheme,
+    onPrevChapter: () -> Unit,
+    onNextChapter: () -> Unit,
+    onJumpPage: (Int) -> Unit,
+    onOpenToc: () -> Unit,
+    onToggleNight: () -> Unit,
+    onOpenSettings: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var draggingFraction by remember { mutableStateOf<Float?>(null) }
+    val curFraction = if (pages.size <= 1) 0f else pageIndex.toFloat() / pages.lastIndex
+    val activeFraction = draggingFraction ?: curFraction
+    val previewPage = if (pages.isEmpty()) 0 else (activeFraction * pages.lastIndex).roundToInt().coerceIn(0, pages.lastIndex)
+    val previewChapter = pages.getOrNull(previewPage)?.chapterIndex ?: currentChapter
+    val previewChapterTitle = chapters.getOrNull(previewChapter)?.title ?: ""
+    val percent = if (pages.isEmpty()) 0f else (previewPage + 1) * 100f / pages.size
+    val canPrevChapter = currentChapter > 0
+    val canNextChapter = currentChapter >= 0 && currentChapter < chapters.lastIndex
+    val isNight = theme == ReaderTheme.NIGHT
+    val themeToggleLabel = if (isNight) lastLightTheme.label else "夜间"
+
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("reader_toolbar"),
+        color = theme.panel,
+        shadowElevation = 12.dp,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(0.5.dp)
+                    .background(theme.ink.copy(alpha = 0.08f))
+            )
+            Column(modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 18.dp)) {
+                // 第一段：本地精简进度行（当前章名 + 页数 + 百分比）
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = previewChapterTitle,
+                        color = theme.ink,
+                        fontSize = 13.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Spacer(Modifier.width(12.dp))
+                    Text(
+                        text = if (pages.isEmpty()) "0/0 · 0.0%" else "${previewPage + 1}/${pages.size} · ${String.format(Locale.US, "%.1f%%", percent)}",
+                        color = theme.muted,
+                        fontSize = 12.sp,
+                        modifier = Modifier.testTag("toolbar_progress_text"),
+                    )
+                }
+                Spacer(Modifier.height(6.dp))
+                // 第二段：上一章 | 进度滑块 | 下一章
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "上一章",
+                        color = if (canPrevChapter) theme.ink else theme.muted.copy(alpha = 0.45f),
+                        fontSize = 14.sp,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable(
+                                enabled = canPrevChapter,
+                                interactionSource = null,
+                                indication = null,
+                                onClick = onPrevChapter,
+                            )
+                            .padding(end = 10.dp, top = 10.dp, bottom = 10.dp)
+                            .testTag("toolbar_prev_chapter"),
+                    )
+                    val sliderState = remember(pages.size) {
+                        SliderState(value = activeFraction.coerceIn(0f, 1f))
+                    }
+                    LaunchedEffect(activeFraction) {
+                        if (draggingFraction == null) sliderState.value = activeFraction.coerceIn(0f, 1f)
+                    }
+                    Slider(
+                        state = sliderState,
+                        onValueChange = {
+                            draggingFraction = it
+                            sliderState.value = it
+                        },
+                        onValueChangeFinished = {
+                            draggingFraction?.let { frac ->
+                                if (pages.size > 1) {
+                                    onJumpPage((frac * pages.lastIndex).roundToInt())
+                                }
+                            }
+                            draggingFraction = null
+                        },
+                        enabled = pages.size > 1,
+                        colors = SliderDefaults.colors(
+                            thumbColor = theme.ink,
+                            activeTrackColor = theme.ink,
+                            inactiveTrackColor = theme.ink.copy(alpha = 0.16f),
+                            disabledThumbColor = theme.muted.copy(alpha = 0.4f),
+                            disabledActiveTrackColor = theme.muted.copy(alpha = 0.25f),
+                            disabledInactiveTrackColor = theme.ink.copy(alpha = 0.10f),
+                        ),
+                        thumb = {
+                            Box(
+                                modifier = Modifier
+                                    .size(16.dp)
+                                    .clip(CircleShape)
+                                    .background(if (pages.size > 1) theme.ink else theme.muted.copy(alpha = 0.4f))
+                                    .border(2.dp, theme.panel, CircleShape)
+                            )
+                        },
+                        track = { state ->
+                            val frac = state.value.coerceIn(0f, 1f)
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(3.dp)
+                                    .clip(RoundedCornerShape(50))
+                                    .background(theme.ink.copy(alpha = if (pages.size > 1) 0.16f else 0.10f)),
+                                contentAlignment = Alignment.CenterStart,
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth(frac)
+                                        .fillMaxHeight()
+                                        .background(if (pages.size > 1) theme.ink else theme.muted.copy(alpha = 0.25f))
+                                )
+                            }
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(horizontal = 4.dp)
+                            .testTag("toolbar_slider"),
+                    )
+                    Text(
+                        text = "下一章",
+                        color = if (canNextChapter) theme.ink else theme.muted.copy(alpha = 0.45f),
+                        fontSize = 14.sp,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable(
+                                enabled = canNextChapter,
+                                interactionSource = null,
+                                indication = null,
+                                onClick = onNextChapter,
+                            )
+                            .padding(start = 10.dp, top = 10.dp, bottom = 10.dp)
+                            .testTag("toolbar_next_chapter"),
+                    )
+                }
+                Spacer(Modifier.height(4.dp))
+                // 第三段：目录 / 夜间（或日间·护眼） / 设置
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    ToolbarActionItem("目录", "toolbar_toc", theme.ink, onOpenToc) {
+                        TocMenuIcon(color = theme.ink)
+                    }
+                    ToolbarActionItem(themeToggleLabel, "toolbar_night_toggle", theme.ink, onToggleNight) {
+                        if (isNight) SunIcon(color = theme.ink) else MoonIcon(color = theme.ink)
+                    }
+                    ToolbarActionItem("设置", "toolbar_settings", theme.ink, onOpenSettings) {
+                        Text("Aa", color = theme.ink, fontSize = 17.sp, fontWeight = FontWeight.Medium, fontFamily = FontFamily.Serif)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RowScope.ToolbarActionItem(
+    label: String,
+    tag: String,
+    color: Color,
+    onClick: () -> Unit,
+    icon: @Composable () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .weight(1f)
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(interactionSource = null, indication = null, onClick = onClick)
+            .padding(vertical = 8.dp)
+            .testTag(tag),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(modifier = Modifier.height(22.dp), contentAlignment = Alignment.Center) { icon() }
+        Spacer(Modifier.height(4.dp))
+        Text(text = label, color = color, fontSize = 12.sp)
+    }
+}
+
+@Composable
+private fun ChevronLeftIcon(color: Color, strokeWidth: Dp) {
+    Canvas(modifier = Modifier.size(width = 8.dp, height = 14.dp)) {
+        val stroke = strokeWidth.toPx()
+        val tip = Offset(0f, size.height * 0.5f)
+        drawLine(color, Offset(size.width, size.height * 0.1f), tip, strokeWidth = stroke, cap = StrokeCap.Round)
+        drawLine(color, tip, Offset(size.width, size.height * 0.9f), strokeWidth = stroke, cap = StrokeCap.Round)
+    }
+}
+
+@Composable
+private fun BookmarkRibbonIcon(color: Color, filled: Boolean) {
+    Canvas(modifier = Modifier.size(width = 16.dp, height = 20.dp)) {
+        val path = Path().apply {
+            moveTo(size.width * 0.12f, size.height * 0.08f)
+            lineTo(size.width * 0.88f, size.height * 0.08f)
+            lineTo(size.width * 0.88f, size.height * 0.94f)
+            lineTo(size.width * 0.50f, size.height * 0.70f)
+            lineTo(size.width * 0.12f, size.height * 0.94f)
+            close()
+        }
+        if (filled) {
+            drawPath(path, color = color)
+        } else {
+            drawPath(path, color = color, style = Stroke(width = 1.6.dp.toPx(), join = StrokeJoin.Round))
+        }
+    }
+}
+
+@Composable
+private fun BookmarkListIcon(color: Color) {
+    Canvas(modifier = Modifier.size(18.dp)) {
+        val stroke = 1.7.dp.toPx()
+        listOf(0.22f, 0.50f, 0.78f).forEach { frac ->
+            val y = size.height * frac
+            drawCircle(color = color, radius = 1.2.dp.toPx(), center = Offset(size.width * 0.12f, y))
+            drawLine(
+                color = color,
+                start = Offset(size.width * 0.34f, y),
+                end = Offset(size.width * 0.92f, y),
+                strokeWidth = stroke,
+                cap = StrokeCap.Round,
+            )
+        }
+    }
+}
+
+@Composable
+private fun TocMenuIcon(color: Color) {
+    Canvas(modifier = Modifier.size(18.dp)) {
+        val stroke = 1.7.dp.toPx()
+        drawLine(color, Offset(2f, size.height * 0.24f), Offset(size.width - 2f, size.height * 0.24f), strokeWidth = stroke, cap = StrokeCap.Round)
+        drawLine(color, Offset(2f, size.height * 0.52f), Offset(size.width - 2f, size.height * 0.52f), strokeWidth = stroke, cap = StrokeCap.Round)
+        drawLine(color, Offset(2f, size.height * 0.80f), Offset(size.width * 0.65f, size.height * 0.80f), strokeWidth = stroke, cap = StrokeCap.Round)
+    }
+}
+
+@Composable
+private fun MoonIcon(color: Color) {
+    Canvas(modifier = Modifier.size(18.dp)) {
+        val stroke = 1.7.dp.toPx()
+        val path = Path().apply {
+            moveTo(size.width * 0.62f, size.height * 0.12f)
+            cubicTo(size.width * 0.25f, size.height * 0.14f, size.width * 0.10f, size.height * 0.45f, size.width * 0.20f, size.height * 0.70f)
+            cubicTo(size.width * 0.32f, size.height * 0.94f, size.width * 0.66f, size.height * 0.96f, size.width * 0.84f, size.height * 0.72f)
+            cubicTo(size.width * 0.60f, size.height * 0.76f, size.width * 0.42f, size.height * 0.56f, size.width * 0.46f, size.height * 0.34f)
+            cubicTo(size.width * 0.48f, size.height * 0.24f, size.width * 0.54f, size.height * 0.17f, size.width * 0.62f, size.height * 0.12f)
+            close()
+        }
+        drawPath(path, color = color, style = Stroke(width = stroke, join = StrokeJoin.Round))
+    }
+}
+
+@Composable
+private fun SunIcon(color: Color) {
+    Canvas(modifier = Modifier.size(18.dp)) {
+        val stroke = 1.6.dp.toPx()
+        val center = Offset(size.width / 2f, size.height / 2f)
+        drawCircle(color = color, radius = size.minDimension * 0.22f, center = center, style = Stroke(width = stroke))
+        val inner = size.minDimension * 0.36f
+        val outer = size.minDimension * 0.47f
+        for (i in 0 until 8) {
+            val angle = i * Math.PI / 4.0
+            val cos = kotlin.math.cos(angle).toFloat()
+            val sin = kotlin.math.sin(angle).toFloat()
+            drawLine(
+                color = color,
+                start = Offset(center.x + inner * cos, center.y + inner * sin),
+                end = Offset(center.x + outer * cos, center.y + outer * sin),
+                strokeWidth = stroke,
+                cap = StrokeCap.Round,
+            )
         }
     }
 }

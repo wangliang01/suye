@@ -1,12 +1,13 @@
 # 阅读页
 
-阅读页是素页的核心：沉浸式全屏（隐藏系统状态栏/导航栏），米黄纸底 + 宋体排版（参照番茄小说阅读页实测并校准：底色 #E8E3CF、正文默认宋体 22sp / 行高 1.6 / 边距 16dp、左对齐、段首首行缩进 2 字（续行与续页顶格）、段间距 1em、章首标题拆「第一章」+「清晨」两行、顶部胶囊返回标签（chevron + 单行省略书名）、底部页码 + 时间 + 电量），按屏幕可用宽高分页，支持点击/滑动翻页。
+阅读页是素页的核心：沉浸式全屏（隐藏系统状态栏/导航栏），米黄纸底 + 宋体排版（参照番茄小说阅读页实测并校准：底色 #E8E3CF、正文默认宋体 22sp / 行高 1.6 / 边距 16dp、左对齐、段首首行缩进 2 字（续行与续页顶格）、段间距 1em、章首标题拆「第一章」+「清晨」两行、底部页码 + 时间 + 电量），按屏幕可用宽高分页，支持点击/滑动翻页。T15 起顶栏为双态（阅读态：左上弱化「‹ 当前章节标题」纯文字；菜单态：系统状态栏出现、高对比纯 ‹ 顶栏 + 本地图标），点中间 1/3 呼出底部三段式工具栏（进度行 / 上一章-滑块-下一章 / 目录·夜间·设置），排版面板由「设置」进入。
 
 ## Sub-features
 
 - `reader-open` 从书架点击一本书进入阅读页（T1 已实现；T2 起为沉浸式版面）。
 - `reader-content` 正文按章节/段落排版并按屏幕可用宽高分页（T1 显示整章滚动；T2 分页 + 番茄式版面；T11 起每段一个内容块、段首首行缩进 2 字，一页可有多个 `reader_page`）。
-- `reader-back` 顶部胶囊返回标签（T11）：`theme.ink` 9% 底、Canvas chevron、14sp 墨色书名单行省略；`displayTitle` 先去掉【…】副标题；点按返回书架（句柄 `reader_back` 不变）。
+- `reader-back` 阅读态顶栏（T15 双态）：`panel == NONE` 时左上角弱化色「‹ 当前章节标题」纯文字无胶囊（`reader_back` 可点返回书架，子文本 `reader_header_title` 为当前章标题）；菜单态（`panel != NONE`）阅读态顶栏隐藏，`reader_top_toolbar` 内为高对比纯 ‹（同一 `reader_back` 句柄）+ `toolbar_bookmark_toggle` + `toolbar_bookmarks`。（T11–T14 是胶囊「‹ 书名」，已被 T15 取代。）
+- `reader-toolbar` 菜单态工具栏（T15）：读页中间 1/3 → `reader_menu` 把 `panel` 设为 `TOOLBAR`（旧版是直接弹排版面板）；底部 `reader_toolbar` 三段式：进度行（当前章名 + `toolbar_progress_text` `页/总数 · 百分比`）/ 上一章 `toolbar_prev_chapter` | 滑块 `toolbar_slider`（拖动松手跳页）| 下一章 `toolbar_next_chapter` / 目录 `toolbar_toc` · 夜间 `toolbar_night_toggle`（切夜间并记住 `lastLightTheme`，图标月亮↔太阳，文案变「护眼」/「日间」/「夜间」）· 设置 `toolbar_settings`（进排版面板）。`BackHandler` 在面板打开时先收起面板；遮罩 `typo_scrim` 为浅黑 `0x14000000`；系统状态栏随 `panel != NONE` 出现（夜间主题图标变白）。
 - `reader-epub` EPUB 阅读（T7）：内联样式（粗体/斜体/下划线）以 SpanStyle 呈现，ruby 注音以 0.55 倍正文字号的上标紧随基字，插图按版心等比缩放整块放置（放不下换页）；句柄 `reader_image`（已加载）/ `reader_image_loading`（解码中占位，子文本为 alt）。固定版式 EPUB 导入时报「不支持固定版式 EPUB」。T11 起 Gutenberg 式「整章单 `<p>` 硬换行」会按 TXT 规则拆回多段。
 - `reader-hardwrap` 公版书硬换行 TXT（T11）：Rust `parse_txt` 检测续行（续行占非空行 ≥30%），有缩进标记按缩进分段、无标记按空行分段，续行并回上一段（中英文交界补空格）；一行一段的普通 TXT 不受影响。
 - `reader-turn` 点击左右区域或左右滑动翻到上一页/下一页，可跨章（T2 已实现；T13 改为连续、可打断的跟手覆盖翻页，见 `reader-turn-continuous`）。
@@ -20,7 +21,8 @@
 - 书架点击一本书 → 阅读页。
 - 阅读页点击屏幕右侧 1/3 → 下一页；点击左侧 1/3 → 上一页；左右滑动 → 翻页。
 - 点击左上角胶囊「‹ 书名」→ 返回书架。
-- 点击屏幕中间 1/3 → 底部面板 → 「主题」护眼/日间/夜间。
+- 点击屏幕中间 1/3 → 底部工具栏（进度行 + 上一章/滑块/下一章 + 目录/夜间/设置）；点「夜间」一键切夜间，或点「设置」进排版面板选主题芯片；点空白遮罩或按返回键收起。
+- 阅读态点左上角「‹ 当前章节标题」→ 返回书架。
 
 ## Driving it with adb
 
@@ -30,7 +32,7 @@ Preconditions:
 - `suye-verify.sh doctor` 输出 `doctor: PASS`。
 - 首次进入沉浸模式时系统会弹一次「Viewing full screen」提示，`suye-verify.sh tap-text "Got it"` 关掉（每个安装只弹一次）。
 
-- **打开书。** `suye-verify.sh tap-text sample`。期望：进入沉浸式阅读页（系统状态栏/导航栏消失），UI 树出现 `reader_root`、`reader_back`（子 text `sample`，胶囊内还有 Canvas chevron）、`reader_content`、`reader_heading`（text `第一章&#10;清晨`）、多个 `reader_page`（每段一个：T14 起第 1 页 4 段，最后一段是「窗外的光一点点亮起来，照在书脊」，段首首行缩进 2 字）、`reader_next`、`reader_prev`、`reader_footer`、`reader_page_indicator`（text `1/6`）。
+- **打开书。** `suye-verify.sh tap-text sample`。期望：进入沉浸式阅读页（系统状态栏/导航栏消失），UI 树出现 `reader_root`、`reader_back`（阅读态顶栏：子节点 `reader_header_title` 文本为当前章标题，如 `第一章 清晨`）、`reader_content`、`reader_heading`（text `第一章&#10;清晨`）、多个 `reader_page`（每段一个：T14 起第 1 页 4 段，最后一段是「窗外的光一点点亮起来，照在书脊」，段首首行缩进 2 字）、`reader_next`、`reader_prev`、`reader_footer`、`reader_page_indicator`（text `1/6`）。
 - **下一页（点击）。** `suye-verify.sh tap-id reader_next`。期望：`reader_page_indicator` 变 `2/6`，`reader_page` 的 text 变为下一页（第 1 页结尾「…照在书脊」→ 第 2 页开头「上，也照在杯子里…」首尾衔接；续页不缩进），`reader_heading` 消失。
 - **上一页（点击）。** `suye-verify.sh tap-id reader_prev`。期望：回到 `1/6`，`reader_heading` 与 `reader_page` 原文回来。
 - **下一页（滑动）。** `adb -s emulator-5554 shell input swipe 900 1200 180 1200 200`。期望：`2/6`。
@@ -39,8 +41,9 @@ Preconditions:
 - **跨章。** 在第一页连续 `tap-id reader_next` 三次。期望：第 4 页 `reader_page_indicator` 为 `4/6`、`reader_heading` 为 `第二章&#10;午后`；第 6 页为 `第三章&#10;夜晚`；再翻不变。
 - **全文一致（T11）。** 把 6 页的 `reader_heading` + `reader_page` 文本去掉换行后按顺序拼接，应等于 sample.txt 去空白后的全文（963 字，逐字一致，见 run-009/page-01..06.xml 校验）。
 - **返回书架。** `suye-verify.sh tap-id reader_back`。期望：回到书架（`import_fab` 可见），系统状态栏恢复。
-- **切换主题（T4）。** `suye-verify.sh tap-id reader_menu` 打开面板，`theme_eye` / `theme_day` / `theme_night` 为三个主题芯片（`reader-theme`）；点 `theme_day` → 背景变白、`theme_day` 在 ui.xml 中 `checked="true"`；点 `theme_night` → 深色背景、`theme_night` `checked="true"`；点 `theme_eye` → 回到米黄纸底。点 `typo_close` 关闭面板后截图对比。
+- **切换主题（T4；T15 起经工具栏设置）。** `suye-verify.sh tap-id reader_menu` → `tap-id toolbar_settings` 打开面板，`theme_eye` / `theme_day` / `theme_night` 为三个主题芯片（`reader-theme`）；点 `theme_day` → 背景变白、`theme_day` 在 ui.xml 中 `checked="true"`；点 `theme_night` → 深色背景、`theme_night` `checked="true"`；点 `theme_eye` → 回到米黄纸底。点 `typo_close` 关闭面板后截图对比。工具栏一键夜间：`reader_menu` → `tap-id toolbar_night_toggle`（按钮文案随之变「护眼」/太阳图标）。
 - **主题持久化（T4）。** 选 `theme_night` 并关闭面板 → `adb -s emulator-5554 shell am force-stop top.wlv587.suye` → `suye-verify.sh launch` → `tap-text sample`。期望：仍是夜间主题（`night.png` 与 `night-after-restart.png` 字节一致）；再开面板 `theme_night` `checked="true"`。
+- **菜单态工具栏（T15）。** 证据 `verification/evidence/reader/run-011/`（`results.txt`）：`reader_menu`（中间 1/3）→ `reader_toolbar` + `reader_top_toolbar`（`reader_back`/`toolbar_bookmark_toggle`/`toolbar_bookmarks`）+ 系统状态栏出现；`toolbar_progress_text` = `n/6 · xx.x%`；`toolbar_prev_chapter`/`toolbar_next_chapter` 跳章（首末章置灰）；`toolbar_slider` 拖动松手跳页（4/6 → 6/6）；`toolbar_bookmark_toggle` 切换当前页书签（`checked="true"`）；`toolbar_toc` → `toc_panel`；`toolbar_settings` → `typography_panel`；遮罩或 `input keyevent 4` 收起回阅读态（`reader_header_title` 回来、状态栏隐藏）。
 - **Proof。** 主题证据 `verification/evidence/reader/run-004/`：`eye.png`、`panel-eye.png`/`panel-eye.xml`、`panel-day.png`/`panel-day.xml`、`day.png`/`day.xml`、`panel-night.png`/`panel-night.xml`、`night.png`/`night.xml`、`night-after-restart.png`/`night-after-restart.xml`、`panel-after-restart.png`/`panel-after-restart.xml`、`screenshot.png`/`ui.xml`/`logcat.txt`/`metrics.txt`（标准证据，面板显示重启后保留的夜间选中态）。
 - **Proof（T2 分页）。** `verification/evidence/reader/run-003/`：
   - `page-01.xml`…`page-08.xml` 为连续七次 `reader_next` 的 UI 树；8 页的 `reader_heading` + `reader_page` 文本去掉换行后拼接 = sample.txt 按章节排版后的全文（963 字，逐字一致、无重复无丢失）；`page-09-end.xml` 证明最后一页再翻不变。
@@ -85,10 +88,10 @@ Preconditions:
 - T13（2026-12-31）段间距（T14 改为 1em）：`paginateChapters(paragraphGapPx)`，`paragraphGapPx = fontSizeSp × 0.5dp`（22sp 时 11dp）；T14 补回渲染侧 `Spacer` 并去掉 `!headingPending`。左右 `sideInset = (marginDp + 2).dp` 两边相同（满行右缘剩余约 14px 是行宽除不尽一个全角字）。
 - T11（2026-12-31）起默认排版：正文 22sp / 行高 1.6 / 边距 16dp / 左对齐；段首首行缩进 2 字（`ReaderParagraphIndent = TextIndent(firstLine = 2.em)`，`PageItem.Text.indentFirstLine`），续行与续到下一页的切片不缩进；旧的整块左缩进 `bodyInsetDp`/`ReaderBodyInset` 已删除。默认值迁移靠 `reader_typography` 里的 `defaultsVersion=2`（只替换仍等于旧默认 24/20/28 的项）。
 - 章节标题拆成两行（「第一章」小号 +「清晨」大号，`reader_heading` 在章首页存在、其余页不存在）；`ChapterHeadingRegex` 会吞掉序号后的 `：:、．.-—`（「第一回：宴桃園…」主标题不带冒号）。
-- 顶部返回标签（T11）：胶囊 `theme.ink` 9% 底 + Canvas chevron（2dp 圆头）+ 14sp 墨色书名，`maxLines=1` 省略；`displayTitle()` 去掉【…】宣传副标题；顶部 padding 40dp，内容区顶部留白 24dp、底部 44dp（`heightPx` 按 24+44 扣减）。
-- 阅读页稳定句柄：`reader_root`（整页）、`reader_back`（顶部胶囊返回标签，点按返回；子节点 text 为显示书名）、`reader_content`（正文点击/滑动区域）、`reader_heading`（章首标题，仅章首页）、`reader_page`（当前页正文，每段一个节点）、`reader_next`（右侧 1/3 点击区）、`reader_prev`（左侧 1/3 点击区）、`reader_footer`、`reader_page_indicator`（`n/总数`）。
+- 顶部返回标签（T11）：胶囊 `theme.ink` 9% 底 + Canvas chevron（2dp 圆头）+ 14sp 墨色书名，`maxLines=1` 省略；`displayTitle()` 去掉【…】宣传副标题；顶部 padding 40dp，内容区顶部留白 24dp、底部 44dp（`heightPx` 按 24+44 扣减）。**T15 起改为双态顶栏**（阅读态弱化「‹ 当前章节标题」无胶囊；菜单态 `reader_top_toolbar`），见 `docs/adr/0007-dual-state-topbar-and-bottom-toolbar.md`。
+- 阅读页稳定句柄（T15）：`reader_root`、`reader_back`（阅读态在左上，子节点 `reader_header_title` = 当前章标题；菜单态在 `reader_top_toolbar` 内）、`reader_header_title`、`reader_content`、`reader_heading`（章首标题，仅章首页）、`reader_page`（当前页正文，每段一个节点）、`reader_next`（右侧 1/3 点击区）、`reader_prev`（左侧 1/3 点击区）、`reader_menu`（中间 1/3，呼出工具栏）、`reader_footer`、`reader_page_indicator`（`n/总数`）、`reader_top_toolbar`、`toolbar_bookmark_toggle`、`toolbar_bookmarks`、`reader_toolbar`、`toolbar_progress_text`、`toolbar_prev_chapter`、`toolbar_slider`、`toolbar_next_chapter`、`toolbar_toc`、`toolbar_night_toggle`、`toolbar_settings`。
 - 系统全屏提示「Viewing full screen」只在该安装首次出现，需先 `tap-text "Got it"`；之后不再弹。
-- 中间 1/3 点击打开底部面板（T3 排版设置 + T4 主题）；滑动阈值 12% 屏宽或 600dp/s（T13；T8/T11 为 56dp）。
+- 中间 1/3 点击（`reader_menu`）：T15 起呼出工具栏 `reader_toolbar`（`panel = TOOLBAR`）；排版面板改由 `toolbar_settings` 进入。`panel != NONE` 时 `LaunchedEffect(panel, theme)` 显示状态栏（夜间主题 `isAppearanceLightStatusBars = false`），`panel == NONE` 时隐藏；`BackHandler` 先收起面板。滑动阈值 12% 屏宽或 600dp/s（T13；T8/T11 为 56dp）。
 - T4（2026-12-30）主题：`reader/ReaderTheme.kt`（EYE 护眼 `#E8E3CF`/DAY 日间 `#FFFFFF`/NIGHT 夜间 `#141312`，SharedPreferences `reader_theme`）；正文/标题/顶栏/页脚/面板颜色都随主题变。主题芯片的选中态用 semantics `selected`，在 ui.xml 里显示为 `checkable="true" checked="true"`（不是 `selected="true"`）。重置主题：`adb -s emulator-5554 shell run-as top.wlv587.suye rm -f shared_prefs/reader_theme.xml` 后 force-stop 重启。
 - 进度恢复要用 `adb -s emulator-5554 shell am force-stop top.wlv587.suye` 后 `suye-verify.sh launch` 验证（T5 才做进度持久化，T2 重进书从第一页开始）。
 - 帧率以 release 构建真机数据为准；模拟器 debug 的 gfxinfo 只作趋势参考。

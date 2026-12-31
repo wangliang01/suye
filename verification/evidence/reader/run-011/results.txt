@@ -1,0 +1,29 @@
+# T15 阅读页工具栏全量对齐（fanqie-reader-ux）— 验证结果（debug 构建，模拟器 suye_api33，1080x2400 420dpi）
+
+## 1. 阅读态（沉浸，panel=NONE）
+- `01-reading-ch1.png`：左上角弱化「‹ 第一章 清晨」纯文字无胶囊（`reader_back` 可点 → 返回书架，`reader_header_title` 文本 = 当前章标题），无系统状态栏；底部 `1/6` + 时间 + 电量。
+- `02-reading-ch2.png`：翻到第 4 页 → 顶栏标题随章变为「第二章 午后」，`reader_page_indicator` = `4/6`。
+- 阅读态点 `reader_back`（x=165,y=158）→ 书架（`书架 · 1 本`）。
+
+## 2. 菜单态（点中间 1/3 → panel=TOOLBAR）
+- `03-toolbar-eye.png`：系统状态栏出现（8:37）；顶部 `reader_top_toolbar`：高对比纯 ‹（`reader_back`，content-desc 返回书架）+ `toolbar_bookmark_toggle`（☆ 轮廓）+ `toolbar_bookmarks`（列表图标），高 42dp；底部 `reader_toolbar` 三段：
+  - 进度行：`第一章 清晨` + `toolbar_progress_text` = `1/6 · 16.7%`
+  - 上一章（第一章时置灰不可点）| `toolbar_slider`（自定义 3dp 轨道 + 16dp 圆点）| 下一章
+  - `toolbar_toc` 目录 / `toolbar_night_toggle` 夜间 / `toolbar_settings` 设置（Aa）
+- 遮罩 `typo_scrim` 浅黑 0x14；点遮罩上方（y=500）→ `reader_toolbar` 消失，回到阅读态（`03c-after-scrim-close.png`，`reader_header_title` 回来，无状态栏）。
+- 系统返回键（`input keyevent 4`）在面板打开时只关面板 → 回到 `6/6`（`reader_header_title` 在，`reader_toolbar` 不在）。
+
+## 3. 各入口与状态
+- **书签切换（顶栏）**：`toolbar_bookmark_toggle` → `content-desc="取消当前页书签" checked="true"`、`04-toolbar-bookmarked.png` 实心朱砂书签；`toolbar_bookmarks` 打开 `bookmark_panel`，`bookmark_item_0` = 「第二章 午后」「第 4 页」；`bookmark_close` 关闭回工具栏。
+- **夜间切换（工具栏）**：`toolbar_night_toggle` → 主题切夜间，按钮文案变「护眼」+ 太阳图标（`05-toolbar-night.png`，状态栏图标变白）；再点回护眼，文案回「夜间」。
+- **夜间持久化 + 重启**：切换夜间后 force-stop → launch → 打开 sample：`07-night-after-restart.png` 夜间 + `1/6`；呼出工具栏按钮为「护眼」。
+- **上一章 / 下一章**：`toolbar_prev_chapter` 4/6 → 1/6（`toolbar_progress_text` = `1/6 · 16.7%`）；`toolbar_next_chapter` ×2 → 6/6 `第三章 夜晚`；末章再点不变（`6/6 · 100.0%`）。
+- **进度滑块**：从 x=215 拖到 x=650（约 60%）松手 → 跳到 `4/6 · 66.7%`（`03b-toolbar-slider-dragged.png`，滑块已填充至圆点）；再拖到最右 → `6/6 · 100.0%`。
+- **设置 → 排版面板**：`toolbar_settings` → `typography_panel`（`06-settings-panel.png`，T13 面板各 `typo_*` 句柄不变）；`typo_size_inc` → `24` 重排；`toc_button` → `toc_panel` → `toc_close` 后回到阅读态（`reader_header_title` 可见）；`typo_size_dec` 回 `22`，`typo_close` → 阅读态 `1/6`。
+- **目录**：工具栏 `toolbar_toc` → `toc_panel`（`toc_item_0/2`）→ `toc_item_0` → 阅读态 `1/6`。
+
+## 4. T14 翻页回归（T15 布局改动后）
+- 50ms 连滑 3 次：1/6 → 4/6；连点左 1/3 三次：→ 1/6；点中间 1/3 → `reader_toolbar`；返回键关闭；点右 1/3 → 2/6；点左 1/3 → 1/6。
+
+## 5. 可见的旧遗留（未改）
+- 阅读态底部仍显示旧的 `1/6 + 时间 + 电量`（T2 起），与 T15 菜单态进度行并存。

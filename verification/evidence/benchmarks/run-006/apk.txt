@@ -1,0 +1,4 @@
+version=0.1.6 versionCode=7
+file=app/build/outputs/apk/release/app-release.apk
+bytes=16551725
+sha256=bf29fc8724e04dc3420a7352c904c6b3442cd4ca815a9f60fe89a40c928ec1e0
