@@ -92,6 +92,7 @@ fun headingAnnotated(title: String, bodyFontSizeSp: Int = 22): AnnotatedString {
  *
  * @param imageSize 返回图片原始像素尺寸（宽, 高）；返回 null 表示图片不可用，跳过。
  * @param chapterOffset 这批章节在全书中的起始序号（分批分页时用，默认 0）。
+ * @param paragraphGapPx 段落之间的额外间距（像素）；只加在页内已有内容的段首前，页顶与跨页续段不加。
  */
 fun paginateChapters(
     chapters: List<ReaderChapter>,
@@ -104,6 +105,7 @@ fun paginateChapters(
     bodyFontSizeSp: Int = 22,
     imageSize: (String) -> Pair<Int, Int>? = { null },
     chapterOffset: Int = 0,
+    paragraphGapPx: Int = 0,
 ): List<ReaderPage> {
     if (widthPx <= 0 || heightPx <= 0) return emptyList()
     val pages = mutableListOf<ReaderPage>()
@@ -151,14 +153,17 @@ fun paginateChapters(
                 text, indentedBodyStyle, constraints = Constraints(maxWidth = textWidthPx)
             )
             var line = 0
+            // 段间距只加在「本页已有内容」的段首前；页顶不缩进，跨页续段也不加。
+            var gap = if (items.isNotEmpty() && !headingPending) paragraphGapPx else 0
             while (line < layout.lineCount) {
                 val top = layout.getLineTop(line)
                 var end = line
-                val avail = availableHeight()
+                val avail = availableHeight() - gap
                 while (end < layout.lineCount && layout.getLineBottom(end) - top <= avail) end++
                 if (end == line) {
                     if (items.isNotEmpty() || !headingPending) {
                         flushPage()
+                        gap = 0
                         continue
                     }
                     end = line + 1 // 空页也要至少放一行，避免死循环
@@ -169,7 +174,8 @@ fun paginateChapters(
                     .trimEndNewlines()
                 if (slice.isNotEmpty()) {
                     items += PageItem.Text(slice, indentFirstLine = line == 0)
-                    usedHeight += (layout.getLineBottom(end - 1) - top).toInt()
+                    usedHeight += gap + (layout.getLineBottom(end - 1) - top).toInt()
+                    gap = 0
                 }
                 charOffset += consumed
                 line = end

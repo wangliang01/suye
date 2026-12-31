@@ -1,6 +1,6 @@
 # 阅读页
 
-阅读页是素页的核心：沉浸式全屏（隐藏系统状态栏/导航栏），米黄纸底 + 宋体排版（参照番茄小说阅读页实测并校准：底色 #E8E3CF、正文默认宋体 22sp / 行高 1.6 / 边距 16dp、左对齐、段首首行缩进 2 字（续行与续页顶格）、章首标题拆「第一章」+「清晨」两行、顶部胶囊返回标签（chevron + 单行省略书名）、底部页码 + 时间 + 电量），按屏幕可用宽高分页，支持点击/滑动翻页。
+阅读页是素页的核心：沉浸式全屏（隐藏系统状态栏/导航栏），米黄纸底 + 宋体排版（参照番茄小说阅读页实测并校准：底色 #E8E3CF、正文默认宋体 22sp / 行高 1.6 / 边距 16dp、左对齐、段首首行缩进 2 字（续行与续页顶格）、段间距 0.5em、章首标题拆「第一章」+「清晨」两行、顶部胶囊返回标签（chevron + 单行省略书名）、底部页码 + 时间 + 电量），按屏幕可用宽高分页，支持点击/滑动翻页。
 
 ## Sub-features
 
@@ -9,10 +9,11 @@
 - `reader-back` 顶部胶囊返回标签（T11）：`theme.ink` 9% 底、Canvas chevron、14sp 墨色书名单行省略；`displayTitle` 先去掉【…】副标题；点按返回书架（句柄 `reader_back` 不变）。
 - `reader-epub` EPUB 阅读（T7）：内联样式（粗体/斜体/下划线）以 SpanStyle 呈现，ruby 注音以 0.55 倍正文字号的上标紧随基字，插图按版心等比缩放整块放置（放不下换页）；句柄 `reader_image`（已加载）/ `reader_image_loading`（解码中占位，子文本为 alt）。固定版式 EPUB 导入时报「不支持固定版式 EPUB」。T11 起 Gutenberg 式「整章单 `<p>` 硬换行」会按 TXT 规则拆回多段。
 - `reader-hardwrap` 公版书硬换行 TXT（T11）：Rust `parse_txt` 检测续行（续行占非空行 ≥30%），有缩进标记按缩进分段、无标记按空行分段，续行并回上一段（中英文交界补空格）；一行一段的普通 TXT 不受影响。
-- `reader-turn` 点击左右区域或左右滑动翻到上一页/下一页，可跨章（T2 已实现）。
-- `reader-pageanim` 翻页动画（T8 已实现）：横向滑动式 —— 当前页与相邻页保持一整页宽间距；拖动时两页跟随手指，松手或点击后用 spring 滑到位，动画结束后才提交 `pageIndex`。动画进行中 UI 树短暂出现 `reader_turn_from`（旧页）/`reader_turn_to`（新页），静止时只渲染当前页。点击动画约 200–300ms，`dump-ui` 来不及抓中间节点；中间帧用录屏抽帧证明（见 Proof）。
+- `reader-turn` 点击左右区域或左右滑动翻到上一页/下一页，可跨章（T2 已实现；T13 改为连续、可打断的跟手覆盖翻页，见 `reader-turn-continuous`）。
+- `reader-turn-continuous`（T13）：三页常驻缓冲（当前页 + 前后邻页真实内容）、拖动 1:1 跟手、动画可随时打断并从当前帧续滑、快速连滑/连点不丢页、末页/首页阻尼、边缘 16dp 渐变投影。决策见 `docs/adr/0005-continuous-page-turn-and-typography.md`。
+- `reader-pageanim` 翻页动画（T8 实现，T13 已被 `reader-turn-continuous` 取代）：T8 用 `Animatable<Float>` + spring，动画中 UI 树短暂出现 `reader_turn_from`/`reader_turn_to`；T13 改用单一 `offset`（单位：页）+ `turnTarget` + `Job`，`graphicsLayer` 平移三页、tween 230ms（多页最多 420ms，FastOutSlowInEasing），静止时 UI 树仍只显示当前页的 `reader_page`（屏外邻页在无障碍树中不可见），中间帧用拖动截图证明。旧句柄 `reader_turn_from`/`reader_turn_to` 不再产生。
 - `reader-theme` 阅读主题切换：护眼（米黄纸底，默认）/ 日间（白底）/ 夜间（深色），即时生效并持久化（T4 已实现）。
-- `reader-progressive-pagination` 大书分批分页（T9 已实现）：首章同步分完（首屏立即可见），其余章节每批 16 章后台补齐；页表只追加，页码总数随补齐增长到 `1/总页数`；改排版重新分页后按当前阅读位置（章节 + 字符偏移）定位。
+- `reader-progressive-pagination` 大书分批分页（T9 实现，T13 改锚点章首屏）：T13 起首屏同步分「锚点章」（`startChapter = anchor?.chapterIndex`），其余章节先向后、再向前每批 16 章后台补齐；向前补页时 `pageIndex`/`turnTarget` 平移并取消动画；改排版重新分页后按当前阅读位置（章节 + 字符偏移）定位。force-stop 重开直接落在进度页，不再先闪第 1 页。
 
 ## How to get to it (user POV)
 
@@ -25,18 +26,18 @@
 
 Preconditions:
 
-- 书架上已有一本已导入的书（先完成 bookshelf-import 的 `shelf-import`；样例书 `verification/fixtures/sample.txt` 共 3 章，按当前默认版面（T11：22sp/1.6/16dp）排成 5 页：第 1 页「第一章」章首、第 3 页「第二章」章首、第 5 页「第三章」章首；T11 之前为 8 页，见 run-003/run-005 历史证据）。
+- 书架上已有一本已导入的书（先完成 bookshelf-import 的 `shelf-import`；样例书 `verification/fixtures/sample.txt` 共 3 章，按当前默认版面（T13：22sp/1.6/16dp + 0.5em 段间距）排成 6 页：第 1 页「第一章」章首、第 4 页「第二章」章首、第 6 页「第三章」章首；T11 为 5 页（1/3/5）、T11 之前为 8 页，见 run-008/run-003/run-005 历史证据）。
 - `suye-verify.sh doctor` 输出 `doctor: PASS`。
 - 首次进入沉浸模式时系统会弹一次「Viewing full screen」提示，`suye-verify.sh tap-text "Got it"` 关掉（每个安装只弹一次）。
 
-- **打开书。** `suye-verify.sh tap-text sample`。期望：进入沉浸式阅读页（系统状态栏/导航栏消失），UI 树出现 `reader_root`、`reader_back`（子 text `sample`，胶囊内还有 Canvas chevron）、`reader_content`、`reader_heading`（text `第一章&#10;清晨`）、多个 `reader_page`（每段一个：第 1 页 4 段，最后一段是「窗外的光…不催」，段首首行缩进 2 字）、`reader_next`、`reader_prev`、`reader_footer`、`reader_page_indicator`（text `1/5`）。
-- **下一页（点击）。** `suye-verify.sh tap-id reader_next`。期望：`reader_page_indicator` 变 `2/5`，`reader_page` 的 text 变为下一页（第 1 页结尾「…不催」→ 第 2 页开头「人，…」首尾衔接；续页不缩进），`reader_heading` 消失。
-- **上一页（点击）。** `suye-verify.sh tap-id reader_prev`。期望：回到 `1/5`，`reader_heading` 与 `reader_page` 原文回来。
-- **下一页（滑动）。** `adb -s emulator-5554 shell input swipe 900 1200 180 1200 200`。期望：`2/5`。
-- **上一页（滑动）。** `adb -s emulator-5554 shell input swipe 180 1200 900 1200 200`。期望：`1/5`。
-- **短滑动不翻页。** `adb -s emulator-5554 shell input swipe 540 1200 440 1200 200`（100px，小于 56dp 阈值）。期望：页码不变。
-- **跨章。** 在第一页连续 `tap-id reader_next` 两次。期望：第 3 页 `reader_page_indicator` 为 `3/5`、`reader_heading` 为 `第二章&#10;午后`；第 5 页为 `第三章&#10;夜晚`；再翻不变。
-- **全文一致（T11）。** 把 5 页的 `reader_heading` + `reader_page` 文本去掉换行后按顺序拼接，应等于 sample.txt 去空白后的全文（963 字，逐字一致，见 run-008 校验）。
+- **打开书。** `suye-verify.sh tap-text sample`。期望：进入沉浸式阅读页（系统状态栏/导航栏消失），UI 树出现 `reader_root`、`reader_back`（子 text `sample`，胶囊内还有 Canvas chevron）、`reader_content`、`reader_heading`（text `第一章&#10;清晨`）、多个 `reader_page`（每段一个：第 1 页 4 段，最后一段是「窗外的光…不催」，段首首行缩进 2 字）、`reader_next`、`reader_prev`、`reader_footer`、`reader_page_indicator`（text `1/6`）。
+- **下一页（点击）。** `suye-verify.sh tap-id reader_next`。期望：`reader_page_indicator` 变 `2/6`，`reader_page` 的 text 变为下一页（第 1 页结尾「…不催」→ 第 2 页开头「人，…」首尾衔接；续页不缩进），`reader_heading` 消失。
+- **上一页（点击）。** `suye-verify.sh tap-id reader_prev`。期望：回到 `1/6`，`reader_heading` 与 `reader_page` 原文回来。
+- **下一页（滑动）。** `adb -s emulator-5554 shell input swipe 900 1200 180 1200 200`。期望：`2/6`。
+- **上一页（滑动）。** `adb -s emulator-5554 shell input swipe 180 1200 900 1200 200`。期望：`1/6`。
+- **短滑动不翻页。** `adb -s emulator-5554 shell input swipe 540 1200 440 1200 200`（100px，小于 12% 屏宽阈值）。期望：页码不变。
+- **跨章。** 在第一页连续 `tap-id reader_next` 三次。期望：第 4 页 `reader_page_indicator` 为 `4/6`、`reader_heading` 为 `第二章&#10;午后`；第 6 页为 `第三章&#10;夜晚`；再翻不变。
+- **全文一致（T11）。** 把 6 页的 `reader_heading` + `reader_page` 文本去掉换行后按顺序拼接，应等于 sample.txt 去空白后的全文（963 字，逐字一致，见 run-009/page-01..06.xml 校验）。
 - **返回书架。** `suye-verify.sh tap-id reader_back`。期望：回到书架（`import_fab` 可见），系统状态栏恢复。
 - **切换主题（T4）。** `suye-verify.sh tap-id reader_menu` 打开面板，`theme_eye` / `theme_day` / `theme_night` 为三个主题芯片（`reader-theme`）；点 `theme_day` → 背景变白、`theme_day` 在 ui.xml 中 `checked="true"`；点 `theme_night` → 深色背景、`theme_night` `checked="true"`；点 `theme_eye` → 回到米黄纸底。点 `typo_close` 关闭面板后截图对比。
 - **主题持久化（T4）。** 选 `theme_night` 并关闭面板 → `adb -s emulator-5554 shell am force-stop top.wlv587.suye` → `suye-verify.sh launch` → `tap-text sample`。期望：仍是夜间主题（`night.png` 与 `night-after-restart.png` 字节一致）；再开面板 `theme_night` `checked="true"`。
@@ -45,20 +46,26 @@ Preconditions:
   - `page-01.xml`…`page-08.xml` 为连续七次 `reader_next` 的 UI 树；8 页的 `reader_heading` + `reader_page` 文本去掉换行后拼接 = sample.txt 按章节排版后的全文（963 字，逐字一致、无重复无丢失）；`page-09-end.xml` 证明最后一页再翻不变。
   - `screenshot-01.png`（第 1 页：章首标题 + 正文）、`screenshot-02.png`（第 2 页：段中续页）、`prev-check.xml`、`ui.xml`/`screenshot.png`（标准证据，第 1 页）、`logcat.txt`、`metrics.txt`。
   - T2 第一版（Material 默认样式）的证据保留在 `run-002/`。
-- **翻页动画（T8）。** 前提：TXT sample 已导入、进入阅读页 1/8（run-006 时版面为 T2 默认、共 8 页；T11 后为 5 页，页码断言按当前版面换算）。
+- **翻页动画（T8）。** 前提：TXT sample 已导入、进入阅读页 1/8（run-006 时版面为 T2 默认、共 8 页；T11 后为 5 页、T13 后为 6 页，页码断言按当前版面换算）。
   - 点击翻页：`tap-id reader_next` → `sleep 0.9` → `reader_page_indicator` = `2/8`；再点一次 → `3/8`；`tap-id reader_prev` 两次 → 回到 `1/8`。
   - 滑动翻页：`adb shell input swipe 900 1200 180 1200 200` → `2/8`；反向 `input swipe 180 1200 900 1200 200` → `1/8`；短滑动 `input swipe 540 1200 440 1200 200` 不翻页。
   - 最后一页：连点 7 次 `reader_next` → `8/8`，再点一次仍 `8/8`。
   - 连续翻页：连点 10 次下一页 → `8/8`、再连点 10 次上一页 → `1/8`（验证动画落定后偏移归零、正文节点存在 `reader_page`）。
   - **Proof。** `verification/evidence/reader/run-006/`：`02-click-turn-mid.png`（点击动画中间帧）、`05-swipe-mid.png`、`video/turn-click.mp4` + `video/montage.png`（录屏抽帧：第 1 页左滑出、第 2 页右滑入）、`07-continuous-after-next.xml`、`07-after-continuous.xml`、`08-after-anim-final.png`、`gfxinfo-animated.txt`，以及标准证据。
-- **翻页帧率（T8 趋势数据）。** 连续 20 次点击翻页后 `dumpsys gfxinfo top.wlv587.suye`：本次模拟器 `Total frames rendered: 642`、`Janky frames: 18 (2.80%)`、p50 17ms / p90 21ms / p95 23ms（模拟器 debug 只作趋势参考，release 真机为准）。T11 release 复测：938 帧、Janky 38（4.05%）、p50 18ms / p90 27ms / p95 31ms（`benchmarks/run-003/gfxinfo-release.txt`）。
-- **EPUB 阅读（T7）。** 前提：书架已导入 `verification/fixtures/sample.epub`（书名「素页样例 EPUB」；T11 默认版面下 2 章排成 2 页，T7 时 3 页）。`tap-text "素页样例 EPUB"`。期望：
+- **翻页帧率（T8 趋势数据）。** 连续 20 次点击翻页后 `dumpsys gfxinfo top.wlv587.suye`：本次模拟器 `Total frames rendered: 642`、`Janky frames: 18 (2.80%)`、p50 17ms / p90 21ms / p95 23ms（模拟器 debug 只作趋势参考，release 真机为准）。T11 release 复测：938 帧、Janky 38（4.05%）、p50 18ms / p90 27ms / p95 31ms（`benchmarks/run-003/gfxinfo-release.txt`）；T13 release 复测：308 帧、Janky 39（12.66%）、p50 17ms / p90 34ms / p95 44ms（`benchmarks/run-004/gfxinfo-release.txt`；动画从约 470ms 缩到 230ms 使总帧数下降，百分比高的主因是分母缩小，真机 60fps 待校准）。
+- **EPUB 阅读（T7）。** 前提：书架已导入 `verification/fixtures/sample.epub`（书名「素页样例 EPUB」；T11 默认版面下 2 章排成 2 页，T13 段间距下仍 2 页，T7 时 3 页）。`tap-text "素页样例 EPUB"`。期望：
   - 1/2（T11 起）：`reader_heading` = `第一章&#10;晨光`；两段 `reader_page` 分别为「清晨的光落在书页上，加粗的句子、倾斜的字和带下划线的词都能看清。」和「生僻字也能注音：漢字hàn zì是书中常见的 ruby 写法。」，随后是 `reader_image` 和「图片下面还有一段正文，用来确认图文顺序：一页一句，翻页不丢字。」（截图可见粗体/斜体/下划线、`hàn zì` 小号上标）。T7 时这四块分在 1/3 与 2/3 两页。
   - `tap-id reader_next` → 2/2：`reader_heading` = `第二章&#10;夜读`，两段正文（含 strong/em 的粗体「重点」、斜体「强调」）。
   - 目录：`tap-id reader_menu` → `tap-id toc_button` → `toc_item_0`「第一章 晨光」、`toc_item_1`「第二章 夜读」；点 `toc_item_0` 回 `1/2`。
   - 进度：force-stop → launch → 重开该书仍为 `1/2`。
   - TXT 回归（T7 时）：同样 8 页，`verification/evidence/reader/run-005/txt-pages/page-01..08.xml` 与 T2 证据 `run-003` 的 `reader_heading`/`reader_page`/`reader_page_indicator` 逐页逐字一致。
   - **Proof。** `verification/evidence/reader/run-005/`：`01-epub-first-page.png/xml`、`02-epub-page2.png/xml`、`03-epub-page3.png/xml`、`04-epub-toc.xml`、`05-epub-toc-jump.xml`、`06-epub-after-restart.xml`、`07-shelf-both.xml`、`08-txt-regression-p1.xml`、`txt-pages/`，以及标准证据。
+- **连续跟手翻页（T13）。** 前提：已进 sample 阅读页 1/6，面板已关闭（scrim 会吃掉手势）。
+  - 快滑：`adb shell "input swipe 900 1200 150 1200 50; input swipe 900 1200 150 1200 50; input swipe 900 1200 150 1200 50"` → `4/6`；再来两次 → `6/6`；末页再滑仍 `6/6`（阻尼）。
+  - 快连点：`adb shell "input tap 980 1200; input tap 980 1200; input tap 980 1200"` → 1/6 到 4/6；左 1/3 连点 5 次 → 6/6 回到 1/6。
+  - 慢拖：`adb shell input motionevent DOWN 900 1200` → 多次 `motionevent MOVE` → `motionevent UP`；拖出 >12% 屏宽翻页、拖回取消则回原页；拖动中截图可看到相邻页真实内容与 16dp 边缘投影（`mid-drag-next-chapter.png`、`mid-drag-prev-fixed.png`）。
+  - 进度恢复：1/6 → 连点右 1/3 三次 → 4/6 → `am force-stop` → `launch` → `tap-text sample`，**直接** 4/6（不再闪 1/6）。
+  - **Proof。** `verification/evidence/reader/run-009/`：`results.txt`（动作 + 断言逐条记录）、`page-01.xml`…`page-06.xml`（6 页正文拼接 963 字逐字一致）、`mid-drag-prev.png`/`mid-drag-prev-fixed.png`/`mid-drag-next-chapter.png`（三页缓冲与边缘投影）、`01-page-eye.png/xml`、`02-panel-default.png/xml`、`03-*` / `04-*`（主题）、`05-*` / `06-*`（改设置与重启保留）、`07-epub-*`（EPUB 回归）、`08-align-start.png`/`08-align-justify.png`（START vs JUSTIFY 逐字节相同）、`09-toc-bookmark-release.xml`（release 目录/书签抽查）。
 - **T11 排版回归（2026-12-31）。** `verification/evidence/reader/run-008/`：
   - `01-empty.png/xml` 空态、`02-shelf.png/xml` 导入 sample.txt；`03-page01..05.xml` 为 5 页连续 `reader_next` 的 UI 树，拼接 963 字与 sample.txt 逐字一致；`03-page01.png` 第 1 页（段首缩进 + 胶囊返回标签）、`03-page05.png` 最后一页。
   - 排版面板：`04-typo-panel-default.png/xml` 默认 宋体/22/1.6/16/左对齐；`05-after-size24.png/xml` 字号 22→24 后 `1/6`；`06-panel-changed.png/xml` 黑体/24/1.7/12/两端对齐；`07-after-all.png/xml`、`08-after-restart.xml`、`08-panel-after-restart.png/xml` 重启后一致。
@@ -72,12 +79,14 @@ Preconditions:
 ## Gotchas
 
 - T2（2026-12-30）版面重做为番茄式沉浸阅读页（依据用户提供的番茄截图实测）：`reader/Pagination.kt` 定义配色与样式（纸底 `#E8E3CF`、墨色 `#17140D`、暖灰 `#8C8774`；标题粗体宋体）；`ReaderScreen` 隐藏系统栏并绘制顶部返回标签、底部「页码 + HH:mm + 电量」。
+- T13（2026-12-31）翻页：`MainActivity.kt` 的 `ReaderScreen` 用 `offset`（单位页，负=向左滑=下一页）、`turnTarget`、`animJob`；`slot(i)=(i-index+offset)*turnWidthPx`，`index±1` 邻页用 `key(i)` 常驻屏外；`dragBy` 1:1 跟手（首页/末页越界 30% 阻尼），`releaseTurn` 按 600dp/s 或 12% 屏宽决定多页位移（`floor/ceil/roundToInt`），`settleTo` 用 tween 230ms + 每多一页 110ms（上限 420ms，FastOutSlowInEasing）；拖动/点击都会 `animJob.cancel()` 后从当前 `offset` 续滑。T8 的 `reader_turn_from`/`reader_turn_to` 句柄不再产生。T13 之前「动画期间忽略点击」的限制已取消。
+- T13（2026-12-31）段间距：`paginateChapters(paragraphGapPx)`，`paragraphGapPx = fontSizeSp × 0.5dp`（22sp 时 11dp），章首标题后不加、跨页切片不重复加；sample.txt 5 页 → 6 页。左右 `sideInset = (marginDp + 2).dp` 两边相同（满行右缘剩余约 14px 是行宽除不尽一个全角字）。
 - T11（2026-12-31）起默认排版：正文 22sp / 行高 1.6 / 边距 16dp / 左对齐；段首首行缩进 2 字（`ReaderParagraphIndent = TextIndent(firstLine = 2.em)`，`PageItem.Text.indentFirstLine`），续行与续到下一页的切片不缩进；旧的整块左缩进 `bodyInsetDp`/`ReaderBodyInset` 已删除。默认值迁移靠 `reader_typography` 里的 `defaultsVersion=2`（只替换仍等于旧默认 24/20/28 的项）。
 - 章节标题拆成两行（「第一章」小号 +「清晨」大号，`reader_heading` 在章首页存在、其余页不存在）；`ChapterHeadingRegex` 会吞掉序号后的 `：:、．.-—`（「第一回：宴桃園…」主标题不带冒号）。
 - 顶部返回标签（T11）：胶囊 `theme.ink` 9% 底 + Canvas chevron（2dp 圆头）+ 14sp 墨色书名，`maxLines=1` 省略；`displayTitle()` 去掉【…】宣传副标题；顶部 padding 40dp，内容区顶部留白 24dp、底部 44dp（`heightPx` 按 24+44 扣减）。
 - 阅读页稳定句柄：`reader_root`（整页）、`reader_back`（顶部胶囊返回标签，点按返回；子节点 text 为显示书名）、`reader_content`（正文点击/滑动区域）、`reader_heading`（章首标题，仅章首页）、`reader_page`（当前页正文，每段一个节点）、`reader_next`（右侧 1/3 点击区）、`reader_prev`（左侧 1/3 点击区）、`reader_footer`、`reader_page_indicator`（`n/总数`）。
 - 系统全屏提示「Viewing full screen」只在该安装首次出现，需先 `tap-text "Got it"`；之后不再弹。
-- 中间 1/3 点击打开底部面板（T3 排版设置 + T4 主题）；滑动阈值 56dp。
+- 中间 1/3 点击打开底部面板（T3 排版设置 + T4 主题）；滑动阈值 12% 屏宽或 600dp/s（T13；T8/T11 为 56dp）。
 - T4（2026-12-30）主题：`reader/ReaderTheme.kt`（EYE 护眼 `#E8E3CF`/DAY 日间 `#FFFFFF`/NIGHT 夜间 `#141312`，SharedPreferences `reader_theme`）；正文/标题/顶栏/页脚/面板颜色都随主题变。主题芯片的选中态用 semantics `selected`，在 ui.xml 里显示为 `checkable="true" checked="true"`（不是 `selected="true"`）。重置主题：`adb -s emulator-5554 shell run-as top.wlv587.suye rm -f shared_prefs/reader_theme.xml` 后 force-stop 重启。
 - 进度恢复要用 `adb -s emulator-5554 shell am force-stop top.wlv587.suye` 后 `suye-verify.sh launch` 验证（T5 才做进度持久化，T2 重进书从第一页开始）。
 - 帧率以 release 构建真机数据为准；模拟器 debug 的 gfxinfo 只作趋势参考。

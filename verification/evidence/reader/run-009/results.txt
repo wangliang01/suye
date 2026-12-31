@@ -1,0 +1,37 @@
+# T13 阅读页体验修复 — 验证结果（debug 构建，模拟器 suye_api33，1080x2400 420dpi）
+
+## 1. 连续翻页（跟手 / 可打断 / 不丢页）
+- 连滑 3 次（input swipe 900,1200 -> 150,1200，50ms）：1/6 -> 4/6（三连翻，不丢页）
+- 再连滑 2 次：4/6 -> 6/6；末页再滑：6/6（阻尼，不越界）
+- 连点右 1/3 3 次：1/6 -> 4/6；连点左 1/3 5 次：6/6 -> 1/6
+- 快滑 50ms 单次翻页正常；慢拖 >12% 屏宽翻页、<12% 回弹；反向拖回取消（mid-drag-prev*.png 中可见上一页真实内容滑入）
+- 三页常驻：邻页 index±1 始终渲染并停在屏外，拖动时封面式平移 + 16dp 边缘渐变投影（mid-drag-prev-fixed.png / mid-drag-next-chapter.png）
+- 动画：tween 230ms（多页 230+110*(d-1)，上限 420ms），FastOutSlowInEasing；拖动/点击可随时打断（animJob.cancel + 从当前 offset 续滑）
+
+## 2. 二次进入不再闪第 1 页
+- force-stop 后重开：直接落在进度页，无第 1 页闪现（旧实现先组合首页再 LaunchedEffect 恢复）
+- 分页首屏同步分锚点章，前后章节后台补齐；向前补页时 pageIndex/turnTarget 平移 front.size
+
+## 3. 左右留白对称
+- 08-align-start.png 像素测量：满行左边界 49px / 右边界余量 65-66px；正文 padding 左右均 16dp=42px，
+  差值 16px = 行宽除不尽 1 个全角字（14px）+ 字形左右 bearing 差
+- 去掉 T11 的整块左缩进，改为段首首行缩进 2 字（TextIndent firstLine=2.em）
+
+## 4. 对齐方式对比（像素级）
+- 08-align-start.png 与 08-align-justify.png 字节完全相同（sha256 相同）：
+  纯中文正文下 Compose TextAlign.Start 与 Justify 渲染一致，不存在「Justify 拉开字距」。
+  默认对齐定为 START（与番茄一致），未保留无意义的 v3/v4 迁移。
+
+## 5. 段间距
+- paragraphGapPx = fontSizeSp * 0.5dp（22sp 时 11dp），跨页段落不重复加 gap
+- sample.txt 由 5 页变 6 页；6 页 UI 文本去空白拼接 963 字 == sample.txt 963 字（逐字一致）
+
+## 6. 排版面板
+- 新面板：标题行 + 书签/目录/完成按钮 + 实时预览（TypographyPreview）+ 四行并列选项（主题/字体/对齐）+ 三行步进器（字号/行距/边距），底部留白 40dp
+- 默认句柄 checked：typo_font_serif=true, typo_align_start=true, theme_eye=true（02-panel-default.xml）
+- 修改黑体/24sp/1.7/20dp：即时重排 2/6，prefs 写入；force-stop 重启后仍为 2/6 与相同版式（05-changed.png, 06-restart-changed.png）
+- 主题 护眼/日间/夜间 即时切换并持久化（03-*, 04-*）
+- 恢复默认：SERIF/22/1.6/16，1/6
+
+## 7. EPUB 回归
+- 素页样例 EPUB 2 页（07-epub-p1/p2.png）：粗/斜/下划线/ruby/图片/段首缩进/段间距正常

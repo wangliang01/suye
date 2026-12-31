@@ -25,8 +25,6 @@ data class TypographySettings(
     val marginDp: Int = 16,
     val align: ReaderAlign = ReaderAlign.START,
 ) {
-    fun nextFont() = copy(font = if (font == ReaderFont.SERIF) ReaderFont.SANS else ReaderFont.SERIF)
-    fun nextAlign() = copy(align = if (align == ReaderAlign.START) ReaderAlign.JUSTIFY else ReaderAlign.START)
     fun stepSize(delta: Int) = copy(fontSizeSp = (fontSizeSp + delta * 2).coerceIn(16, 32))
     fun stepLineHeight(delta: Int) = copy(lineHeightTenths = (lineHeightTenths + delta).coerceIn(14, 24))
     fun stepMargin(delta: Int) = copy(marginDp = (marginDp + delta * 4).coerceIn(12, 40))
@@ -63,7 +61,7 @@ fun loadTypography(context: Context): TypographySettings {
         marginDp = read("marginDp", 16) { it.toIntOrNull() },
         align = read("align", ReaderAlign.START) { v -> ReaderAlign.entries.firstOrNull { it.name == v } },
     )
-    // 旧版默认值（24sp / 2.0 / 28dp）整体收紧为番茄式默认（22sp / 1.6 / 16dp）：
+    // 旧版默认值（24sp / 2.0 / 28dp）收紧为番茄式默认（22sp / 1.6 / 16dp）：
     // 只替换仍停在旧默认值的项，用户手动改过的值保持不动。
     if (read("defaultsVersion", 1) { it.toIntOrNull() } < DEFAULTS_VERSION) {
         if (s.fontSizeSp == 24) s = s.copy(fontSizeSp = 22)

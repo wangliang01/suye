@@ -16,13 +16,15 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Arrangement
@@ -57,6 +59,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
@@ -74,6 +77,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -103,10 +107,15 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.yield
+import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.floor
+import kotlin.math.roundToInt
 import top.wlv587.suye.library.BookMeta
 import top.wlv587.suye.library.LibraryStore
 import top.wlv587.suye.reader.Bookmark
@@ -116,6 +125,8 @@ import top.wlv587.suye.reader.ReaderChapter
 import top.wlv587.suye.reader.ReaderMutedStyle
 import top.wlv587.suye.reader.ReaderPage
 import top.wlv587.suye.reader.ReaderParagraphIndent
+import top.wlv587.suye.reader.ReaderAlign
+import top.wlv587.suye.reader.ReaderFont
 import top.wlv587.suye.reader.ReaderTheme
 import top.wlv587.suye.reader.TypographySettings
 import top.wlv587.suye.reader.bodyStyle
@@ -404,13 +415,14 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
     var settings by remember { mutableStateOf(loadTypography(context)) }
     var theme by remember { mutableStateOf(ReaderTheme.load(context)) }
     var panel by remember { mutableStateOf(ReaderPanel.NONE) }
-    // 翻页动画（横向滑动式）：当前页与相邻页始终相隔一整页宽。
-    // 拖动时两页跟随手指；松手或点击后用 spring 把两页一起滑到位，动画结束后才提交 pageIndex。
+    // 翻页（T13）：连续、可打断的横向滑动翻页。
+    // offset = 当前页（index）的位移，单位是「页」：0 停在 index；向左滑为负（下一页从右侧滑入），向右滑为正。
+    // 拖动 1:1 跟手；松手或点击后用 tween 滑到目标页；动画中再拖/再点会从当前帧接管并改目标，快速连滑/连点不丢响应。
+    // 动画到站才提交 pageIndex（进度此时落盘）。
     val scope = rememberCoroutineScope()
-    val animOffset = remember { Animatable(0f) }
-    var animBase by remember { mutableIntStateOf(-1) }
-    var animTarget by remember { mutableIntStateOf(-1) }
-    var dragDelta by remember { mutableFloatStateOf(0f) }
+    var offset by remember { mutableFloatStateOf(0f) }
+    var turnTarget by remember { mutableIntStateOf(-1) } // 正在动画到的页；-1 表示空闲
+    var animJob by remember { mutableStateOf<Job?>(null) }
     val imageCache = remember(book.id) { mutableStateMapOf<String, ImageBitmap>() }
     val chapters: List<ReaderChapter> = remember(book.id, format, settings.fontSizeSp) {
         val result = when (format) {
@@ -482,14 +494,18 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
             val titleGap = settings.titleGapDp()
             val contentTop = 24.dp
             val contentBottom = 44.dp
-            val widthPx = constraints.maxWidth - with(density) { (settings.marginDp * 2).dp.roundToPx() }
+            // 左右对称：页边距 = 设置边距（默认 16dp）+ 2dp，给两端对齐/字形的侧边留一点余量，
+            // 保证最左和最右的字离屏幕边缘一样远（原来左 16dp、右只剩字内边距，肉眼看着右边空）。
+            val sideInset = (settings.marginDp + 2).dp
+            val widthPx = constraints.maxWidth - with(density) { (sideInset * 2).roundToPx() }
             val heightPx = constraints.maxHeight - with(density) { (contentTop + contentBottom).roundToPx() }
+            val paragraphGapPx = with(density) { (settings.fontSizeSp * 0.5f).dp.roundToPx() }
             val dimCache = remember(book.id) { HashMap<String, Pair<Int, Int>>() }
             val imageSize: (String) -> Pair<Int, Int>? = { src ->
                 dimCache[src] ?: store.epubImageSize(book.id, src)?.also { dimCache[src] = it }
             }
-            // 分批分页：首章同步分完（首屏立即可见），其余章节每批 16 章、批间 yield 让出主线程。
-            // 10MB / 372 章的书：首屏在首章分完时可见，约 2.8 万页在约 3s 内补齐（页表只追加，已显示的页号不变）。
+            // 分批分页：打开时同步分「锚点所在章」（首屏就是上次读到的页，不再先闪第 1 页），其余章节每批 16 章、批间 yield。
+            // 10MB / 372 章的书：首屏在锚点章分完时可见，约 1.3 万页后台补齐（页表只追加，已显示的页号不变）。
             fun paginateBatch(from: Int, to: Int): List<ReaderPage> = paginateChapters(
                 chapters = chapters.subList(from, to),
                 measurer = measurer,
@@ -501,9 +517,11 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
                 bodyFontSizeSp = settings.fontSizeSp,
                 imageSize = imageSize,
                 chapterOffset = from,
+                paragraphGapPx = paragraphGapPx,
             )
+            val startChapter = anchor?.chapterIndex?.coerceIn(0, (chapters.size - 1).coerceAtLeast(0)) ?: 0
             val firstPages = remember(chapters, widthPx, heightPx, settings) {
-                if (chapters.isEmpty()) emptyList() else paginateBatch(0, 1)
+                if (chapters.isEmpty()) emptyList() else paginateBatch(startChapter, startChapter + 1)
             }
             var pages by remember(chapters, widthPx, heightPx, settings) { mutableStateOf(firstPages) }
             var pagesComplete by remember(chapters, widthPx, heightPx, settings) {
@@ -512,14 +530,34 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
             LaunchedEffect(chapters, widthPx, heightPx, settings) {
                 pageIndex = -1 // 重新分页后按 anchor（当前阅读位置）定位
                 if (chapters.size > 1) {
-                    val acc = firstPages.toMutableList()
-                    var next = 1
-                    while (next < chapters.size) {
-                        val end = minOf(next + 16, chapters.size)
-                        acc += paginateBatch(next, end)
+                    // 锚点章两侧交替补齐（先后面再前面），读完当前位置后相邻章节最先可用。
+                    var acc = firstPages.toMutableList()
+                    var lo = startChapter
+                    var hi = startChapter
+                    var complete = false
+                    while (!complete) {
+                        val nextHi = minOf(hi + 16, chapters.size)
+                        if (nextHi > hi) {
+                            acc += paginateBatch(hi + 1, nextHi)
+                            hi = nextHi - 1
+                        }
+                        val nextLo = maxOf(lo - 16, 0)
+                        if (nextLo < lo) {
+                            val front = paginateBatch(nextLo, lo)
+                            acc = (front + acc).toMutableList()
+                            lo = nextLo
+                            // 向前补页会整体后移页号：把已翻到的绝对页号和动画目标一起右移，
+                            // 否则当前页会突然变成前面章节的内容。动画直接落定，避免半路指向旧页号。
+                            if (front.isNotEmpty()) {
+                                if (pageIndex >= 0) pageIndex += front.size
+                                if (turnTarget >= 0) turnTarget += front.size
+                                animJob?.cancel()
+                                offset = 0f
+                            }
+                        }
                         pages = acc.toList()
-                        next = end
-                        if (next >= chapters.size) pagesComplete = true
+                        complete = hi >= chapters.size - 1 && lo <= 0
+                        if (complete) pagesComplete = true
                         yield()
                     }
                 }
@@ -541,114 +579,125 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
                     saveProgress(context, book.id, ReadingProgress(page.chapterIndex, page.startOffset))
                 }
             }
-            val dragThreshold = with(density) { 56.dp.toPx() }
             val turnWidthPx = constraints.maxWidth
-            val turning = animBase >= 0
-            val turnTo: (Int) -> Unit = { target ->
-                val clamped = target.coerceIn(0, pages.lastIndex)
-                if (!turning && pages.isNotEmpty() && clamped != index) {
-                    val from = index
-                    val step = (clamped - from).toFloat()
-                    scope.launch {
-                        animOffset.snapTo(0f)
-                        animBase = from
-                        animTarget = clamped
-                        animOffset.animateTo(-step * turnWidthPx, spring(dampingRatio = 0.85f, stiffness = 420f))
-                        pageIndex = clamped
-                        anchor = ReadingProgress(pages[clamped].chapterIndex, pages[clamped].startOffset)
-                        animBase = -1
-                        animTarget = -1
-                        animOffset.snapTo(0f)
-                    }
+            // 松手判定：位移 ≥ 屏宽 12% 或轻甩速度 ≥ 600dp/s 即翻页（原来固定 56dp，且动画中不响应，滑快了就丢）。
+            val dragThresholdPx = turnWidthPx * 0.12f
+            val flingVelocityPx = with(density) { 600.dp.toPx() }
+            val turnDurationMs = 230
+            val maxOffset = (pages.lastIndex - index).toFloat() // 向前最多还能滑的页数
+
+            // offset 是「当前页」的平移量，单位「页」：负 = 往左滑（看下一页），正 = 往右滑（看上一页）。
+            // 目标页号 = index - offset，例如 offset = -1 时下一页正好滑到屏幕中央。
+            fun commitTurn(target: Int) {
+                pageIndex = target
+                anchor = ReadingProgress(pages[target].chapterIndex, pages[target].startOffset)
+                offset = 0f
+            }
+            // 把当前页滑到 targetPage（绝对页号）。动画被拖动打断时停在半路、不提交页码；
+            // 目标就是当前页时只是回弹到 offset = 0。
+            fun settleTo(targetPage: Int) {
+                val clamped = targetPage.coerceIn(0, pages.lastIndex)
+                val dest = (index - clamped).toFloat()
+                turnTarget = if (clamped == index) -1 else clamped
+                animJob?.cancel()
+                val from = offset
+                animJob = scope.launch {
+                    val dist = abs(dest - from)
+                    // 一次翻多页时收尾稍长，但单次不超过 420ms，避免连续快翻时跟不上手。
+                    val ms = (turnDurationMs + (dist - 1f).coerceAtLeast(0f) * 110f).toInt().coerceAtMost(420)
+                    animate(
+                        initialValue = from,
+                        targetValue = dest,
+                        animationSpec = tween(durationMillis = ms, easing = FastOutSlowInEasing),
+                    ) { value, _ -> offset = value }
+                    if (clamped == index) offset = 0f else commitTurn(clamped)
+                    turnTarget = -1
                 }
             }
-            val releaseDrag: () -> Unit = {
-                val delta = dragDelta
-                if (!turning && pages.isNotEmpty()) {
-                    val clamped = when {
-                        delta <= -dragThreshold -> (index + 1).coerceAtMost(pages.lastIndex)
-                        delta >= dragThreshold -> (index - 1).coerceAtLeast(0)
-                        else -> index
-                    }
-                    if (clamped != index) {
-                        val step = (clamped - index).toFloat()
-                        scope.launch {
-                            animOffset.snapTo(delta)
-                            dragDelta = 0f
-                            animBase = index
-                            animTarget = clamped
-                            animOffset.animateTo(-step * turnWidthPx, spring(dampingRatio = 0.85f, stiffness = 420f))
-                            pageIndex = clamped
-                            animBase = -1
-                            animTarget = -1
-                            animOffset.snapTo(0f)
-                        }
-                    } else {
-                        scope.launch {
-                            animOffset.snapTo(delta)
-                            dragDelta = 0f
-                            animOffset.animateTo(0f, spring(dampingRatio = 0.85f, stiffness = 420f))
-                        }
-                    }
-                } else {
-                    dragDelta = 0f
+            val turnTo: (Int) -> Unit = { target ->
+                if (pages.isNotEmpty()) settleTo(target)
+            }
+            // 拖动 / 松手：以「页」为单位。动画中按下会取消动画并从当前帧继续。
+            fun dragBy(deltaPx: Float) {
+                animJob?.cancel()
+                turnTarget = -1
+                val raw = offset + deltaPx / turnWidthPx
+                // 只在首/末页给 0.3 的橡皮筋阻尼；正常页 1:1 跟手（之前写成 raw > 0 一律阻尼，
+                // 导致往回拖几乎不动，只有快速甩才翻得动）。
+                offset = when {
+                    raw > 0f -> if (index == 0) raw * 0.3f else raw
+                    raw < -maxOffset -> -maxOffset + (raw + maxOffset) * 0.3f
+                    else -> raw
                 }
+            }
+            // 粗略速度追踪：最近一次拖动增量的 px/s，用于轻甩翻页。
+            var lastDragPx = 0f
+            var lastDragNanos = 0L
+            var dragVelocity = 0f
+            fun trackDrag(deltaPx: Float) {
+                val now = System.nanoTime()
+                val dt = (now - lastDragNanos) / 1e9f
+                if (dt > 0f && dt < 0.1f) dragVelocity = deltaPx / dt
+                lastDragPx = deltaPx
+                lastDragNanos = now
+            }
+            fun releaseTurn(velocityPx: Float) {
+                // delta 是按 offset 符号计的位移量（-1 下一页、+1 上一页、0 回弹）。
+                // 不写死 ±1：上一次动画还没走完就接着滑时 offset 已经越过 -1，写死 ±1 会少翻一页。
+                val delta = when {
+                    velocityPx <= -flingVelocityPx -> floor(offset - 0.002f).toInt().coerceAtMost(-1)
+                    velocityPx >= flingVelocityPx -> ceil(offset + 0.002f).toInt().coerceAtLeast(1)
+                    offset <= -dragThresholdPx / turnWidthPx -> offset.roundToInt().coerceAtMost(-1)
+                    offset >= dragThresholdPx / turnWidthPx -> offset.roundToInt().coerceAtLeast(1)
+                    else -> 0
+                }
+                settleTo(index - delta)
             }
 
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(start = settings.marginDp.dp, end = settings.marginDp.dp, top = contentTop, bottom = contentBottom)
+                    .padding(start = sideInset, end = sideInset, top = contentTop, bottom = contentBottom)
                     .testTag("reader_content")
-                    .draggable(
-                        state = rememberDraggableState { delta ->
-                            if (!turning) dragDelta += delta
-                        },
-                        orientation = Orientation.Horizontal,
-                        onDragStarted = { dragDelta = 0f },
-                        onDragStopped = { releaseDrag() }
-                    )
+                    .pointerInput(pages.size, index) {
+                        detectHorizontalDragGestures(
+                            onDragStart = {
+                                animJob?.cancel(); turnTarget = -1
+                                lastDragNanos = 0L; dragVelocity = 0f
+                            },
+                            onHorizontalDrag = { change, dragAmount ->
+                                change.consume()
+                                dragBy(dragAmount)
+                                trackDrag(dragAmount)
+                            },
+                            onDragEnd = {
+                                releaseTurn(if (System.nanoTime() - lastDragNanos < 120_000_000L) dragVelocity else 0f)
+                            },
+                            onDragCancel = { releaseTurn(0f) },
+                        )
+                    }
             ) {
                 if (pages.isEmpty()) {
                     Text("没有可显示的内容", style = bodyStyle)
                 } else {
-                    val currentPage = pages[index]
-                    val neighbor = when {
-                        !turning && dragDelta < 0f -> pages.getOrNull(index + 1)
-                        !turning && dragDelta > 0f -> pages.getOrNull(index - 1)
-                        else -> null
+                    // 三页常驻缓冲：当前页 + 前后邻页（存在时）。邻页静止时停在屏幕外，
+                    // 手指一动就能看到真实内容，不会先闪一帧白纸。
+                    // 图层顺序：邻页 → 当前页（当前页永远在最上层，带边缘投影压住邻居）。
+                    // 位移只走 graphicsLayer（拖动帧不重组）。
+                    fun slot(i: Int): Float = (i - index + offset) * turnWidthPx
+                    val neighborIndices = buildList {
+                        if (index > 0) add(index - 1)
+                        if (index < pages.lastIndex) add(index + 1)
                     }
-                    when {
-                        turning -> {
-                            // 动画中：旧页（animBase）在左/右，新页（animTarget）紧随其后，两页同步平移。
-                            val basePage = pages[animBase]
-                            val targetPage = pages[animTarget]
-                            val step = (animTarget - animBase).toFloat()
+                    neighborIndices.forEach { i ->
+                        key(i) {
                             Box(
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .testTag("reader_turn_from")
-                                    .graphicsLayer { translationX = animOffset.value }
+                                    .graphicsLayer { translationX = slot(i) }
                             ) {
                                 PageContent(
-                                    page = basePage,
-                                    book = book,
-                                    store = store,
-                                    bodyStyle = bodyStyle,
-                                    headingStyle = headingStyle,
-                                    titleGap = titleGap,
-                                    theme = theme,
-                                    imageCache = imageCache,
-                                )
-                            }
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .testTag("reader_turn_to")
-                                    .graphicsLayer { translationX = animOffset.value + step * turnWidthPx }
-                            ) {
-                                PageContent(
-                                    page = targetPage,
+                                    page = pages[i],
                                     book = book,
                                     store = store,
                                     bodyStyle = bodyStyle,
@@ -659,47 +708,15 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
                                 )
                             }
                         }
-                        neighbor != null -> {
-                            // 拖动中：当前页跟随手指，相邻页从另一侧滑入。
-                            val sign = if (dragDelta < 0f) 1f else -1f
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .testTag("reader_turn_to")
-                                    .graphicsLayer { translationX = dragDelta + sign * turnWidthPx }
-                            ) {
-                                PageContent(
-                                    page = neighbor,
-                                    book = book,
-                                    store = store,
-                                    bodyStyle = bodyStyle,
-                                    headingStyle = headingStyle,
-                                    titleGap = titleGap,
-                                    theme = theme,
-                                    imageCache = imageCache,
-                                )
-                            }
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .testTag("reader_turn_from")
-                                    .graphicsLayer { translationX = dragDelta }
-                            ) {
-                                PageContent(
-                                    page = currentPage,
-                                    book = book,
-                                    store = store,
-                                    bodyStyle = bodyStyle,
-                                    headingStyle = headingStyle,
-                                    titleGap = titleGap,
-                                    theme = theme,
-                                    imageCache = imageCache,
-                                )
-                            }
-                        }
-                        else -> {
+                    }
+                    key(index) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .graphicsLayer { translationX = slot(index) }
+                        ) {
                             PageContent(
-                                page = currentPage,
+                                page = pages[index],
                                 book = book,
                                 store = store,
                                 bodyStyle = bodyStyle,
@@ -707,7 +724,31 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
                                 titleGap = titleGap,
                                 theme = theme,
                                 imageCache = imageCache,
-                                modifier = Modifier.graphicsLayer { translationX = animOffset.value },
+                            )
+                            // 当前页边缘的纸页投影：向左滑时压住右邻（投影在右边缘），向右滑时压住左邻（投影在左边缘）。
+                            // alpha 在 graphicsLayer 里读 offset，拖动时不重组。
+                            val shadowW = with(density) { 16.dp.toPx() }
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.CenterEnd)
+                                    .fillMaxHeight()
+                                    .width(16.dp)
+                                    .graphicsLayer {
+                                        translationX = shadowW
+                                        alpha = (-offset).coerceIn(0f, 1f)
+                                    }
+                                    .background(Brush.horizontalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.16f))))
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.CenterStart)
+                                    .fillMaxHeight()
+                                    .width(16.dp)
+                                    .graphicsLayer {
+                                        translationX = -shadowW
+                                        alpha = offset.coerceIn(0f, 1f)
+                                    }
+                                    .background(Brush.horizontalGradient(listOf(Color.Black.copy(alpha = 0.16f), Color.Transparent)))
                             )
                         }
                     }
@@ -717,7 +758,10 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
                                 .weight(1f)
                                 .fillMaxHeight()
                                 .testTag("reader_prev")
-                                .clickable(interactionSource = null, indication = null) { turnTo(index - 1) }
+                                .clickable(interactionSource = null, indication = null) {
+                                    // 动画中再点：在当前目标上继续翻一页
+                                    turnTo(if (turnTarget >= 0) turnTarget - 1 else index - 1)
+                                }
                         )
                         Box(
                             modifier = Modifier
@@ -731,7 +775,9 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
                                 .weight(1f)
                                 .fillMaxHeight()
                                 .testTag("reader_next")
-                                .clickable(interactionSource = null, indication = null) { turnTo(index + 1) }
+                                .clickable(interactionSource = null, indication = null) {
+                                    turnTo(if (turnTarget >= 0) turnTarget + 1 else index + 1)
+                                }
                         )
                     }
                 }
@@ -862,7 +908,7 @@ private fun TypographyPanel(
         shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
         shadowElevation = 12.dp,
     ) {
-        Column(modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 24.dp)) {
+        Column(modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 40.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = "排版设置",
@@ -875,9 +921,12 @@ private fun TypographyPanel(
                 Spacer(Modifier.width(8.dp))
                 PanelButton("目录", "toc_button", theme, onClick = onOpenToc)
                 Spacer(Modifier.width(8.dp))
-                PanelButton("完成", "typo_close", theme, onClick = onClose)
+                PanelButton("完成", "typo_close", theme, checked = true, onClick = onClose)
             }
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(10.dp))
+            // 实时预览：当前字体/字号/行距/边距/对齐/主题的组合效果，调哪项都直接看到。
+            TypographyPreview(settings = settings, theme = theme)
+            Spacer(Modifier.height(8.dp))
             PanelRow("主题", theme) {
                 ReaderTheme.entries.forEach { t ->
                     PanelButton(t.label, "theme_${t.name.lowercase()}", theme, checked = t == theme) {
@@ -886,7 +935,18 @@ private fun TypographyPanel(
                 }
             }
             PanelRow("字体", theme) {
-                PanelButton(settings.font.label, "typo_font", theme) { onChange(settings.nextFont()) }
+                ReaderFont.entries.forEach { f ->
+                    PanelButton(f.label, "typo_font_${f.name.lowercase()}", theme, checked = f == settings.font) {
+                        onChange(settings.copy(font = f))
+                    }
+                }
+            }
+            PanelRow("对齐", theme) {
+                ReaderAlign.entries.forEach { a ->
+                    PanelButton(a.label, "typo_align_${a.name.lowercase()}", theme, checked = a == settings.align) {
+                        onChange(settings.copy(align = a))
+                    }
+                }
             }
             PanelRow("字号", theme) {
                 PanelButton("A-", "typo_size_dec", theme) { onChange(settings.stepSize(-1)) }
@@ -903,10 +963,34 @@ private fun TypographyPanel(
                 PanelValue(settings.marginDp.toString(), "typo_margin_value", theme)
                 PanelButton("+", "typo_margin_inc", theme) { onChange(settings.stepMargin(1)) }
             }
-            PanelRow("对齐", theme) {
-                PanelButton(settings.align.label, "typo_align_toggle", theme) { onChange(settings.nextAlign()) }
-            }
         }
+    }
+}
+
+/** 排版设置面板顶部的实时预览：按当前设置渲染一小段正文（含段首缩进与段间距）。 */
+@Composable
+private fun TypographyPreview(settings: TypographySettings, theme: ReaderTheme) {
+    val previewStyle = settings.bodyStyle(theme)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(theme.paper)
+            .padding(horizontal = settings.marginDp.dp, vertical = 12.dp)
+    ) {
+        Text(
+            text = "字里行间，安静地读一本书。",
+            style = previewStyle.copy(textIndent = ReaderParagraphIndent),
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Spacer(Modifier.height((settings.fontSizeSp * 0.5f).dp))
+        Text(
+            text = "纸页微黄，翻页如风。",
+            style = previewStyle.copy(textIndent = ReaderParagraphIndent),
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -1046,7 +1130,8 @@ private fun PanelRow(label: String, theme: ReaderTheme, controls: @Composable Ro
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 6.dp),
+            .heightIn(min = 44.dp)
+            .padding(vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(label, color = theme.muted, fontSize = 14.sp, modifier = Modifier.weight(1f))
@@ -1066,11 +1151,12 @@ private fun PanelValue(value: String, tag: String, theme: ReaderTheme) {
         fontSize = 15.sp,
         textAlign = TextAlign.Center,
         modifier = Modifier
-            .width(44.dp)
+            .width(40.dp)
             .testTag(tag)
     )
 }
 
+/** 面板按钮：统一 36dp 高、圆角 18dp；选中态为墨色底。`checked == null` 表示普通按钮。 */
 @Composable
 private fun PanelButton(
     label: String,
@@ -1083,10 +1169,13 @@ private fun PanelButton(
     Box(
         modifier = Modifier
             .testTag(tag)
-            .background(if (isChecked) theme.ink else theme.button, RoundedCornerShape(8.dp))
+            .heightIn(min = 36.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .background(if (isChecked) theme.ink else theme.button)
             .clickable(interactionSource = null, indication = null, onClick = onClick)
             .then(if (checked != null) Modifier.semantics { selected = checked } else Modifier)
-            .padding(horizontal = 12.dp, vertical = 7.dp)
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center,
     ) {
         Text(label, color = if (isChecked) theme.paper else theme.ink, fontSize = 14.sp)
     }

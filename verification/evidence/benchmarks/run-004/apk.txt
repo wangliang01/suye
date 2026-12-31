@@ -1,0 +1,9 @@
+file: suye-0.1.4.apk
+size: 16535345 bytes
+sha256: a09c1c38ab9ab1bb4baf5c40bfc6731ff900d1b97c5272a01dd18d032f2c7f3d
+versionName=0.1.4
+versionCode=5
+signed: V2, certificate DN: CN=SuYe, OU=SuYe, O=SuYe, L=Chengdu, ST=Sichuan, C=CN
+cert sha256: 6bfef4b0f792ef5c24359d01fe8cf10ba57e50d7256c3ff63b16ed34aac12481
+device: emulator suye_api33 (Android 13 / API 33 / x86_64 / 1080x2400 / swiftshader)
+10mb fixture: build/fixtures/large-10mb.txt (12,914,880 bytes, 372 chapters)

@@ -1,6 +1,6 @@
 # 基准与发布
 
-release 构建的验收基准：冷启动、阅读页 PSS、翻页帧率、APK 体积、打开 10MB TXT 耗时；发布物是 GitHub Release 上的签名 APK（当前 `suye-0.1.2.apk`，16,404,949 bytes；历史 `suye-0.1.1.apk` 书架改版、`suye-0.1.0.apk` 首个发布）。
+release 构建的验收基准：冷启动、阅读页 PSS、翻页帧率、APK 体积、打开 10MB TXT 耗时；发布物是 GitHub Release 上的签名 APK（当前 `suye-0.1.4.apk`，16,535,345 bytes；历史 `suye-0.1.3.apk` 品牌 Logo、`suye-0.1.2.apk` 排版收紧、`suye-0.1.1.apk` 书架改版、`suye-0.1.0.apk` 首个发布）。
 
 ## Sub-features
 
@@ -8,11 +8,11 @@ release 构建的验收基准：冷启动、阅读页 PSS、翻页帧率、APK �
 - `bench-pss` 阅读页内存：`dumpsys meminfo top.wlv587.suye` 的 `TOTAL PSS`。
 - `bench-gfxinfo` 翻页帧率：`dumpsys gfxinfo top.wlv587.suye`（先 reset，再连续 20 次翻页）。
 - `bench-open-10mb` 打开 10MB TXT：logcat `SuyeBench` 打点 `click` → `parse` → `first-page`（首屏）→ `paged`（全书分页完成）。
-- `release-apk` 签名 release APK：`app/build/outputs/apk/release/app-release.apk`，GitHub Release 附件 `suye-0.1.2.apk`。
+- `release-apk` 签名 release APK：`app/build/outputs/apk/release/app-release.apk`，GitHub Release 附件 `suye-0.1.4.apk`。
 
 ## How to get to it (user POV)
 
-- 用户从 GitHub Releases 下载 `suye-0.1.2.apk` 安装，冷启动直接进书架。
+- 用户从 GitHub Releases 下载 `suye-0.1.4.apk` 安装，冷启动直接进书架。
 - 导入 10MB TXT 后点书名：首屏立刻可见，页码 `1/<已分页数>` 在后台补齐后稳定为 `1/总页数`。
 
 ## Driving it with adb
@@ -22,20 +22,21 @@ Preconditions:
 - `./gradlew :app:assembleRelease` 已构建；先卸载 debug（签名不同）：`adb -s emulator-5554 uninstall top.wlv587.suye`，再 `adb -s emulator-5554 install -r app/build/outputs/apk/release/app-release.apk`。
 - `py scripts/make-large-txt.py build/fixtures/large-10mb.txt`（12,914,880 bytes、372 章），push 到 `/sdcard/Download/` 并在应用里导入。
 
-- **APK 体积 / 签名。** `ls -l app/build/outputs/apk/release/app-release.apk`（v0.1.2：16,404,949 bytes；v0.1.1：16,400,685 bytes；v0.1.0：16,384,301 bytes）；`apksigner verify --print-certs <apk>`（V2，`CN=SuYe`）。
-- **冷启动。** am force-stop → am start -W，取 TotalTime（v0.1.2 共 8 次：929 / 704 / 735 / 714 / 725 / 804 / 905 / 679 ms，中位 730ms；v0.1.1 为 530 / 571 / 544 ms；v0.1.0 为 693 / 631 / 600 ms）。
-- **阅读页 PSS。** force-stop → launch → 点书 → `dumpsys meminfo top.wlv587.suye | grep TOTAL`（v0.1.2：sample 66,206 KB；10MB 书 101,950 KB）。
-- **翻页帧率。** 打开 10MB 书 → `dumpsys gfxinfo top.wlv587.suye reset` → 20 次 `tap-id reader_next`（间隔 0.8s）→ `dumpsys gfxinfo top.wlv587.suye`（v0.1.2：938 帧，Janky 38 = 4.05%，p50 18ms / p90 27ms / p95 31ms / p99 38ms）。
-- **打开 10MB TXT。** `adb logcat -c` → `tap-text large-10mb` → `adb logcat -d -v epoch -s SuyeBench`：v0.1.2 `click` 到 `first-page` 冷进程 645ms / 重开 311ms；`paged` 约 4.6s / 3.6s（13,656 页）。
-- **Proof。** `verification/evidence/benchmarks/run-003/`（v0.1.2 全量）：`README.md`（汇总 + 与 run-001 的差异说明）、`apk.txt`、`cold-start.txt`、`open-10mb-cold.txt`、`open-10mb-warm.txt`、`open-10mb-first-page.png/xml`、`pss-reader.txt`、`pss-10mb-reader.txt`、`gfxinfo-release.txt`。`run-001/`（v0.1.0 全量，含 `readera-attempt.txt`）；`run-002/`（v0.1.1 复测冷启动与 APK）。
+- **APK 体积 / 签名。** `ls -l app/build/outputs/apk/release/app-release.apk`（v0.1.4：16,535,345 bytes；v0.1.3：16,535,341 bytes；v0.1.2：16,404,949 bytes；v0.1.1：16,400,685 bytes；v0.1.0：16,384,301 bytes）；`apksigner verify --print-certs <apk>`（V2，`CN=SuYe`）。
+- **冷启动。** am force-stop → am start -W，取 TotalTime（v0.1.4 共 8 次：633 / 579 / 518 / 539 / 589 / 617 / 637 / 559 ms，中位 584ms；v0.1.2 中位 730ms；v0.1.1 为 530 / 571 / 544 ms；v0.1.0 为 693 / 631 / 600 ms）。
+- **阅读页 PSS。** force-stop → launch → 点书 → `dumpsys meminfo top.wlv587.suye | grep TOTAL`（v0.1.4：sample 63,104 KB；10MB 书 97,113 KB；v0.1.2：66,206 / 101,950 KB）。
+- **翻页帧率。** 打开 10MB 书 → `dumpsys gfxinfo top.wlv587.suye reset` → 20 次 `tap-id reader_next`（间隔 0.8s）→ `dumpsys gfxinfo top.wlv587.suye`（v0.1.4：308 帧，Janky 39 = 12.66%，p50 17ms / p90 34ms / p95 44ms / p99 57ms；v0.1.2：938 帧，Janky 38 = 4.05%，p50 18ms / p90 27ms / p95 31ms）。
+- **打开 10MB TXT。** `adb logcat -c` → `tap-text large-10mb` → `adb logcat -d -v epoch -s SuyeBench`：v0.1.4 `click` 到 `first-page` 冷进程 674ms / 重开 361ms；`paged` 约 5.2s / 3.9s（14,499 页）；v0.1.2 为 645 / 311ms、13,656 页。
+- **Proof。** `verification/evidence/benchmarks/run-004/`（v0.1.4 全量：`README.md`、`apk.txt`、`cold-start.txt`、`open-10mb-cold.txt`/`open-10mb-warm.txt`、`open-10mb-first-page.png/xml`、`pss-reader.txt`/`pss-10mb-reader.txt`、`gfxinfo-release.txt`、`release-panel.png/xml`、`release-reader.png/xml`）；`run-003/`（v0.1.2 全量）：`README.md`（汇总 + 与 run-001 的差异说明）、`apk.txt`、`cold-start.txt`、`open-10mb-cold.txt`、`open-10mb-warm.txt`、`open-10mb-first-page.png/xml`、`pss-reader.txt`、`pss-10mb-reader.txt`、`gfxinfo-release.txt`。`run-001/`（v0.1.0 全量，含 `readera-attempt.txt`）；`run-002/`（v0.1.1 复测冷启动与 APK）。
 
 ## Gotchas
 
 - release 构建 `run-as` 不可用（非 debuggable）；改 release 的 SharedPreferences 只能 `pm clear` 或卸载重装。
 - `wait-ui <text>` 只精确匹配 UI 树的 `text="..."`：`1/` 永远匹配不到 `1/27801`，测打开耗时不要用它，用 `SuyeBench` 的 logcat epoch 打点（设备与主机同一时钟）。
 - `SuyeBench` 打点是相对进入阅读页时刻（`benchStart`）的累计毫秒；改字号触发重新分页时 `parse` 打点仍按 `benchStart` 累计（数值很大，不代表真实解析耗时）。
-- 10MB 书首屏可见后，后台分页期间页码总数会从已分页数增长到 13,656（v0.1.2 版面；v0.1.0 为 27,801）；`pages` 只追加，已显示页号不变（`docs/adr/0003-incremental-pagination.md`）。
+- 10MB 书首屏可见后，后台分页期间页码总数会从已分页数增长到 14,499（v0.1.4 段间距版面；v0.1.2 为 13,656，v0.1.0 为 27,801）；`pages` 只追加，已显示页号不变（`docs/adr/0003-incremental-pagination.md`）。
 - T11 起 TXT 每段一个内容块（为段首首行缩进），首章逐段 `TextMeasurer` 测量，10MB 冷开首屏从 377ms 升到 645ms、全书后台分页从约 3.1s 升到约 4.6s，仍在验收线内（见 run-003 README）。
+- T13 起动画 230ms（T8 spring 约 470ms），20 次翻页总帧数下降使 Janky 百分比升高，但绝对 janky 帧数几乎不变（38 → 39）；PSS 需在 force-stop 重启或切后台再回前台后测稳定值，首次安装后的值是 GC 前高水位（sample 95MB / 10MB 124MB）。
 - gfxinfo 统计的是 reset 之后的帧；翻页前先 reset，翻页间隔 ≥ 0.8s 以免动画叠加。
 - 模拟器 x86_64（无 ARM 转译）装不上 ReadEra（只有 arm64-v8a 原生库，`INSTALL_FAILED_NO_MATCHING_ABIS`），同机同书对比未测；尝试记录在 `readera-attempt.txt`，待真机补测。
 - 模拟器是 swiftshader 软件渲染，数值只代表本模拟器，不是中端真机。

@@ -22,8 +22,8 @@ android {
         applicationId = "top.wlv587.suye"
         minSdk = 24
         targetSdk = 37
-        versionCode = 4
-        versionName = "0.1.3"
+        versionCode = 5
+        versionName = "0.1.4"
     }
 
     signingConfigs {
