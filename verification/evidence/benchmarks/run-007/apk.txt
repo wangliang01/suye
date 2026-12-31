@@ -1,0 +1,5 @@
+version=0.1.7 versionCode=8
+file=app/build/outputs/apk/release/app-release.apk
+bytes=16568109
+sha256=fbdec95265b288b05318c68a0e21130bce47fd5a894f8d05f5707309b3067fac
+signer=V2 CN=SuYe, OU=SuYe, O=SuYe, L=Chengdu, ST=Sichuan, C=CN

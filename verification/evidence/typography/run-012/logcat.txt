@@ -1,0 +1,913 @@
+--------- beginning of main
+12-31 09:17:26.896  1569  2577 I CarrierServices: [55] fne.handleMessage: RcsEngineImpl[DUAL_REG]:[de0f09d2-bb1e]>Handler: handleMessage processing message:[NOTIFY_UPTIME_IGNORE_STATE_CHANGED] with [non-null]:RcsEngineImpl reference
+12-31 09:17:26.896 15938 15986 W BugleRcsEngine: [73] bfvz.c: [SR]: Single Registration is disabled. Skipping Single Registration capability check for subId: 1, OS.isAtLeastS:[true], enableSingleRegistrationProvisioning:[false]
+12-31 09:17:26.897 15938 15991 I RcsClientLib: Disconnecting RcsEngineLifecycleService
+12-31 09:17:26.897 15938 15986 I BugleRcsEngine: [73] bgfx.d: No RCS Configuration was found in Bugle for simID: redacted-pii:sim_id[chars:20,last3:897]
+12-31 09:17:26.898  1569  2577 I CarrierServices: [55] fjp.f: No RCS Configuration was found in Bugle for simID: redacted-pii:sim_id[chars:20,last3:897]
+12-31 09:17:26.898 15938 15986 I BugleRcsEngine: [73] vfa.k: Scheduled provisioning task with 0 seconds delay, KEEP policy
+12-31 09:17:26.903 15938 15962 W BugleRcsEngine: [50] bemz.x: Unable to send diagnostic log
+12-31 09:17:26.903 15938 16014 I BugleRcsEngine: [97] bfyb.d: (PEv2-SM-Bugle-98883131): transitionViaMessage, srcState=ReadyState, destState = RequestWithImsiState [db14cd5c-713c-4965-88f2-18dacf7270aa]
+12-31 09:17:26.903 15938 16014 I BugleRcsEngine: [97] bfyb.d: (PEv2-SM-Bugle-98883131): ReadyState: Transition to request with imsi [db14cd5c-713c-4965-88f2-18dacf7270aa]
+12-31 09:17:26.904 15938 16014 I BugleRcsEngine: [97] bfyb.d: (PEv2-SM-Bugle-98883131): transitionTo: destState=RequestWithImsiState [db14cd5c-713c-4965-88f2-18dacf7270aa]
+12-31 09:17:26.904 15938 16014 I BugleRcsEngine: [97] bfyb.d: (PEv2-SM-Bugle-98883131): onTransitionRequested ReadyState [db14cd5c-713c-4965-88f2-18dacf7270aa]
+12-31 09:17:26.904 15938 16014 I BugleRcsEngine: [97] bfyb.d: (PEv2-SM-Bugle-98883131): Exit ReadyState [db14cd5c-713c-4965-88f2-18dacf7270aa]
+12-31 09:17:26.905 15938 16014 W BugleRcsEngine: [97] bemz.x: Unable to send diagnostic log
+12-31 09:17:26.905 15938 16014 I BugleRcsEngine: [97] bfyb.d: (PEv2-SM-Bugle-98883131): Enter RequestWithImsiState [db14cd5c-713c-4965-88f2-18dacf7270aa]
+12-31 09:17:26.910 15938 16014 W BugleRcsEngine: [97] bemz.x: Unable to send diagnostic log
+12-31 09:17:26.911 15938 16014 I BugleRcsEngine: [97] bgfx.z: ProvisioningConsent from user settings: false
+12-31 09:17:26.913 15938 15975 I BugleRcsProvisioning: RcsProvisioningEventReceiver: Received ProvisioningEvent: Update provisioning status
+12-31 09:17:26.914 15938 15991 I Bugle   : BroadcastReceiverAsyncWorkTracker: Acknowledging broadcast of com.google.android.apps.messaging.shared.receiver.RcsProvisioningEventReceiver@d854265
+12-31 09:17:26.914 15938 16014 I BugleRcsEngine: [97] bghl.b: Using config server URL from beqz
+12-31 09:17:26.915 15938 16014 I BugleRcsEngine: [97] bgfx.d: No RCS Configuration was found in Bugle for simID: redacted-pii:sim_id[chars:20,last3:897]
+12-31 09:17:26.916 15938 16014 I BugleRcsEngine: [97] bgfx.z: ProvisioningConsent from user settings: false
+12-31 09:17:26.918 15938 16014 I BugleRcsEngine: [97] bgfx.z: ProvisioningConsent from user settings: false
+12-31 09:17:26.919 15938 15962 W BugleRcsEngine: [50] bemz.x: Unable to send diagnostic log
+12-31 09:17:26.924 15938 16014 I BugleRcsEngine: [97] bgfx.d: No RCS Configuration was found in Bugle for simID: redacted-pii:sim_id[chars:20,last3:897]
+12-31 09:17:26.925 15938 16014 W BugleRcsEngine: [97] bfyb.e: (PEv2-SM-Bugle-98883131): Could not retrieve MSISDN from configuration. Configuration is empty. [db14cd5c-713c-4965-88f2-18dacf7270aa]
+12-31 09:17:26.925 15938 16014 W BugleRcsEngine: [97] bfyb.e: (PEv2-SM-Bugle-98883131): Skipping adding Tachyon identity key to request. Null/empty RCS msisdn from configuration for sim ID: 89860318640220133897. [db14cd5c-713c-4965-88f2-18dacf7270aa]
+12-31 09:17:26.925 15938 16014 I BugleRcsEngine: [97] bfyb.d: (PEv2-SM-Bugle-98883131): RequestWithImsiState: event Send config request [db14cd5c-713c-4965-88f2-18dacf7270aa]
+12-31 09:17:26.926 15938 16014 I BugleRcsEngine: [97] bfyb.d: (PEv2-SM-Bugle-98883131): InProgressState: event Send config request [db14cd5c-713c-4965-88f2-18dacf7270aa]
+12-31 09:17:26.927 15938 16014 W BugleRcsEngine: [97] bemz.x: Unable to send diagnostic log
+12-31 09:17:26.929 15938 16015 W BugleRcsEngine: [98] bemz.x: Unable to send diagnostic log
+12-31 09:17:26.931   304 16016 I resolv  : GetAddrInfoHandler::run: {101 786533 101 983141 10112 0}
+12-31 09:17:26.933   304 16018 I resolv  : res_nmkquery: (QUERY, IN, A)
+12-31 09:17:26.934   304 16017 I resolv  : res_nmkquery: (QUERY, IN, AAAA)
+12-31 09:17:26.935   304 16017 I resolv  : res_stats_usable_server: too many resolution errors, ignoring server
+12-31 09:17:26.936   304 16018 I resolv  : res_stats_usable_server: too many resolution errors, ignoring server
+12-31 09:17:26.941 15938 15962 W BugleRcsEngine: [50] bemz.x: Unable to send diagnostic log
+12-31 09:17:27.347   304 16018 I resolv  : res_nsend: used send_dg 64 terrno: 0
+12-31 09:17:27.347   304 16017 I resolv  : res_nsend: used send_dg 76 terrno: 0
+12-31 09:17:27.347   304 16018 I resolv  : doQuery: rcode=0, ancount=1, return value=64
+12-31 09:17:27.347   304 16017 I resolv  : doQuery: rcode=0, ancount=1, return value=76
+12-31 09:17:27.349 15938 16015 D TrafficStats: tagSocket(102) with statsTag=0x3e42, statsUid=-1
+12-31 09:17:27.860 15938 16015 W DynamiteModule: Local module descriptor class for com.google.android.gms.providerinstaller.dynamite not found.
+12-31 09:17:27.863  1207  2439 W ProviderHelper: Unknown dynamite feature providerinstaller.dynamite
+12-31 09:17:27.865 15938 16015 I DynamiteModule: Considering local module com.google.android.gms.providerinstaller.dynamite:0 and remote module com.google.android.gms.providerinstaller.dynamite:0
+12-31 09:17:27.865 15938 16015 W ProviderInstaller: Failed to load providerinstaller module: No acceptable module com.google.android.gms.providerinstaller.dynamite found. Local version is 0 and remote version is 0.
+12-31 09:17:27.868 15938 16015 D nativeloader: Configuring classloader-namespace for other apk /system/framework/com.android.media.remotedisplay.jar. target_sdk_version=33, uses_libraries=ALL, library_path=/product/priv-app/PrebuiltGmsCore/lib/x86_64:/product/priv-app/PrebuiltGmsCore/PrebuiltGmsCore.apk!/lib/x86_64, permitted_path=/data:/mnt/expand:/data/user/0/com.google.android.gms
+12-31 09:17:27.869 15938 16015 D nativeloader: Configuring classloader-namespace for other apk /system/framework/com.android.location.provider.jar. target_sdk_version=33, uses_libraries=ALL, library_path=/product/priv-app/PrebuiltGmsCore/lib/x86_64:/product/priv-app/PrebuiltGmsCore/PrebuiltGmsCore.apk!/lib/x86_64, permitted_path=/data:/mnt/expand:/data/user/0/com.google.android.gms
+12-31 09:17:27.872 15938 16015 D nativeloader: Configuring vendor-classloader-namespace for unbundled product apk /product/priv-app/PrebuiltGmsCore/PrebuiltGmsCore.apk. target_sdk_version=33, uses_libraries=, library_path=/product/priv-app/PrebuiltGmsCore/lib/x86_64:/product/priv-app/PrebuiltGmsCore/PrebuiltGmsCore.apk!/lib/x86_64:/product/lib64:/system/product/lib64, permitted_path=/data:/mnt/expand:/data/user/0/com.google.android.gms:/product/lib64:/system/product/lib64
+12-31 09:17:27.878 15938 16015 V NativeCrypto: Registering com/google/android/gms/org/conscrypt/NativeCrypto's 295 native methods...
+12-31 09:17:27.886 15938 16015 I ProviderInstaller: Installed default security provider GmsCore_OpenSSL
+12-31 09:17:29.352 15938 16015 W BugleRcsEngine: [98] bemz.x: Unable to send diagnostic log
+12-31 09:17:29.352 15938 16014 I BugleRcsEngine: [97] bfyb.d: (PEv2-SM-Bugle-98883131): RequestWithImsiState: event HTTP Response [db14cd5c-713c-4965-88f2-18dacf7270aa]
+12-31 09:17:29.353 15938 16014 I BugleRcsEngine: [97] bfyb.d: (PEv2-SM-Bugle-98883131): InProgressState: event HTTP Response [db14cd5c-713c-4965-88f2-18dacf7270aa]
+12-31 09:17:29.353 15938 16014 W BugleRcsEngine: [97] bemz.x: Unable to send diagnostic log
+12-31 09:17:29.353 15938 16014 I BugleRcsEngine: [97] bfyb.d: (PEv2-SM-Bugle-98883131): RequestWithImsiState: event HTTP 503 (Unavailable) [db14cd5c-713c-4965-88f2-18dacf7270aa]
+12-31 09:17:29.353 15938 16014 I BugleRcsEngine: [97] bfyb.d: (PEv2-SM-Bugle-98883131): InProgressState: event HTTP 503 (Unavailable) [db14cd5c-713c-4965-88f2-18dacf7270aa]
+12-31 09:17:29.354 15938 16014 I BugleRcsEngine: [97] bfyb.d: (PEv2-SM-Bugle-98883131): Connection unavailable. Retry in 3168 seconds [db14cd5c-713c-4965-88f2-18dacf7270aa]
+12-31 09:17:29.354 15938 16014 I BugleRcsEngine: [97] bfyb.d: (PEv2-SM-Bugle-98883131): transitionTo: destState=ReplayRequestState [db14cd5c-713c-4965-88f2-18dacf7270aa]
+12-31 09:17:29.354 15938 16014 I BugleRcsEngine: [97] bfyb.d: (PEv2-SM-Bugle-98883131): onTransitionRequested RequestWithImsiState [db14cd5c-713c-4965-88f2-18dacf7270aa]
+12-31 09:17:29.355 15938 16014 I BugleRcsEngine: [97] bfyb.d: (PEv2-SM-Bugle-98883131): Exit RequestWithImsiState [db14cd5c-713c-4965-88f2-18dacf7270aa]
+12-31 09:17:29.355 15938 16014 W BugleRcsEngine: [97] bemz.x: Unable to send diagnostic log
+12-31 09:17:29.355 15938 16014 I BugleRcsEngine: [97] bfyb.d: (PEv2-SM-Bugle-98883131): Exit InProgressState [db14cd5c-713c-4965-88f2-18dacf7270aa]
+12-31 09:17:29.356 15938 16014 W BugleRcsEngine: [97] bemz.x: Unable to send diagnostic log
+12-31 09:17:29.356 15938 16014 I BugleRcsEngine: [97] bfyb.d: (PEv2-SM-Bugle-98883131): Enter ReplayRequestState [db14cd5c-713c-4965-88f2-18dacf7270aa]
+12-31 09:17:29.357 15938 15963 W BugleRcsEngine: [51] bemz.x: Unable to send diagnostic log
+12-31 09:17:29.361 15938 16014 W BugleRcsEngine: [97] bemz.x: Unable to send diagnostic log
+12-31 09:17:29.367 15938 16014 I BugleRcsEngine: [97] bgck.b: RcsAvailabilityManager: Calculating Rcs Availability
+12-31 09:17:29.368 15938 16014 I BugleRcsEngine: [97] bgfx.B: Bugle is default SMS app: true
+12-31 09:17:29.368 15938 16014 I BugleRcsEngine: [97] bgck.b: Bugle has minimum required RCS permissions: true
+12-31 09:17:29.368 15938 16014 I BugleRcsEngine: [97] bgfx.A: Rcs is enabled from user settings: true
+12-31 09:17:29.369 15938 16014 I BugleRcsEngine: [97] bghl.b: Using config server URL from beqz
+12-31 09:17:29.369 15938 16014 I BugleRcsEngine: [97] bgfx.d: No RCS Configuration was found in Bugle for simID: redacted-pii:sim_id[chars:20,last3:897]
+12-31 09:17:29.370 15938 16014 I BugleRcsEngine: [97] bgfx.d: No RCS Configuration was found in Bugle for simID: redacted-pii:sim_id[chars:20,last3:897]
+12-31 09:17:29.371 15938 16014 I BugleRcsEngine: [97] bgck.b: Config state is not ACCEPTED, provisioning still in progress
+12-31 09:17:29.371 15938 16014 I BugleRcsEngine: [97] bgck.b: RcsAvailabilityManager: Rcs Availability still CARRIER_SETUP_PENDING (Carrier RCS is not set up)
+12-31 09:17:29.371 15938 16014 I BugleRcsEngine: [97] bfyb.d: (PEv2-SM-Bugle-98883131): transitionViaMessage, srcState=ReplayRequestState, destState = EnabledState [db14cd5c-713c-4965-88f2-18dacf7270aa]
+12-31 09:17:29.371 15938 16014 I BugleRcsEngine: [97] bfyb.d: (PEv2-SM-Bugle-98883131): ReplayRequestState: event Retry after [db14cd5c-713c-4965-88f2-18dacf7270aa]
+12-31 09:17:29.374 15938 16014 I BugleRcsWorker: [seqId=1] Provisioning Engine entered ReplayRequestState, request will be re-attempted in 3168
+12-31 09:17:29.375 15938 16014 I BugleRcsWorker: [seqId=1] finish provisioning task with result Success {mOutputData=Data {}}
+12-31 09:17:29.376 15938 16014 I BugleRcsWorker: [seqId=1] RCS provisioning task has finished with result Success {mOutputData=Data {}}
+12-31 09:17:29.377 15938 15975 W BugleRcsEngine: [62] bfvz.c: [SR]: Single Registration is disabled. Skipping Single Registration capability check for subId: 1, OS.isAtLeastS:[true], enableSingleRegistrationProvisioning:[false]
+12-31 09:17:29.378 15938 16014 I BugleRcsEngine: [97] bfyb.d: (PEv2-SM-Bugle-98883131): quit [db14cd5c-713c-4965-88f2-18dacf7270aa]
+12-31 09:17:29.378 15938 16014 I BugleRcsEngine: [97] bfyb.d: (PEv2-SM-Bugle-98883131): ReplayRequestState: Transition to enabled [db14cd5c-713c-4965-88f2-18dacf7270aa]
+12-31 09:17:29.378 15938 16014 I BugleRcsEngine: [97] bfyb.d: (PEv2-SM-Bugle-98883131): transitionTo: destState=EnabledState [db14cd5c-713c-4965-88f2-18dacf7270aa]
+12-31 09:17:29.378 15938 16014 I BugleRcsEngine: [97] bfyb.d: (PEv2-SM-Bugle-98883131): onTransitionRequested ReplayRequestState [db14cd5c-713c-4965-88f2-18dacf7270aa]
+12-31 09:17:29.379 15938 16014 I BugleRcsEngine: [97] bfyb.d: (PEv2-SM-Bugle-98883131): Exit ReplayRequestState [db14cd5c-713c-4965-88f2-18dacf7270aa]
+12-31 09:17:29.379 15938 15975 I BugleRcsEngine: [62] bgfx.d: No RCS Configuration was found in Bugle for simID: redacted-pii:sim_id[chars:20,last3:897]
+12-31 09:17:29.379 15938 16014 W BugleRcsEngine: [97] bemz.x: Unable to send diagnostic log
+12-31 09:17:29.380 15938 16014 I BugleRcsEngine: [97] bfyb.d: (PEv2-SM-Bugle-98883131): Enter EnabledState [db14cd5c-713c-4965-88f2-18dacf7270aa]
+12-31 09:17:29.380 15938 15986 I WM-WorkerWrapper: Worker result SUCCESS for Work [ id=076cacbc-eba1-4758-a6e3-4d0f3fa082a3, tags={ com.google.android.apps.messaging.rcsprovisioning.RcsProvisioningListenableWorker, provisioning } ]
+12-31 09:17:29.380 15938 15975 I BugleRcsEngine: [62] vfa.k: Scheduled provisioning task with 3168 seconds delay, APPEND policy
+12-31 09:17:29.383 15938 16014 W BugleRcsEngine: [97] bemz.x: Unable to send diagnostic log
+12-31 09:17:29.383 15938 16014 I BugleRcsEngine: [97] bgck.b: RcsAvailabilityManager: Calculating Rcs Availability
+12-31 09:17:29.384 15938 16014 I BugleRcsEngine: [97] bgfx.B: Bugle is default SMS app: true
+12-31 09:17:29.384 15938 16014 I BugleRcsEngine: [97] bgck.b: Bugle has minimum required RCS permissions: true
+12-31 09:17:29.385 15938 16014 I BugleRcsEngine: [97] bgfx.A: Rcs is enabled from user settings: true
+12-31 09:17:29.385 15938 16014 I BugleRcsEngine: [97] bghl.b: Using config server URL from beqz
+12-31 09:17:29.385 15938 16014 I BugleRcsEngine: [97] bgfx.d: No RCS Configuration was found in Bugle for simID: redacted-pii:sim_id[chars:20,last3:897]
+12-31 09:17:29.386 15938 16014 I BugleRcsEngine: [97] bgfx.d: No RCS Configuration was found in Bugle for simID: redacted-pii:sim_id[chars:20,last3:897]
+12-31 09:17:29.388 15938 16014 I BugleRcsEngine: [97] bgck.b: Config state is not ACCEPTED, provisioning still in progress
+12-31 09:17:29.389 15938 16014 I BugleRcsEngine: [97] bgck.b: RcsAvailabilityManager: Rcs Availability still CARRIER_SETUP_PENDING (Carrier RCS is not set up)
+12-31 09:17:29.390 15938 16014 I BugleRcsEngine: [97] bgfx.d: No RCS Configuration was found in Bugle for simID: redacted-pii:sim_id[chars:20,last3:897]
+12-31 09:17:29.390 15938 16014 I BugleRcsEngine: [97] bfyb.d: (PEv2-SM-Bugle-98883131): transitionViaMessage, srcState=EnabledState, destState = CheckPreconditionsState [db14cd5c-713c-4965-88f2-18dacf7270aa]
+12-31 09:17:29.390 15938 16014 I BugleRcsEngine: [97] bfwp.c: Sending ProvisioningEvent to Bugle [Update provisioning status (11)], redacted-pii:[chars:85]
+12-31 09:17:29.390 15938 16014 I BugleRcsEngine: [97] bhdm.b: EngineBroadcaster: Broadcasting provisioning intent com.google.android.ims.provisioning.engine.provisioningEventAction to Bugle with extras redacted-pii:[chars:243] from source PROVISIONING_EVENT
+12-31 09:17:29.394 15938 16014 I BugleRcsEngine: [97] bfyb.d: (PEv2-SM-Bugle-98883131): transitionTo: destState=bfaq [db14cd5c-713c-4965-88f2-18dacf7270aa]
+12-31 09:17:29.395 15938 16014 I BugleRcsEngine: [97] bfyb.d: (PEv2-SM-Bugle-98883131): Exit EnabledState [db14cd5c-713c-4965-88f2-18dacf7270aa]
+12-31 09:17:29.396 15938 16014 W BugleRcsEngine: [97] bemz.x: Unable to send diagnostic log
+12-31 09:17:29.396 15938 16014 W BugleRcsEngine: [97] bfyb.e: (PEv2-SM-Bugle-98883131): onQuitting [db14cd5c-713c-4965-88f2-18dacf7270aa]
+12-31 09:17:29.397 15938 16014 I BugleRcsEngine: [97] bgck.b: RcsAvailabilityManager: Calculating Rcs Availability
+12-31 09:17:29.397 15938 15972 I BugleRcsProvisioning: RcsProvisioningEventReceiver: Received ProvisioningEvent: Update provisioning status
+12-31 09:17:29.398 15938 16014 I BugleRcsEngine: [97] bgfx.B: Bugle is default SMS app: true
+12-31 09:17:29.398 15938 15973 I Bugle   : BroadcastReceiverAsyncWorkTracker: Acknowledging broadcast of com.google.android.apps.messaging.shared.receiver.RcsProvisioningEventReceiver@e9509b1
+12-31 09:17:29.399 15938 16014 I BugleRcsEngine: [97] bgck.b: Bugle has minimum required RCS permissions: true
+12-31 09:17:29.399 15938 16014 I BugleRcsEngine: [97] bgfx.A: Rcs is enabled from user settings: true
+12-31 09:17:29.400 15938 16014 I BugleRcsEngine: [97] bghl.b: Using config server URL from beqz
+12-31 09:17:29.401 15938 16014 I BugleRcsEngine: [97] bgfx.d: No RCS Configuration was found in Bugle for simID: redacted-pii:sim_id[chars:20,last3:897]
+12-31 09:17:29.401 15938 16014 I BugleRcsEngine: [97] bgfx.d: No RCS Configuration was found in Bugle for simID: redacted-pii:sim_id[chars:20,last3:897]
+12-31 09:17:29.403 15938 16014 I BugleRcsEngine: [97] bgck.b: Config state is not ACCEPTED, provisioning still in progress
+12-31 09:17:29.403 15938 16014 I BugleRcsEngine: [97] bgck.b: RcsAvailabilityManager: Rcs Availability still CARRIER_SETUP_PENDING (Carrier RCS is not set up)
+12-31 09:17:29.419 15938 15969 W BugleRcsEngine: [56] bemz.x: Unable to send diagnostic log
+12-31 09:17:29.420 15938 15969 W BugleRcsEngine: [56] bemz.x: Unable to send diagnostic log
+12-31 09:17:32.565 15938 15972 I BugleDataModel: FixupMessageStatusOnStartupAction: sendFailedCnt: 0, downloadFailedCnt: 0, partsProcessingFailedCnt: 0
+12-31 09:17:32.572 15938 15972 W BugleConnectivity: Unregister ConnectivityStateListener for subId -1 fail.
+12-31 09:17:32.576 15938 15972 I BugleDataModel: PendingMessagesProcessor: process from FixupMessageStatusOnStartupAction due to connectivity changed with delay 0 with queues:
+12-31 09:17:32.577 15938 15972 I BugleDataModel: ProcessPendingMessagesTimers: cleared next retry time for channel sms_send 
+12-31 09:17:32.577 15938 15972 I BugleDataModel: ProcessPendingMessagesTimers: cleared next retry time for channel mms_send 
+12-31 09:17:32.577 15938 15972 I BugleDataModel: ProcessPendingMessagesTimers: cleared next retry time for channel mms_download 
+12-31 09:17:32.577 15938 15972 I BugleDataModel: ProcessPendingMessagesTimers: cleared next retry time for channel rcs_send 
+12-31 09:17:32.577 15938 15972 I BugleDataModel: ProcessPendingMessagesTimers: cleared next retry time for channel rcs_ft_upload 
+12-31 09:17:32.577 15938 15972 I BugleDataModel: ProcessPendingMessagesTimers: cleared next retry time for channel rcs_ft_download 
+12-31 09:17:32.577 15938 15972 I BugleDataModel: ProcessPendingMessagesTimers: cleared next retry time for channel cloud_sync_send 
+12-31 09:17:32.577 15938 15972 I BugleDataModel: ProcessPendingMessagesTimers: cleared next retry time for channel cloud_sync_attachment_download 
+12-31 09:17:32.579 15938 15972 W BugleConnectivity: Unregister ConnectivityStateListener for subId -1 fail.
+12-31 09:17:32.580   515   551 W system_server: Reducing the number of considered missed Gc histogram windows from 104 to 100
+12-31 09:17:32.582 15938 15972 I BugleDataModel: PendingMessagesProcessor: process from ProcessPendingMessagesAction due to scheduled processing with delay 0 with queues:
+12-31 09:17:32.623 15938 15986 I BugleJobs: GenericWorkerQueueAction: Bailing early, no work found, no failed work found
+12-31 09:17:34.805   725   725 I wpa_supplicant: wlan0: CTRL-EVENT-BEACON-LOSS 
+12-31 09:17:39.958   732   875 D ControlsListingControllerImpl: Subscribing callback, service count: 0
+12-31 09:17:39.975   732   875 D ControlsListingControllerImpl: Unsubscribing callback
+12-31 09:17:41.672  1207  1207 D BoundBrokerSvc: onUnbind: Intent { act=com.google.android.gms.pseudonymous.service.START pkg=com.google.android.gms }
+12-31 09:17:41.801  1207  1207 D BoundBrokerSvc: onUnbind: Intent { act=com.google.android.gms.phenotype.service.START pkg=com.google.android.gms }
+12-31 09:17:42.997   725   725 I wpa_supplicant: wlan0: CTRL-EVENT-BEACON-LOSS 
+12-31 09:17:50.934   725   725 I wpa_supplicant: wlan0: CTRL-EVENT-BEACON-LOSS 
+12-31 09:17:58.869   725   725 I wpa_supplicant: wlan0: CTRL-EVENT-BEACON-LOSS 
+12-31 09:18:00.010  1477  1993 I AiAiEcho: Predicting[0]: 
+12-31 09:18:00.011  1477  1993 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-31 09:18:00.011  1477  1993 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-31 09:18:00.012  1477  1993 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-31 09:18:00.013  1477  1993 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface media_data_manager with targets# 0
+12-31 09:18:00.026   732   732 D SsMediaDataProvider: Forwarding Smartspace updates []
+12-31 09:18:00.029   732   812 D EGL_emulation: app_time_stats: avg=60002.00ms min=60002.00ms max=60002.00ms count=1
+--------- beginning of system
+12-31 09:18:03.626   515   515 D CompatibilityChangeReporter: Compat change id reported: 135634846; UID 10142; state: DISABLED
+12-31 09:18:03.626   515   572 D CompatibilityChangeReporter: Compat change id reported: 143937733; UID 10142; state: ENABLED
+12-31 09:18:03.631   515   515 I ActivityManager: Killing 13919:com.google.android.apps.docs/u0a126 (adj 955): empty for 1808s
+12-31 09:18:03.631   305   305 D Zygote  : Forked child process 16023
+12-31 09:18:03.632   515   515 I ActivityManager: Killing 2490:com.android.externalstorage/u0a72 (adj 965): empty for 1808s
+12-31 09:18:03.632   515   573 I libprocessgroup: Successfully killed process cgroup uid 10126 pid 13919 in 0ms
+12-31 09:18:03.635   515   515 D ActivityManager: sync unfroze 2426 com.google.android.as.oss
+12-31 09:18:03.641 16023 16023 I android.youtube: Using CollectorTypeCC GC.
+12-31 09:18:03.641 16023 16023 W android.youtube: Unexpected CPU variant for x86: x86_64.
+12-31 09:18:03.641 16023 16023 W android.youtube: Known variants: atom, sandybridge, silvermont, kabylake, default
+12-31 09:18:03.647   515   572 I ActivityManager: Start proc 16023:com.google.android.youtube/u0a142 for service {com.google.android.youtube/androidx.work.impl.background.systemjob.SystemJobService}
+12-31 09:18:03.649   305   305 I Zygote  : Process 13919 exited due to signal 9 (Killed)
+12-31 09:18:03.655   404   427 I adbd    : jdwp connection from 16023
+12-31 09:18:03.657   305   305 I Zygote  : Process 2490 exited due to signal 9 (Killed)
+12-31 09:18:03.662   515   573 I libprocessgroup: Successfully killed process cgroup uid 10072 pid 2490 in 6ms
+12-31 09:18:03.670   515  2153 W JobScheduler: Job didn't exist in JobStore: ff510e5 #u0a114/-782930206 com.google.android.as.oss/com.google.android.gms.learning.internal.training.InAppJobService
+12-31 09:18:03.677   515  2153 W JobScheduler: Job didn't exist in JobStore: 61d779d #u0a114/-280572046 com.google.android.as.oss/com.google.android.gms.learning.internal.training.InAppJobService
+12-31 09:18:03.681   515  2153 W JobScheduler: Job didn't exist in JobStore: 78245c8 #u0a114/-1909303987 com.google.android.as.oss/com.google.android.gms.learning.internal.training.InAppJobService
+12-31 09:18:03.682 16023 16023 D CompatibilityChangeReporter: Compat change id reported: 171979766; UID 10142; state: ENABLED
+12-31 09:18:03.685   515  2153 W JobScheduler: Job didn't exist in JobStore: a5acf3f #u0a114/-1269679295 com.google.android.as.oss/com.google.android.gms.learning.internal.training.InAppJobService
+12-31 09:18:03.688   515  2153 W JobScheduler: Job didn't exist in JobStore: b2df36a #u0a114/-1679289975 com.google.android.as.oss/com.google.android.gms.learning.internal.training.InAppJobService
+12-31 09:18:03.689 16023 16023 D nativeloader: Configuring classloader-namespace for other apk /system/framework/org.apache.http.legacy.jar. target_sdk_version=34, uses_libraries=ALL, library_path=/product/app/YouTube/lib/x86_64:/product/app/YouTube/YouTube.apk!/lib/x86_64, permitted_path=/data:/mnt/expand:/data/user/0/com.google.android.youtube
+12-31 09:18:03.691   515  2153 W JobScheduler: Job didn't exist in JobStore: b36b0f8 #u0a114/-939763582 com.google.android.as.oss/com.google.android.gms.learning.internal.training.InAppJobService
+12-31 09:18:03.691 16023 16023 D nativeloader: Configuring classloader-namespace for other apk /system_ext/framework/androidx.window.extensions.jar. target_sdk_version=34, uses_libraries=ALL, library_path=/product/app/YouTube/lib/x86_64:/product/app/YouTube/YouTube.apk!/lib/x86_64, permitted_path=/data:/mnt/expand:/data/user/0/com.google.android.youtube
+12-31 09:18:03.693 16023 16023 D nativeloader: Configuring classloader-namespace for other apk /system_ext/framework/androidx.window.sidecar.jar. target_sdk_version=34, uses_libraries=ALL, library_path=/product/app/YouTube/lib/x86_64:/product/app/YouTube/YouTube.apk!/lib/x86_64, permitted_path=/data:/mnt/expand:/data/user/0/com.google.android.youtube
+12-31 09:18:03.694   515  2153 W JobScheduler: Job didn't exist in JobStore: 7bd6737 #u0a114/-648439940 com.google.android.as.oss/com.google.android.gms.learning.internal.training.InAppJobService
+12-31 09:18:03.697   515  2153 W JobScheduler: Job didn't exist in JobStore: ca1e4a4 #u0a114/-1073993440 com.google.android.as.oss/com.google.android.gms.learning.internal.training.InAppJobService
+12-31 09:18:03.712 16023 16023 D nativeloader: Configuring vendor-classloader-namespace for unbundled product apk /product/app/YouTube/YouTube.apk. target_sdk_version=34, uses_libraries=, library_path=/product/app/YouTube/lib/x86_64:/product/app/YouTube/YouTube.apk!/lib/x86_64:/product/lib64:/system/product/lib64, permitted_path=/data:/mnt/expand:/data/user/0/com.google.android.youtube:/product/lib64:/system/product/lib64
+12-31 09:18:03.735 16023 16023 V GraphicsEnvironment: ANGLE Developer option for 'com.google.android.youtube' set to: 'default'
+12-31 09:18:03.735 16023 16023 V GraphicsEnvironment: ANGLE GameManagerService for com.google.android.youtube: false
+12-31 09:18:03.736 16023 16023 V GraphicsEnvironment: Neither updatable production driver nor prerelease driver is supported.
+12-31 09:18:03.738 16023 16023 D NetworkSecurityConfig: Using Network Security Config from resource network_security_config debugBuild: false
+12-31 09:18:03.739 16023 16023 D NetworkSecurityConfig: Using Network Security Config from resource network_security_config debugBuild: false
+12-31 09:18:04.260   515  1476 D CompatibilityChangeReporter: Compat change id reported: 161145287; UID 10142; state: DISABLED
+12-31 09:18:04.277 16023 16046 D CompatibilityChangeReporter: Compat change id reported: 183155436; UID 10142; state: ENABLED
+12-31 09:18:04.359  1207  1207 D BoundBrokerSvc: onBind: Intent { act=com.google.android.gms.phenotype.service.START pkg=com.google.android.gms }
+12-31 09:18:04.360  1207  1207 D BoundBrokerSvc: Loading bound service for intent: Intent { act=com.google.android.gms.phenotype.service.START pkg=com.google.android.gms }
+12-31 09:18:04.377   515  1476 D ConnectivityService: requestNetwork for uid/pid:10142/16023 activeRequest: null callbackRequest: 165 [NetworkRequest [ REQUEST id=166, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10142 RequestorUid: 10142 RequestorPkg: com.google.android.youtube UnderlyingNetworks: Null] ]] callback flags: 0 order: 2147483647
+12-31 09:18:04.379   515   675 D ConnectivityService: NetReassign [166 : null → 101] [c 0] [a 0] [i 1]
+12-31 09:18:04.379   515   668 D WifiNetworkFactory: got request NetworkRequest [ REQUEST id=166, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10142 RequestorUid: 10142 RequestorPkg: com.google.android.youtube UnderlyingNetworks: Null] ]
+12-31 09:18:04.379   515   668 D UntrustedWifiNetworkFactory: got request NetworkRequest [ REQUEST id=166, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10142 RequestorUid: 10142 RequestorPkg: com.google.android.youtube UnderlyingNetworks: Null] ]
+12-31 09:18:04.379   515   668 D OemPaidWifiNetworkFactory: got request NetworkRequest [ REQUEST id=166, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10142 RequestorUid: 10142 RequestorPkg: com.google.android.youtube UnderlyingNetworks: Null] ]
+12-31 09:18:04.379   515   668 D MultiInternetWifiNetworkFactory: got request NetworkRequest [ REQUEST id=166, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10142 RequestorUid: 10142 RequestorPkg: com.google.android.youtube UnderlyingNetworks: Null] ]
+12-31 09:18:04.384   515   675 D ConnectivityService: NetReassign [no changes] [c 0] [a 1] [i 1]
+12-31 09:18:04.390 16023 16055 D StrictMode: StrictMode policy violation: android.os.strictmode.NetworkViolation
+12-31 09:18:04.390 16023 16055 D StrictMode: 	at android.os.StrictMode$AndroidBlockGuardPolicy.onNetwork(StrictMode.java:1672)
+12-31 09:18:04.390 16023 16055 D StrictMode: 	at java.net.Inet6AddressImpl.lookupHostByName(Inet6AddressImpl.java:115)
+12-31 09:18:04.390 16023 16055 D StrictMode: 	at java.net.Inet6AddressImpl.lookupAllHostAddr(Inet6AddressImpl.java:103)
+12-31 09:18:04.390 16023 16055 D StrictMode: 	at java.net.InetAddress.getByName(InetAddress.java:1106)
+12-31 09:18:04.390 16023 16055 D StrictMode: 	at tiw.s(PG:24)
+12-31 09:18:04.390 16023 16055 D StrictMode: 	at gac.run(PG:433)
+12-31 09:18:04.390 16023 16055 D StrictMode: 	at xml.run(PG:20)
+12-31 09:18:04.390 16023 16055 D StrictMode: 	at azjk.run(PG:27)
+12-31 09:18:04.390 16023 16055 D StrictMode: 	at qgx.run(PG:7)
+12-31 09:18:04.390 16023 16055 D StrictMode: 	at alga.run(PG:50)
+12-31 09:18:04.390 16023 16055 D StrictMode: 	at qgg.run(PG:253)
+12-31 09:18:04.390 16023 16055 D StrictMode: 	at qgg.run(PG:604)
+12-31 09:18:04.390 16023 16055 D StrictMode: 	at java.lang.Thread.run(Thread.java:1012)
+12-31 09:18:04.390 16023 16055 D StrictMode: 	at qig.run(PG:64)
+12-31 09:18:04.390 16023 16055 D StrictMode: StrictMode policy violation: android.os.strictmode.NetworkViolation
+12-31 09:18:04.390 16023 16055 D StrictMode: 	at android.os.StrictMode$AndroidBlockGuardPolicy.onNetwork(StrictMode.java:1672)
+12-31 09:18:04.390 16023 16055 D StrictMode: 	at libcore.io.BlockGuardOs.android_getaddrinfo(BlockGuardOs.java:220)
+12-31 09:18:04.390 16023 16055 D StrictMode: 	at libcore.io.ForwardingOs.android_getaddrinfo(ForwardingOs.java:133)
+12-31 09:18:04.390 16023 16055 D StrictMode: 	at java.net.Inet6AddressImpl.lookupHostByName(Inet6AddressImpl.java:135)
+12-31 09:18:04.390 16023 16055 D StrictMode: 	at java.net.Inet6AddressImpl.lookupAllHostAddr(Inet6AddressImpl.java:103)
+12-31 09:18:04.390 16023 16055 D StrictMode: 	at java.net.InetAddress.getByName(InetAddress.java:1106)
+12-31 09:18:04.390 16023 16055 D StrictMode: 	at tiw.s(PG:24)
+12-31 09:18:04.390 16023 16055 D StrictMode: 	at gac.run(PG:433)
+12-31 09:18:04.390 16023 16055 D StrictMode: 	at xml.run(PG:20)
+12-31 09:18:04.390 16023 16055 D StrictMode: 	at azjk.run(PG:27)
+12-31 09:18:04.390 16023 16055 D StrictMode: 	at qgx.run(PG:7)
+12-31 09:18:04.390 16023 16055 D StrictMode: 	at alga.run(PG:50)
+12-31 09:18:04.390 16023 16055 D StrictMode: 	at qgg.run(PG:253)
+12-31 09:18:04.390 16023 16055 D StrictMode: 	at qgg.run(PG:604)
+12-31 09:18:04.390 16023 16055 D StrictMode: 	at java.lang.Thread.run(Thread.java:1012)
+12-31 09:18:04.390 16023 16055 D StrictMode: 	at qig.run(PG:64)
+12-31 09:18:04.391   304 16063 I resolv  : GetAddrInfoHandler::run: {101 101 101 983141 10142 0}
+12-31 09:18:04.394   304 16065 I resolv  : res_nmkquery: (QUERY, IN, A)
+12-31 09:18:04.394   304 16064 I resolv  : res_nmkquery: (QUERY, IN, AAAA)
+12-31 09:18:04.394   304 16064 I resolv  : res_stats_usable_server: too many resolution errors, ignoring server
+12-31 09:18:04.397   304 16065 I resolv  : res_stats_usable_server: too many resolution errors, ignoring server
+12-31 09:18:04.402   515   916 D ConnectivityService: requestNetwork for uid/pid:10142/16023 activeRequest: null callbackRequest: 168 [NetworkRequest [ REQUEST id=169, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10142 RequestorUid: 10142 RequestorPkg: com.google.android.youtube UnderlyingNetworks: Null] ]] callback flags: 0 order: 2147483647
+12-31 09:18:04.411   515   675 D ConnectivityService: NetReassign [169 : null → 101] [c 1] [a 3] [i 2]
+12-31 09:18:04.413   515   668 D WifiNetworkFactory: got request NetworkRequest [ REQUEST id=169, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10142 RequestorUid: 10142 RequestorPkg: com.google.android.youtube UnderlyingNetworks: Null] ]
+12-31 09:18:04.413   515   668 D UntrustedWifiNetworkFactory: got request NetworkRequest [ REQUEST id=169, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10142 RequestorUid: 10142 RequestorPkg: com.google.android.youtube UnderlyingNetworks: Null] ]
+12-31 09:18:04.413   515   668 D OemPaidWifiNetworkFactory: got request NetworkRequest [ REQUEST id=169, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10142 RequestorUid: 10142 RequestorPkg: com.google.android.youtube UnderlyingNetworks: Null] ]
+12-31 09:18:04.414   515   668 D MultiInternetWifiNetworkFactory: got request NetworkRequest [ REQUEST id=169, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10142 RequestorUid: 10142 RequestorPkg: com.google.android.youtube UnderlyingNetworks: Null] ]
+12-31 09:18:04.543 16023 16082 W GooglePlayServicesUtil: Google Play services out of date for com.google.android.youtube.  Requires 241802000 but found 231818047
+12-31 09:18:04.562 16023 16049 W YouTube : Invalid playback type; streaming data is not playable
+12-31 09:18:04.586   515   916 D ConnectivityService: requestNetwork for uid/pid:10142/16023 activeRequest: null callbackRequest: 170 [NetworkRequest [ REQUEST id=171, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10142 RequestorUid: 10142 RequestorPkg: com.google.android.youtube UnderlyingNetworks: Null] ]] callback flags: 0 order: 2147483647
+12-31 09:18:04.589   515   668 D WifiNetworkFactory: got request NetworkRequest [ REQUEST id=171, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10142 RequestorUid: 10142 RequestorPkg: com.google.android.youtube UnderlyingNetworks: Null] ]
+12-31 09:18:04.589   515   668 D UntrustedWifiNetworkFactory: got request NetworkRequest [ REQUEST id=171, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10142 RequestorUid: 10142 RequestorPkg: com.google.android.youtube UnderlyingNetworks: Null] ]
+12-31 09:18:04.589   515   668 D OemPaidWifiNetworkFactory: got request NetworkRequest [ REQUEST id=171, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10142 RequestorUid: 10142 RequestorPkg: com.google.android.youtube UnderlyingNetworks: Null] ]
+12-31 09:18:04.590   515   668 D MultiInternetWifiNetworkFactory: got request NetworkRequest [ REQUEST id=171, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10142 RequestorUid: 10142 RequestorPkg: com.google.android.youtube UnderlyingNetworks: Null] ]
+12-31 09:18:04.591   304 16064 I resolv  : res_nsend: used send_dg 265 terrno: 0
+12-31 09:18:04.591   515   675 D ConnectivityService: NetReassign [171 : null → 101] [c 0] [a 2] [i 0]
+12-31 09:18:04.592   304 16064 I resolv  : doQuery: rcode=0, ancount=8, return value=265
+12-31 09:18:04.592   304 16065 I resolv  : res_nsend: used send_dg 169 terrno: 0
+12-31 09:18:04.593   304 16065 I resolv  : doQuery: rcode=0, ancount=8, return value=169
+12-31 09:18:04.628 16023 16049 D TrafficStats: tagSocket(76) with statsTag=0xffffffff, statsUid=-1
+12-31 09:18:04.666 16023 16070 D CompatibilityChangeReporter: Compat change id reported: 160794467; UID 10142; state: ENABLED
+12-31 09:18:04.692   515   916 D ConnectivityService: requestNetwork for uid/pid:10142/16023 activeRequest: null callbackRequest: 172 [NetworkRequest [ REQUEST id=173, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10142 RequestorUid: 10142 RequestorPkg: com.google.android.youtube UnderlyingNetworks: Null] ]] callback flags: 0 order: 2147483647
+12-31 09:18:04.695   515   668 D WifiNetworkFactory: got request NetworkRequest [ REQUEST id=173, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10142 RequestorUid: 10142 RequestorPkg: com.google.android.youtube UnderlyingNetworks: Null] ]
+12-31 09:18:04.695   515   675 D ConnectivityService: NetReassign [173 : null → 101] [c 0] [a 0] [i 2]
+12-31 09:18:04.695   515   668 D UntrustedWifiNetworkFactory: got request NetworkRequest [ REQUEST id=173, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10142 RequestorUid: 10142 RequestorPkg: com.google.android.youtube UnderlyingNetworks: Null] ]
+12-31 09:18:04.695   515   668 D OemPaidWifiNetworkFactory: got request NetworkRequest [ REQUEST id=173, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10142 RequestorUid: 10142 RequestorPkg: com.google.android.youtube UnderlyingNetworks: Null] ]
+12-31 09:18:04.695   515   668 D MultiInternetWifiNetworkFactory: got request NetworkRequest [ REQUEST id=173, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10142 RequestorUid: 10142 RequestorPkg: com.google.android.youtube UnderlyingNetworks: Null] ]
+12-31 09:18:04.822 16023 16070 D CompatibilityChangeReporter: Compat change id reported: 194532703; UID 10142; state: ENABLED
+12-31 09:18:04.823   515   916 D CompatibilityChangeReporter: Compat change id reported: 194532703; UID 10142; state: ENABLED
+12-31 09:18:04.834 16023 16048 W android.youtube: Long monitor contention with owner yt-critical Thread #1 (16049) at java.lang.Object ayuf.get()(PG:63) waiters=0 in java.lang.Object ayuf.get() for 248ms
+12-31 09:18:04.838   515   571 W BroadcastQueue: Exported Denial: sending Intent { act=android.net.conn.CONNECTIVITY_CHANGE flg=0x4200010 (has extras) }, action: android.net.conn.CONNECTIVITY_CHANGE from null (uid=-1) due to receiver ProcessRecord{ec197ef 16023:com.google.android.youtube/u0a142} (uid 10142) not specifying RECEIVER_EXPORTED
+12-31 09:18:04.868   515  2153 D CompatibilityChangeReporter: Compat change id reported: 161252188; UID 10119; state: DISABLED
+12-31 09:18:04.881  1728  1728 D BoundBrokerSvc: onBind: Intent { act=com.google.android.gms.potokens.service.START dat=chimera-action:/... cmp=com.google.android.gms/.chimera.GmsApiService }
+12-31 09:18:04.881  1728  1728 D BoundBrokerSvc: Loading bound service for intent: Intent { act=com.google.android.gms.potokens.service.START dat=chimera-action:/... cmp=com.google.android.gms/.chimera.GmsApiService }
+12-31 09:18:04.919   515  2153 W JobScheduler: Job didn't exist in JobStore: 96860f #u0a142/78 com.google.android.youtube/androidx.work.impl.background.systemjob.SystemJobService
+12-31 09:18:05.002   515  2166 D ConnectivityService: requestNetwork for uid/pid:10142/16023 activeRequest: null callbackRequest: 174 [NetworkRequest [ REQUEST id=175, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10142 RequestorUid: 10142 RequestorPkg: com.google.android.youtube UnderlyingNetworks: Null] ]] callback flags: 0 order: 2147483647
+12-31 09:18:05.007   515   675 D ConnectivityService: NetReassign [175 : null → 101] [c 0] [a 1] [i 2]
+12-31 09:18:05.007   515   668 D WifiNetworkFactory: got request NetworkRequest [ REQUEST id=175, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10142 RequestorUid: 10142 RequestorPkg: com.google.android.youtube UnderlyingNetworks: Null] ]
+12-31 09:18:05.007   515   668 D UntrustedWifiNetworkFactory: got request NetworkRequest [ REQUEST id=175, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10142 RequestorUid: 10142 RequestorPkg: com.google.android.youtube UnderlyingNetworks: Null] ]
+12-31 09:18:05.007   515   668 D OemPaidWifiNetworkFactory: got request NetworkRequest [ REQUEST id=175, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10142 RequestorUid: 10142 RequestorPkg: com.google.android.youtube UnderlyingNetworks: Null] ]
+12-31 09:18:05.008   515   668 D MultiInternetWifiNetworkFactory: got request NetworkRequest [ REQUEST id=175, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10142 RequestorUid: 10142 RequestorPkg: com.google.android.youtube UnderlyingNetworks: Null] ]
+12-31 09:18:05.081 16023 16125 W ziparchive: Unable to open '/data/user_de/0/com.google.android.gms/app_chimera/m/00000002/DynamiteLoader.dm': No such file or directory
+12-31 09:18:05.081 16023 16125 W ziparchive: Unable to open '/data/user_de/0/com.google.android.gms/app_chimera/m/00000002/DynamiteLoader.dm': No such file or directory
+12-31 09:18:05.111 16023 16060 E DataSaving: Data saving settings were not ready. Falling back to true
+12-31 09:18:05.190 16023 16141 I FA      : App measurement initialized, version: 91004
+12-31 09:18:05.190 16023 16141 I FA      : To enable debug logging run: adb shell setprop log.tag.FA VERBOSE
+12-31 09:18:05.191 16023 16141 I FA      : To enable faster debug mode event logging run:
+12-31 09:18:05.191 16023 16141 I FA      :   adb shell setprop debug.firebase.analytics.app com.google.android.youtube
+12-31 09:18:05.233  1728  1728 D BoundBrokerSvc: onBind: Intent { act=com.google.android.gms.measurement.START pkg=com.google.android.gms }
+12-31 09:18:05.233  1728  1728 D BoundBrokerSvc: Loading bound service for intent: Intent { act=com.google.android.gms.measurement.START pkg=com.google.android.gms }
+12-31 09:18:05.503 16023 16060 W android.youtube: Long monitor contention with owner yt-critical Thread #2 (16050) at java.lang.String vvo.f()(PG:53) waiters=0 in com.google.common.util.concurrent.ListenableFuture vvo.a(boolean) for 372ms
+12-31 09:18:06.707   515  2153 D CompatibilityChangeReporter: Compat change id reported: 135634846; UID 10125; state: DISABLED
+12-31 09:18:06.713   515   572 D CompatibilityChangeReporter: Compat change id reported: 143937733; UID 10125; state: ENABLED
+12-31 09:18:06.748   305   305 D Zygote  : Forked child process 16150
+12-31 09:18:06.760   515   572 W ActivityManager: Slow operation: 54ms so far, now at startProcess: returned from zygote!
+12-31 09:18:06.761   515   572 W ActivityManager: Slow operation: 55ms so far, now at startProcess: done updating battery stats
+12-31 09:18:06.761   515   572 W ActivityManager: Slow operation: 55ms so far, now at startProcess: building log message
+12-31 09:18:06.761   515   572 I ActivityManager: Start proc 16150:com.android.chrome/u0a125 for service {com.android.chrome/org.chromium.chrome.browser.customtabs.CustomTabsConnectionService}
+12-31 09:18:06.761   515   572 W ActivityManager: Slow operation: 55ms so far, now at startProcess: starting to update pids map
+12-31 09:18:06.762   515   572 W ActivityManager: Slow operation: 56ms so far, now at startProcess: done updating pids map
+12-31 09:18:06.772 16150 16150 I .android.chrome: Using CollectorTypeCC GC.
+12-31 09:18:06.775 16150 16150 W .android.chrome: Unexpected CPU variant for x86: x86_64.
+12-31 09:18:06.775 16150 16150 W .android.chrome: Known variants: atom, sandybridge, silvermont, kabylake, default
+12-31 09:18:06.778  1207  1618 I FontLog : Received query Noto Color Emoji Compat, URI content://com.google.android.gms.fonts [CONTEXT service_id=132 ]
+12-31 09:18:06.778  1207  1618 I FontLog : Query [Noto Color Emoji Compat] resolved to {Noto Color Emoji Compat, wdth 100.0, wght 400, ital 0.0, bestEffort false} [CONTEXT service_id=132 ]
+12-31 09:18:06.784  1207  1618 I FontLog : Fetch {Noto Color Emoji Compat, wdth 100.0, wght 400, ital 0.0, bestEffort false} end status Status{statusCode=SUCCESS, resolution=null} [CONTEXT service_id=132 ]
+12-31 09:18:06.785   404   427 I adbd    : jdwp connection from 16150
+12-31 09:18:06.797  1207  1618 I FontLog : Pulling font file for id = 74, cache size = 9 [CONTEXT service_id=132 ]
+12-31 09:18:06.801  1207  1618 I FontLog : Pulling font file for id = 74, cache size = 9 [CONTEXT service_id=132 ]
+12-31 09:18:06.803   515  1476 D CompatibilityChangeReporter: Compat change id reported: 168419799; UID 10125; state: DISABLED
+12-31 09:18:06.804   515  1476 D CompatibilityChangeReporter: Compat change id reported: 273564678; UID 10125; state: DISABLED
+12-31 09:18:06.825   515   515 E JobScheduler.Quota: <0>com.android.chrome has 0 EJ quota without running anything
+12-31 09:18:06.827 16023 16067 D StrictMode: StrictMode policy violation; ~duration=48 ms: android.os.strictmode.DiskReadViolation
+12-31 09:18:06.827 16023 16067 D StrictMode: 	at android.os.StrictMode$AndroidBlockGuardPolicy.onReadFromDisk(StrictMode.java:1658)
+12-31 09:18:06.827 16023 16067 D StrictMode: 	at libcore.io.BlockGuardOs.access(BlockGuardOs.java:74)
+12-31 09:18:06.827 16023 16067 D StrictMode: 	at libcore.io.ForwardingOs.access(ForwardingOs.java:128)
+12-31 09:18:06.827 16023 16067 D StrictMode: 	at android.app.ActivityThread$AndroidOs.access(ActivityThread.java:7801)
+12-31 09:18:06.827 16023 16067 D StrictMode: 	at java.io.UnixFileSystem.checkAccess(UnixFileSystem.java:281)
+12-31 09:18:06.827 16023 16067 D StrictMode: 	at java.io.File.exists(File.java:813)
+12-31 09:18:06.827 16023 16067 D StrictMode: 	at anyp.a(:com.google.android.gms@231818047@23.18.18 (190800-535401451):1)
+12-31 09:18:06.827 16023 16067 D StrictMode: 	at anzs.e(:com.google.android.gms@231818047@23.18.18 (190800-535401451):19)
+12-31 09:18:06.827 16023 16067 D StrictMode: 	at anzs.b(:com.google.android.gms@231818047@23.18.18 (190800-535401451):6)
+12-31 09:18:06.827 16023 16067 D StrictMode: 	at anzv.query(:com.google.android.gms@231818047@23.18.18 (190800-535401451):11)
+12-31 09:18:06.827 16023 16067 D StrictMode: 	at zde.query(:com.google.android.gms@231818047@23.18.18 (190800-535401451):3)
+12-31 09:18:06.827 16023 16067 D StrictMode: 	at android.content.ContentProvider.query(ContentProvider.java:1455)
+12-31 09:18:06.827 16023 16067 D StrictMode: 	at hfr.superQuery(:com.google.android.gms@231818047@23.18.18 (190800-535401451):2)
+12-31 09:18:06.827 16023 16067 D StrictMode: 	at com.google.android.chimera.ContentProvider.query(:com.google.android.gms@231818047@23.18.18 (190800-535401451):2)
+12-31 09:18:06.827 16023 16067 D StrictMode: 	at zde.query(:com.google.android.gms@231818047@23.18.18 (190800-535401451):9)
+12-31 09:18:06.827 16023 16067 D StrictMode: 	at android.content.ContentProvider.query(ContentProvider.java:1551)
+12-31 09:18:06.827 16023 16067 D StrictMode: 	at hfr.superQuery(:com.google.android.gms@231818047@23.18.18 (190800-535401451):1)
+12-31 09:18:06.827 16023 16067 D StrictMode: 	at com.google.android.chimera.ContentProvider.query(:com.google.android.gms@231818047@23.18.18 (190800-535401451):1)
+12-31 09:18:06.827 16023 16067 D StrictMode: 	at hfr.query(:com.google.android.gms@231818047@23.18.18 (190800-535401451):2)
+12-31 09:18:06.827 16023 16067 D StrictMode: 	at android.content.ContentProvider$Transport.query(ContentProvider.java:285)
+12-31 09:18:06.827 16023 16067 D StrictMode: 	at android.content.ContentProviderNative.onTransact(ContentProviderNative.java:107)
+12-31 09:18:06.827 16023 16067 D StrictMode: 	at android.os.Binder.execTransactInternal(Binder.java:1280)
+12-31 09:18:06.827 16023 16067 D StrictMode: 	at android.os.Binder.execTransact(Binder.java:1244)
+12-31 09:18:06.827 16023 16067 D StrictMode: # via Binder call with stack:
+12-31 09:18:06.827 16023 16067 D StrictMode: 	at android.os.StrictMode.readAndHandleBinderCallViolations(StrictMode.java:2496)
+12-31 09:18:06.827 16023 16067 D StrictMode: 	at android.os.Parcel.readExceptionCode(Parcel.java:2956)
+12-31 09:18:06.827 16023 16067 D StrictMode: 	at android.database.DatabaseUtils.readExceptionFromParcel(DatabaseUtils.java:139)
+12-31 09:18:06.827 16023 16067 D StrictMode: 	at android.content.ContentProviderProxy.query(ContentProviderNative.java:481)
+12-31 09:18:06.827 16023 16067 D StrictMode: 	at android.content.ContentProviderClient.query(ContentProviderClient.java:196)
+12-31 09:18:06.827 16023 16067 D StrictMode: 	at android.content.ContentProviderClient.query(ContentProviderClient.java:178)
+12-31 09:18:06.827 16023 16067 D StrictMode: 	at bbo.a(PG:273)
+12-31 09:18:06.827 16023 16067 D StrictMode: 	at bkb.a(PG:14)
+12-31 09:18:06.827 16023 16067 D StrictMode: 	at aqy.run(PG:173)
+12-31 09:18:06.827 16023 16067 D StrictMode: 	at android.os.Handler.handleCallback(Handler.java:942)
+12-31 09:18:06.827 16023 16067 D StrictMode: 	at android.os.Handler.dispatchMessage(Handler.java:99)
+12-31 09:18:06.827 16023 16067 D StrictMode: 	at android.os.Looper.loopOnce(Looper.java:201)
+12-31 09:18:06.827 16023 16067 D StrictMode: 	at android.os.Looper.loop(Looper.java:288)
+12-31 09:18:06.827 16023 16067 D StrictMode: 	at qgi.run(PG:13)
+12-31 09:18:06.827 16023 16067 D StrictMode: 	at qgg.run(PG:604)
+12-31 09:18:06.827 16023 16067 D StrictMode: 	at java.lang.Thread.run(Thread.java:1012)
+12-31 09:18:06.827 16023 16067 D StrictMode: 	at qig.run(PG:64)
+12-31 09:18:06.828 16023 16067 D StrictMode: StrictMode policy violation; ~duration=48 ms: android.os.strictmode.DiskReadViolation
+12-31 09:18:06.828 16023 16067 D StrictMode: 	at android.os.StrictMode$AndroidBlockGuardPolicy.onReadFromDisk(StrictMode.java:1658)
+12-31 09:18:06.828 16023 16067 D StrictMode: 	at java.io.UnixFileSystem.getBooleanAttributes(UnixFileSystem.java:250)
+12-31 09:18:06.828 16023 16067 D StrictMode: 	at java.io.File.isDirectory(File.java:843)
+12-31 09:18:06.828 16023 16067 D StrictMode: 	at anyp.a(:com.google.android.gms@231818047@23.18.18 (190800-535401451):2)
+12-31 09:18:06.828 16023 16067 D StrictMode: 	at anzs.e(:com.google.android.gms@231818047@23.18.18 (190800-535401451):19)
+12-31 09:18:06.828 16023 16067 D StrictMode: 	at anzs.b(:com.google.android.gms@231818047@23.18.18 (190800-535401451):6)
+12-31 09:18:06.828 16023 16067 D StrictMode: 	at anzv.query(:com.google.android.gms@231818047@23.18.18 (190800-535401451):11)
+12-31 09:18:06.828 16023 16067 D StrictMode: 	at zde.query(:com.google.android.gms@231818047@23.18.18 (190800-535401451):3)
+12-31 09:18:06.828 16023 16067 D StrictMode: 	at android.content.ContentProvider.query(ContentProvider.java:1455)
+12-31 09:18:06.828 16023 16067 D StrictMode: 	at hfr.superQuery(:com.google.android.gms@231818047@23.18.18 (190800-535401451):2)
+12-31 09:18:06.828 16023 16067 D StrictMode: 	at com.google.android.chimera.ContentProvider.query(:com.google.android.gms@231818047@23.18.18 (190800-535401451):2)
+12-31 09:18:06.828 16023 16067 D StrictMode: 	at zde.query(:com.google.android.gms@231818047@23.18.18 (190800-535401451):9)
+12-31 09:18:06.828 16023 16067 D StrictMode: 	at android.content.ContentProvider.query(ContentProvider.java:1551)
+12-31 09:18:06.828 16023 16067 D StrictMode: 	at hfr.superQuery(:com.google.android.gms@231818047@23.18.18 (190800-535401451):1)
+12-31 09:18:06.828 16023 16067 D StrictMode: 	at com.google.android.chimera.ContentProvider.query(:com.google.android.gms@231818047@23.18.18 (190800-535401451):1)
+12-31 09:18:06.828 16023 16067 D StrictMode: 	at hfr.query(:com.google.android.gms@231818047@23.18.18 (190800-535401451):2)
+12-31 09:18:06.828 16023 16067 D StrictMode: 	at android.content.ContentProvider$Transport.query(ContentProvider.java:285)
+12-31 09:18:06.828 16023 16067 D StrictMode: 	at android.content.ContentProviderNative.onTransact(ContentProviderNative.java:107)
+12-31 09:18:06.828 16023 16067 D StrictMode: 	at android.os.Binder.execTransactInternal(Binder.java:1280)
+12-31 09:18:06.828 16023 16067 D StrictMode: 	at android.os.Binder.execTransact(Binder.java:1244)
+12-31 09:18:06.828 16023 16067 D StrictMode: # via Binder call with stack:
+12-31 09:18:06.828 16023 16067 D StrictMode: 	at android.os.StrictMode.readAndHandleBinderCallViolations(StrictMode.java:2496)
+12-31 09:18:06.828 16023 16067 D StrictMode: 	at android.os.Parcel.readExceptionCode(Parcel.java:2956)
+12-31 09:18:06.828 16023 16067 D StrictMode: 	at android.database.DatabaseUtils.readExceptionFromParcel(DatabaseUtils.java:139)
+12-31 09:18:06.828 16023 16067 D StrictMode: 	at android.content.ContentProviderProxy.query(ContentProviderNative.java:481)
+12-31 09:18:06.828 16023 16067 D StrictMode: 	at android.content.ContentProviderClient.query(ContentProviderClient.java:196)
+12-31 09:18:06.828 16023 16067 D StrictMode: 	at android.content.ContentProviderClient.query(ContentProviderClient.java:178)
+12-31 09:18:06.828 16023 16067 D StrictMode: 	at bbo.a(PG:273)
+12-31 09:18:06.828 16023 16067 D StrictMode: 	at bkb.a(PG:14)
+12-31 09:18:06.828 16023 16067 D StrictMode: 	at aqy.run(PG:173)
+12-31 09:18:06.828 16023 16067 D StrictMode: 	at android.os.Handler.handleCallback(Handler.java:942)
+12-31 09:18:06.828 16023 16067 D StrictMode: 	at android.os.Handler.dispatchMessage(Handler.java:99)
+12-31 09:18:06.828 16023 16067 D StrictMode: 	at android.os.Looper.loopOnce(Looper.java:201)
+12-31 09:18:06.828 16023 16067 D StrictMode: 	at android.os.Looper.loop(Looper.java:288)
+12-31 09:18:06.828 16023 16067 D StrictMode: 	at qgi.run(PG:13)
+12-31 09:18:06.828 16023 16067 D StrictMode: 	at qgg.run(PG:604)
+12-31 09:18:06.828 16023 16067 D StrictMode: 	at java.lang.Thread.run(Thread.java:1012)
+12-31 09:18:06.828 16023 16067 D StrictMode: 	at qig.run(PG:64)
+12-31 09:18:06.828 16023 16067 D StrictMode: StrictMode policy violation; ~duration=44 ms: android.os.strictmode.DiskReadViolation
+12-31 09:18:06.828 16023 16067 D StrictMode: 	at android.os.StrictMode$AndroidBlockGuardPolicy.onReadFromDisk(StrictMode.java:1658)
+12-31 09:18:06.828 16023 16067 D StrictMode: 	at libcore.io.BlockGuardOs.stat(BlockGuardOs.java:419)
+12-31 09:18:06.828 16023 16067 D StrictMode: 	at libcore.io.ForwardingOs.stat(ForwardingOs.java:846)
+12-31 09:18:06.828 16023 16067 D StrictMode: 	at android.app.ActivityThread$AndroidOs.stat(ActivityThread.java:7824)
+12-31 09:18:06.828 16023 16067 D StrictMode: 	at java.io.UnixFileSystem.getLength(UnixFileSystem.java:298)
+12-31 09:18:06.828 16023 16067 D StrictMode: 	at java.io.File.length(File.java:968)
+12-31 09:18:06.828 16023 16067 D StrictMode: 	at anyp.a(:com.google.android.gms@231818047@23.18.18 (190800-535401451):3)
+12-31 09:18:06.828 16023 16067 D StrictMode: 	at anzs.e(:com.google.android.gms@231818047@23.18.18 (190800-535401451):19)
+12-31 09:18:06.828 16023 16067 D StrictMode: 	at anzs.b(:com.google.android.gms@231818047@23.18.18 (190800-535401451):6)
+12-31 09:18:06.828 16023 16067 D StrictMode: 	at anzv.query(:com.google.android.gms@231818047@23.18.18 (190800-535401451):11)
+12-31 09:18:06.828 16023 16067 D StrictMode: 	at zde.query(:com.google.android.gms@231818047@23.18.18 (190800-535401451):3)
+12-31 09:18:06.828 16023 16067 D StrictMode: 	at android.content.ContentProvider.query(ContentProvider.java:1455)
+12-31 09:18:06.828 16023 16067 D StrictMode: 	at hfr.superQuery(:com.google.android.gms@231818047@23.18.18 (190800-535401451):2)
+12-31 09:18:06.828 16023 16067 D StrictMode: 	at com.google.android.chimera.ContentProvider.query(:com.google.android.gms@231818047@23.18.18 (190800-535401451):2)
+12-31 09:18:06.828 16023 16067 D StrictMode: 	at zde.query(:com.google.android.gms@231818047@23.18.18 (190800-535401451):9)
+12-31 09:18:06.828 16023 16067 D StrictMode: 	at android.content.ContentProvider.query(ContentProvider.java:1551)
+12-31 09:18:06.828 16023 16067 D StrictMode: 	at hfr.superQuery(:com.google.android.gms@231818047@23.18.18 (190800-535401451):1)
+12-31 09:18:06.828 16023 16067 D StrictMode: 	at com.google.android.chimera.ContentProvider.query(:com.google.android.gms@231818047@23.18.18 (190800-535401451):1)
+12-31 09:18:06.828 16023 16067 D StrictMode: 	at hfr.query(:com.google.android.gms@231818047@23.18.18 (190800-535401451):2)
+12-31 09:18:06.828 16023 16067 D StrictMode: 	at android.content.ContentProvider$Transport.query(ContentProvider.java:285)
+12-31 09:18:06.828 16023 16067 D StrictMode: 	at android.content.ContentProviderNative.onTransact(ContentProviderNative.java:107)
+12-31 09:18:06.828 16023 16067 D StrictMode: 	at android.os.Binder.execTransactInternal(Binder.java:1280)
+12-31 09:18:06.828 16023 16067 D StrictMode: 	at android.os.Binder.execTransact(Binder.java:1244)
+12-31 09:18:06.828 16023 16067 D StrictMode: # via Binder call with stack:
+12-31 09:18:06.828 16023 16067 D StrictMode: 	at android.os.StrictMode.readAndHandleBinderCallViolations(StrictMode.java:2496)
+12-31 09:18:06.828 16023 16067 D StrictMode: 	at android.os.Parcel.readExceptionCode(Parcel.java:2956)
+12-31 09:18:06.828 16023 16067 D StrictMode: 	at android.database.DatabaseUtils.readExceptionFromParcel(DatabaseUtils.java:139)
+12-31 09:18:06.828 16023 16067 D StrictMode: 	at android.content.ContentProviderProxy.query(ContentProviderNative.java:481)
+12-31 09:18:06.828 16023 16067 D StrictMode: 	at android.content.ContentProviderClient.query(ContentProviderClient.java:196)
+12-31 09:18:06.828 16023 16067 D StrictMode: 	at android.content.ContentProviderClient.query(ContentProviderClient.java:178)
+12-31 09:18:06.828 16023 16067 D StrictMode: 	at bbo.a(PG:273)
+12-31 09:18:06.828 16023 16067 D StrictMode: 	at bkb.a(PG:14)
+12-31 09:18:06.828 16023 16067 D StrictMode: 	at aqy.run(PG:173)
+12-31 09:18:06.828 16023 16067 D StrictMode: 	at android.os.Handler.handleCallback(Handler.java:942)
+12-31 09:18:06.828 16023 16067 D StrictMode: 	at android.os.Handler.dispatchMessage(Handler.java:99)
+12-31 09:18:06.828 16023 16067 D StrictMode: 	at android.os.Looper.loopOnce(Looper.java:201)
+12-31 09:18:06.828 16023 16067 D StrictMode: 	at android.os.Looper.loop(Looper.java:288)
+12-31 09:18:06.828 16023 16067 D StrictMode: 	at qgi.run(PG:13)
+12-31 09:18:06.828 16023 16067 D StrictMode: 	at qgg.run(PG:604)
+12-31 09:18:06.828 16023 16067 D StrictMode: 	at java.lang.Thread.run(Thread.java:1012)
+12-31 09:18:06.828 16023 16067 D StrictMode: 	at qig.run(PG:64)
+12-31 09:18:06.834 16023 16067 D StrictMode: StrictMode policy violation; ~duration=29 ms: android.os.strictmode.DiskReadViolation
+12-31 09:18:06.834 16023 16067 D StrictMode: 	at android.os.StrictMode$AndroidBlockGuardPolicy.onReadFromDisk(StrictMode.java:1658)
+12-31 09:18:06.834 16023 16067 D StrictMode: 	at sun.nio.ch.FileDispatcherImpl.size(FileDispatcherImpl.java:106)
+12-31 09:18:06.834 16023 16067 D StrictMode: 	at sun.nio.ch.FileChannelImpl.size(FileChannelImpl.java:359)
+12-31 09:18:06.834 16023 16067 D StrictMode: 	at android.graphics.fonts.Font$Builder.<init>(Font.java:167)
+12-31 09:18:06.834 16023 16067 D StrictMode: 	at android.graphics.fonts.Font$Builder.<init>(Font.java:153)
+12-31 09:18:06.834 16023 16067 D StrictMode: 	at bag.a(PG:25)
+12-31 09:18:06.834 16023 16067 D StrictMode: 	at bac.a(PG:3)
+12-31 09:18:06.834 16023 16067 D StrictMode: 	at azw.b(PG:2)
+12-31 09:18:06.834 16023 16067 D StrictMode: 	at bkb.a(PG:166)
+12-31 09:18:06.834 16023 16067 D StrictMode: 	at aqy.run(PG:173)
+12-31 09:18:06.834 16023 16067 D StrictMode: 	at android.os.Handler.handleCallback(Handler.java:942)
+12-31 09:18:06.834 16023 16067 D StrictMode: 	at android.os.Handler.dispatchMessage(Handler.java:99)
+12-31 09:18:06.834 16023 16067 D StrictMode: 	at android.os.Looper.loopOnce(Looper.java:201)
+12-31 09:18:06.834 16023 16067 D StrictMode: 	at android.os.Looper.loop(Looper.java:288)
+12-31 09:18:06.834 16023 16067 D StrictMode: 	at qgi.run(PG:13)
+12-31 09:18:06.834 16023 16067 D StrictMode: 	at qgg.run(PG:604)
+12-31 09:18:06.834 16023 16067 D StrictMode: 	at java.lang.Thread.run(Thread.java:1012)
+12-31 09:18:06.834 16023 16067 D StrictMode: 	at qig.run(PG:64)
+12-31 09:18:06.835 16023 16067 D StrictMode: StrictMode policy violation; ~duration=29 ms: android.os.strictmode.DiskReadViolation
+12-31 09:18:06.835 16023 16067 D StrictMode: 	at android.os.StrictMode$AndroidBlockGuardPolicy.onReadFromDisk(StrictMode.java:1658)
+12-31 09:18:06.835 16023 16067 D StrictMode: 	at sun.nio.ch.FileDispatcherImpl.size(FileDispatcherImpl.java:106)
+12-31 09:18:06.835 16023 16067 D StrictMode: 	at sun.nio.ch.FileChannelImpl.map(FileChannelImpl.java:945)
+12-31 09:18:06.835 16023 16067 D StrictMode: 	at android.graphics.fonts.Font$Builder.<init>(Font.java:168)
+12-31 09:18:06.835 16023 16067 D StrictMode: 	at android.graphics.fonts.Font$Builder.<init>(Font.java:153)
+12-31 09:18:06.835 16023 16067 D StrictMode: 	at bag.a(PG:25)
+12-31 09:18:06.835 16023 16067 D StrictMode: 	at bac.a(PG:3)
+12-31 09:18:06.835 16023 16067 D StrictMode: 	at azw.b(PG:2)
+12-31 09:18:06.835 16023 16067 D StrictMode: 	at bkb.a(PG:166)
+12-31 09:18:06.835 16023 16067 D StrictMode: 	at aqy.run(PG:173)
+12-31 09:18:06.835 16023 16067 D StrictMode: 	at android.os.Handler.handleCallback(Handler.java:942)
+12-31 09:18:06.835 16023 16067 D StrictMode: 	at android.os.Handler.dispatchMessage(Handler.java:99)
+12-31 09:18:06.835 16023 16067 D StrictMode: 	at android.os.Looper.loopOnce(Looper.java:201)
+12-31 09:18:06.835 16023 16067 D StrictMode: 	at android.os.Looper.loop(Looper.java:288)
+12-31 09:18:06.835 16023 16067 D StrictMode: 	at qgi.run(PG:13)
+12-31 09:18:06.835 16023 16067 D StrictMode: 	at qgg.run(PG:604)
+12-31 09:18:06.835 16023 16067 D StrictMode: 	at java.lang.Thread.run(Thread.java:1012)
+12-31 09:18:06.835 16023 16067 D StrictMode: 	at qig.run(PG:64)
+12-31 09:18:06.835 16023 16067 D StrictMode: StrictMode policy violation; ~duration=29 ms: android.os.strictmode.DiskReadViolation
+12-31 09:18:06.835 16023 16067 D StrictMode: 	at android.os.StrictMode$AndroidBlockGuardPolicy.onReadFromDisk(StrictMode.java:1658)
+12-31 09:18:06.835 16023 16067 D StrictMode: 	at sun.nio.ch.FileChannelImpl.map(FileChannelImpl.java:982)
+12-31 09:18:06.835 16023 16067 D StrictMode: 	at android.graphics.fonts.Font$Builder.<init>(Font.java:168)
+12-31 09:18:06.835 16023 16067 D StrictMode: 	at android.graphics.fonts.Font$Builder.<init>(Font.java:153)
+12-31 09:18:06.835 16023 16067 D StrictMode: 	at bag.a(PG:25)
+12-31 09:18:06.835 16023 16067 D StrictMode: 	at bac.a(PG:3)
+12-31 09:18:06.835 16023 16067 D StrictMode: 	at azw.b(PG:2)
+12-31 09:18:06.835 16023 16067 D StrictMode: 	at bkb.a(PG:166)
+12-31 09:18:06.835 16023 16067 D StrictMode: 	at aqy.run(PG:173)
+12-31 09:18:06.835 16023 16067 D StrictMode: 	at android.os.Handler.handleCallback(Handler.java:942)
+12-31 09:18:06.835 16023 16067 D StrictMode: 	at android.os.Handler.dispatchMessage(Handler.java:99)
+12-31 09:18:06.835 16023 16067 D StrictMode: 	at android.os.Looper.loopOnce(Looper.java:201)
+12-31 09:18:06.835 16023 16067 D StrictMode: 	at android.os.Looper.loop(Looper.java:288)
+12-31 09:18:06.835 16023 16067 D StrictMode: 	at qgi.run(PG:13)
+12-31 09:18:06.835 16023 16067 D StrictMode: 	at qgg.run(PG:604)
+12-31 09:18:06.835 16023 16067 D StrictMode: 	at java.lang.Thread.run(Thread.java:1012)
+12-31 09:18:06.835 16023 16067 D StrictMode: 	at qig.run(PG:64)
+12-31 09:18:06.835 16023 16067 D StrictMode: StrictMode policy violation; ~duration=23 ms: android.os.strictmode.DiskReadViolation
+12-31 09:18:06.835 16023 16067 D StrictMode: 	at android.os.StrictMode$AndroidBlockGuardPolicy.onReadFromDisk(StrictMode.java:1658)
+12-31 09:18:06.835 16023 16067 D StrictMode: 	at sun.nio.ch.FileDispatcherImpl.size(FileDispatcherImpl.java:106)
+12-31 09:18:06.835 16023 16067 D StrictMode: 	at sun.nio.ch.FileChannelImpl.size(FileChannelImpl.java:359)
+12-31 09:18:06.835 16023 16067 D StrictMode: 	at ayy.c(PG:28)
+12-31 09:18:06.835 16023 16067 D StrictMode: 	at bkb.a(PG:174)
+12-31 09:18:06.835 16023 16067 D StrictMode: 	at aqy.run(PG:173)
+12-31 09:18:06.835 16023 16067 D StrictMode: 	at android.os.Handler.handleCallback(Handler.java:942)
+12-31 09:18:06.835 16023 16067 D StrictMode: 	at android.os.Handler.dispatchMessage(Handler.java:99)
+12-31 09:18:06.835 16023 16067 D StrictMode: 	at android.os.Looper.loopOnce(Looper.java:201)
+12-31 09:18:06.835 16023 16067 D StrictMode: 	at android.os.Looper.loop(Looper.java:288)
+12-31 09:18:06.835 16023 16067 D StrictMode: 	at qgi.run(PG:13)
+12-31 09:18:06.835 16023 16067 D StrictMode: 	at qgg.run(PG:604)
+12-31 09:18:06.835 16023 16067 D StrictMode: 	at java.lang.Thread.run(Thread.java:1012)
+12-31 09:18:06.835 16023 16067 D StrictMode: 	at qig.run(PG:64)
+12-31 09:18:06.836 16023 16067 D StrictMode: StrictMode policy violation; ~duration=23 ms: android.os.strictmode.DiskReadViolation
+12-31 09:18:06.836 16023 16067 D StrictMode: 	at android.os.StrictMode$AndroidBlockGuardPolicy.onReadFromDisk(StrictMode.java:1658)
+12-31 09:18:06.836 16023 16067 D StrictMode: 	at sun.nio.ch.FileDispatcherImpl.size(FileDispatcherImpl.java:106)
+12-31 09:18:06.836 16023 16067 D StrictMode: 	at sun.nio.ch.FileChannelImpl.map(FileChannelImpl.java:945)
+12-31 09:18:06.836 16023 16067 D StrictMode: 	at ayy.c(PG:36)
+12-31 09:18:06.836 16023 16067 D StrictMode: 	at bkb.a(PG:174)
+12-31 09:18:06.836 16023 16067 D StrictMode: 	at aqy.run(PG:173)
+12-31 09:18:06.836 16023 16067 D StrictMode: 	at android.os.Handler.handleCallback(Handler.java:942)
+12-31 09:18:06.836 16023 16067 D StrictMode: 	at android.os.Handler.dispatchMessage(Handler.java:99)
+12-31 09:18:06.836 16023 16067 D StrictMode: 	at android.os.Looper.loopOnce(Looper.java:201)
+12-31 09:18:06.836 16023 16067 D StrictMode: 	at android.os.Looper.loop(Looper.java:288)
+12-31 09:18:06.836 16023 16067 D StrictMode: 	at qgi.run(PG:13)
+12-31 09:18:06.836 16023 16067 D StrictMode: 	at qgg.run(PG:604)
+12-31 09:18:06.836 16023 16067 D StrictMode: 	at java.lang.Thread.run(Thread.java:1012)
+12-31 09:18:06.836 16023 16067 D StrictMode: 	at qig.run(PG:64)
+12-31 09:18:06.837 16023 16067 D StrictMode: StrictMode policy violation; ~duration=23 ms: android.os.strictmode.DiskReadViolation
+12-31 09:18:06.837 16023 16067 D StrictMode: 	at android.os.StrictMode$AndroidBlockGuardPolicy.onReadFromDisk(StrictMode.java:1658)
+12-31 09:18:06.837 16023 16067 D StrictMode: 	at sun.nio.ch.FileChannelImpl.map(FileChannelImpl.java:982)
+12-31 09:18:06.837 16023 16067 D StrictMode: 	at ayy.c(PG:36)
+12-31 09:18:06.837 16023 16067 D StrictMode: 	at bkb.a(PG:174)
+12-31 09:18:06.837 16023 16067 D StrictMode: 	at aqy.run(PG:173)
+12-31 09:18:06.837 16023 16067 D StrictMode: 	at android.os.Handler.handleCallback(Handler.java:942)
+12-31 09:18:06.837 16023 16067 D StrictMode: 	at android.os.Handler.dispatchMessage(Handler.java:99)
+12-31 09:18:06.837 16023 16067 D StrictMode: 	at android.os.Looper.loopOnce(Looper.java:201)
+12-31 09:18:06.837 16023 16067 D StrictMode: 	at android.os.Looper.loop(Looper.java:288)
+12-31 09:18:06.837 16023 16067 D StrictMode: 	at qgi.run(PG:13)
+12-31 09:18:06.837 16023 16067 D StrictMode: 	at qgg.run(PG:604)
+12-31 09:18:06.837 16023 16067 D StrictMode: 	at java.lang.Thread.run(Thread.java:1012)
+12-31 09:18:06.837 16023 16067 D StrictMode: 	at qig.run(PG:64)
+12-31 09:18:06.842 16150 16150 D CompatibilityChangeReporter: Compat change id reported: 171979766; UID 10125; state: ENABLED
+12-31 09:18:06.853   515   515 E JobScheduler.Quota: <0>com.android.chrome has 0 EJ quota without running anything
+12-31 09:18:06.854   515   571 I DropBoxManagerService: add tag=system_server_wtf isTagEnabled=true flags=0x2
+12-31 09:18:06.858   515   571 I DropBoxManagerService: add tag=system_server_wtf isTagEnabled=true flags=0x2
+12-31 09:18:06.863 16150 16150 W ziparchive: Unable to open '/data/app/~~EMIbi6-CAoNA5sfwICSHxw==/com.google.android.trichromelibrary_541412337-pJiQJLXeoFWuqrT_gquvtQ==/TrichromeLibrary.dm': No such file or directory
+12-31 09:18:06.864 16150 16150 W ziparchive: Unable to open '/data/app/~~EMIbi6-CAoNA5sfwICSHxw==/com.google.android.trichromelibrary_541412337-pJiQJLXeoFWuqrT_gquvtQ==/TrichromeLibrary.dm': No such file or directory
+12-31 09:18:06.867 16150 16150 W .android.chrome: Entry not found
+12-31 09:18:06.869 16150 16150 D nativeloader: Configuring classloader-namespace for other apk /data/app/~~EMIbi6-CAoNA5sfwICSHxw==/com.google.android.trichromelibrary_541412337-pJiQJLXeoFWuqrT_gquvtQ==/TrichromeLibrary.apk. target_sdk_version=33, uses_libraries=ALL, library_path=/data/app/~~ek2LRXcIATUxSBPMcL7y9Q==/com.android.chrome-yUs4k6UEbxzHDLNvw4ra8Q==/lib/x86_64:/data/app/~~ek2LRXcIATUxSBPMcL7y9Q==/com.android.chrome-yUs4k6UEbxzHDLNvw4ra8Q==/Chrome.apk!/lib/x86_64:/data/app/~~EMIbi6-CAoNA5sfwICSHxw==/com.google.android.trichromelibrary_541412337-pJiQJLXeoFWuqrT_gquvtQ==/TrichromeLibrary.apk!/lib/x86_64, permitted_path=/data:/mnt/expand:/data/user/0/com.android.chrome
+12-31 09:18:06.878 16150 16150 D nativeloader: Configuring classloader-namespace for other apk /data/app/~~ek2LRXcIATUxSBPMcL7y9Q==/com.android.chrome-yUs4k6UEbxzHDLNvw4ra8Q==/Chrome.apk. target_sdk_version=33, uses_libraries=, library_path=/data/app/~~ek2LRXcIATUxSBPMcL7y9Q==/com.android.chrome-yUs4k6UEbxzHDLNvw4ra8Q==/lib/x86_64:/data/app/~~ek2LRXcIATUxSBPMcL7y9Q==/com.android.chrome-yUs4k6UEbxzHDLNvw4ra8Q==/Chrome.apk!/lib/x86_64:/data/app/~~EMIbi6-CAoNA5sfwICSHxw==/com.google.android.trichromelibrary_541412337-pJiQJLXeoFWuqrT_gquvtQ==/TrichromeLibrary.apk!/lib/x86_64, permitted_path=/data:/mnt/expand:/data/user/0/com.android.chrome
+12-31 09:18:06.896 16150 16150 V GraphicsEnvironment: ANGLE Developer option for 'com.android.chrome' set to: 'default'
+12-31 09:18:06.897 16150 16150 V GraphicsEnvironment: ANGLE GameManagerService for com.android.chrome: false
+12-31 09:18:06.897 16150 16150 V GraphicsEnvironment: Neither updatable production driver nor prerelease driver is supported.
+12-31 09:18:06.899 16150 16150 I LoadedApk: No resource references to update in package com.google.android.trichromelibrary
+12-31 09:18:06.899 16150 16150 D NetworkSecurityConfig: Using Network Security Config from resource 0_resource_name_obfuscated debugBuild: false
+12-31 09:18:06.900 16150 16150 D NetworkSecurityConfig: Using Network Security Config from resource 0_resource_name_obfuscated debugBuild: false
+12-31 09:18:06.910 16150 16150 I cr_SplitCompatApp: Launched version=109.0.5414.123 minSdkVersion=29 isBundle=true processName=com.android.chrome isIsolated=false
+12-31 09:18:06.967 16150 16176 I cr_LibraryLoader: Using ModernLinker
+12-31 09:18:06.967 16150 16176 I cr_LibraryLoader: Loading monochrome_64 from within /data/app/~~ek2LRXcIATUxSBPMcL7y9Q==/com.android.chrome-yUs4k6UEbxzHDLNvw4ra8Q==/Chrome.apk
+12-31 09:18:06.968  1207  1618 I FontLog : Received query Google Sans, URI content://com.google.android.gms.fonts [CONTEXT service_id=132 ]
+12-31 09:18:06.968  1207  1618 I FontLog : Query [Google Sans] resolved to {Google Sans, wdth 100.0, wght 400, ital 0.0, bestEffort false} [CONTEXT service_id=132 ]
+12-31 09:18:06.970  1207  1618 I FontLog : Font PFD returned from cache for {Google Sans, wdth 100.0, wght 400, ital 0.0, bestEffort false} [CONTEXT service_id=132 ]
+12-31 09:18:06.970  1207  1618 I FontLog : Fetch {Google Sans, wdth 100.0, wght 400, ital 0.0, bestEffort false} end status Status{statusCode=SUCCESS, resolution=null} [CONTEXT service_id=132 ]
+12-31 09:18:06.974   515  2153 D CompatibilityChangeReporter: Compat change id reported: 161145287; UID 10125; state: DISABLED
+12-31 09:18:06.976 16150 16176 I cr_ModernLinker: loadLibraryImplLocked: monochrome_64, relroMode=1
+12-31 09:18:06.977  1207  1618 I FontLog : Pulling font file for id = 75, cache size = 6 [CONTEXT service_id=132 ]
+12-31 09:18:06.986  1207  1618 I FontLog : Received query Google Sans:500, URI content://com.google.android.gms.fonts [CONTEXT service_id=132 ]
+12-31 09:18:06.986  1207  1618 I FontLog : Query [Google Sans:500] resolved to {Google Sans, wdth 100.0, wght 500, ital 0.0, bestEffort false} [CONTEXT service_id=132 ]
+12-31 09:18:06.987  1207  1618 I FontLog : Font PFD returned from cache for {Google Sans, wdth 100.0, wght 500, ital 0.0, bestEffort false} [CONTEXT service_id=132 ]
+12-31 09:18:06.988  1207  1618 I FontLog : Fetch {Google Sans, wdth 100.0, wght 500, ital 0.0, bestEffort false} end status Status{statusCode=SUCCESS, resolution=null} [CONTEXT service_id=132 ]
+12-31 09:18:06.990 16150 16178 D CompatibilityChangeReporter: Compat change id reported: 183155436; UID 10125; state: ENABLED
+12-31 09:18:06.995  1207  1618 I FontLog : Pulling font file for id = 76, cache size = 5 [CONTEXT service_id=132 ]
+12-31 09:18:06.998 16150 16178 W DynamiteModule: Local module descriptor class for com.google.android.gms.googlecertificates not found.
+12-31 09:18:07.003  1207  1618 I FontLog : Received query Google Sans:700, URI content://com.google.android.gms.fonts [CONTEXT service_id=132 ]
+12-31 09:18:07.004  1207  1618 I FontLog : Query [Google Sans:700] resolved to {Google Sans, wdth 100.0, wght 700, ital 0.0, bestEffort false} [CONTEXT service_id=132 ]
+12-31 09:18:07.014  1207  1618 I FontLog : Fetch {Google Sans, wdth 100.0, wght 700, ital 0.0, bestEffort false} end status Status{statusCode=SUCCESS, resolution=null} [CONTEXT service_id=132 ]
+12-31 09:18:07.017 16150 16178 W ziparchive: Unable to open '/data/user_de/0/com.google.android.gms/app_chimera/m/00000002/DynamiteLoader.dm': No such file or directory
+12-31 09:18:07.017 16150 16178 W ziparchive: Unable to open '/data/user_de/0/com.google.android.gms/app_chimera/m/00000002/DynamiteLoader.dm': No such file or directory
+12-31 09:18:07.018  1207  1618 I FontLog : Pulling font file for id = 77, cache size = 6 [CONTEXT service_id=132 ]
+12-31 09:18:07.026 16150 16178 I DynamiteModule: Considering local module com.google.android.gms.googlecertificates:0 and remote module com.google.android.gms.googlecertificates:7
+12-31 09:18:07.026 16150 16178 I DynamiteModule: Selected remote version of com.google.android.gms.googlecertificates, version >= 7
+12-31 09:18:07.060 16150 16178 W ziparchive: Unable to open '/data/user_de/0/com.google.android.gms/app_chimera/m/00000005/GoogleCertificates.dm': No such file or directory
+12-31 09:18:07.060 16150 16178 W ziparchive: Unable to open '/data/user_de/0/com.google.android.gms/app_chimera/m/00000005/GoogleCertificates.dm': No such file or directory
+12-31 09:18:07.061   725   725 I wpa_supplicant: wlan0: CTRL-EVENT-BEACON-LOSS 
+12-31 09:18:07.076   515  2153 E AppOps  : Bad call made by uid 10125. Package "com.google.android.gms" does not belong to uid 10125.
+12-31 09:18:07.083   515  2153 E AppOps  : Bad call made by uid 10125. Package "com.google.android.gms" does not belong to uid 10125.
+12-31 09:18:07.085   515  2153 E AppOps  : Bad call made by uid 10125. Package "com.google.android.gms" does not belong to uid 10125.
+12-31 09:18:07.090 16150 16176 I cr_LibraryLoader: Successfully loaded native library
+12-31 09:18:07.092 16150 16176 I cr_CachingUmaRecorder: Flushed 25 samples from 24 histograms.
+12-31 09:18:07.386 16023 16055 W YouTube : Could not register for notifications with InnerTube: 
+12-31 09:18:07.386 16023 16055 W YouTube : aali: xud: Precondition check failed.
+12-31 09:18:07.386 16023 16055 W YouTube : 	at zyd.apply(PG:41)
+12-31 09:18:07.386 16023 16055 W YouTube : 	at xbn.u(PG:15)
+12-31 09:18:07.386 16023 16055 W YouTube : 	at xbn.d(PG:11)
+12-31 09:18:07.386 16023 16055 W YouTube : 	at aald.d(PG:18)
+12-31 09:18:07.386 16023 16055 W YouTube : 	at aepi.g(PG:493)
+12-31 09:18:07.386 16023 16055 W YouTube : 	at aepi.j(PG:335)
+12-31 09:18:07.386 16023 16055 W YouTube : 	at aepi.e(PG:15)
+12-31 09:18:07.386 16023 16055 W YouTube : 	at ste.invokeSuspend(PG:175)
+12-31 09:18:07.386 16023 16055 W YouTube : 	at bbaq.resumeWith(PG:12)
+12-31 09:18:07.386 16023 16055 W YouTube : 	at bbfs.run(PG:109)
+12-31 09:18:07.386 16023 16055 W YouTube : 	at qgx.run(PG:7)
+12-31 09:18:07.386 16023 16055 W YouTube : 	at alga.run(PG:50)
+12-31 09:18:07.386 16023 16055 W YouTube : 	at qgg.run(PG:253)
+12-31 09:18:07.386 16023 16055 W YouTube : 	at qgg.run(PG:604)
+12-31 09:18:07.386 16023 16055 W YouTube : 	at java.lang.Thread.run(Thread.java:1012)
+12-31 09:18:07.386 16023 16055 W YouTube : 	at qig.run(PG:64)
+12-31 09:18:07.386 16023 16055 W YouTube : Caused by: xud: Precondition check failed.
+12-31 09:18:07.386 16023 16055 W YouTube : 	at aaka.e(PG:24)
+12-31 09:18:07.386 16023 16055 W YouTube : 	at xig.e(PG:41)
+12-31 09:18:07.386 16023 16055 W YouTube : 	at xig.d(PG:2)
+12-31 09:18:07.386 16023 16055 W YouTube : 	at uup.run(PG:347)
+12-31 09:18:07.386 16023 16055 W YouTube : 	at azjk.run(PG:27)
+12-31 09:18:07.386 16023 16055 W YouTube : 	... 6 more
+12-31 09:18:07.386 16023 16055 W YouTube : Caused by: xes
+12-31 09:18:07.386 16023 16055 W YouTube : 	at uup.run(PG:271)
+12-31 09:18:07.386 16023 16055 W YouTube : 	... 7 more
+--------- beginning of kernel
+12-31 09:18:08.627     0     0 W healthd : battery l=100 v=5000 t=25.0 h=2 st=2 c=900000 fc=3000000 cc=10 chg=a
+12-31 09:18:08.860   515   571 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.DROPBOX_ENTRY_ADDED flg=0x10 (has extras) } to com.google.android.gms/.stats.service.DropBoxEntryAddedReceiver
+12-31 09:18:08.860   515   571 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.DROPBOX_ENTRY_ADDED flg=0x10 (has extras) } to com.google.android.gms/.chimera.GmsIntentOperationService$PersistentTrustedReceiver
+12-31 09:18:09.494 16023 16055 W YouTube : Could not register for notifications with InnerTube: 
+12-31 09:18:09.494 16023 16055 W YouTube : aali: xud: Precondition check failed.
+12-31 09:18:09.494 16023 16055 W YouTube : 	at zyd.apply(PG:41)
+12-31 09:18:09.494 16023 16055 W YouTube : 	at xbn.u(PG:15)
+12-31 09:18:09.494 16023 16055 W YouTube : 	at xbn.d(PG:11)
+12-31 09:18:09.494 16023 16055 W YouTube : 	at aald.d(PG:18)
+12-31 09:18:09.494 16023 16055 W YouTube : 	at aepi.g(PG:493)
+12-31 09:18:09.494 16023 16055 W YouTube : 	at aepi.j(PG:335)
+12-31 09:18:09.494 16023 16055 W YouTube : 	at aepi.e(PG:15)
+12-31 09:18:09.494 16023 16055 W YouTube : 	at ste.invokeSuspend(PG:175)
+12-31 09:18:09.494 16023 16055 W YouTube : 	at bbaq.resumeWith(PG:12)
+12-31 09:18:09.494 16023 16055 W YouTube : 	at bbfs.run(PG:109)
+12-31 09:18:09.494 16023 16055 W YouTube : 	at qgx.run(PG:7)
+12-31 09:18:09.494 16023 16055 W YouTube : 	at alga.run(PG:50)
+12-31 09:18:09.494 16023 16055 W YouTube : 	at qgg.run(PG:253)
+12-31 09:18:09.494 16023 16055 W YouTube : 	at qgg.run(PG:604)
+12-31 09:18:09.494 16023 16055 W YouTube : 	at java.lang.Thread.run(Thread.java:1012)
+12-31 09:18:09.494 16023 16055 W YouTube : 	at qig.run(PG:64)
+12-31 09:18:09.494 16023 16055 W YouTube : Caused by: xud: Precondition check failed.
+12-31 09:18:09.494 16023 16055 W YouTube : 	at aaka.e(PG:24)
+12-31 09:18:09.494 16023 16055 W YouTube : 	at xig.e(PG:41)
+12-31 09:18:09.494 16023 16055 W YouTube : 	at xig.d(PG:2)
+12-31 09:18:09.494 16023 16055 W YouTube : 	at uup.run(PG:347)
+12-31 09:18:09.494 16023 16055 W YouTube : 	at azjk.run(PG:27)
+12-31 09:18:09.494 16023 16055 W YouTube : 	... 6 more
+12-31 09:18:09.494 16023 16055 W YouTube : Caused by: xes
+12-31 09:18:09.494 16023 16055 W YouTube : 	at uup.run(PG:271)
+12-31 09:18:09.494 16023 16055 W YouTube : 	... 7 more
+12-31 09:18:09.820 15541 15559 D EGL_emulation: app_time_stats: avg=60000.13ms min=60000.13ms max=60000.13ms count=1
+12-31 09:18:11.158   304   779 I netd    : setProcSysNet(4, 2, wlan0, retrans_time_ms, 750) <0.10ms>
+12-31 09:18:11.159   304   779 I netd    : setProcSysNet(4, 2, wlan0, ucast_solicit, 10) <0.03ms>
+12-31 09:18:11.159   304   779 I netd    : setProcSysNet(6, 2, wlan0, retrans_time_ms, 750) <0.06ms>
+12-31 09:18:11.159   304   779 I netd    : setProcSysNet(6, 2, wlan0, ucast_solicit, 10) <0.03ms>
+12-31 09:18:12.839 16023 16055 W YouTube : Could not register for notifications with InnerTube: 
+12-31 09:18:12.839 16023 16055 W YouTube : aali: xud: Precondition check failed.
+12-31 09:18:12.839 16023 16055 W YouTube : 	at zyd.apply(PG:41)
+12-31 09:18:12.839 16023 16055 W YouTube : 	at xbn.u(PG:15)
+12-31 09:18:12.839 16023 16055 W YouTube : 	at xbn.d(PG:11)
+12-31 09:18:12.839 16023 16055 W YouTube : 	at aald.d(PG:18)
+12-31 09:18:12.839 16023 16055 W YouTube : 	at aepi.g(PG:493)
+12-31 09:18:12.839 16023 16055 W YouTube : 	at aepi.j(PG:335)
+12-31 09:18:12.839 16023 16055 W YouTube : 	at aepi.e(PG:15)
+12-31 09:18:12.839 16023 16055 W YouTube : 	at ste.invokeSuspend(PG:175)
+12-31 09:18:12.839 16023 16055 W YouTube : 	at bbaq.resumeWith(PG:12)
+12-31 09:18:12.839 16023 16055 W YouTube : 	at bbfs.run(PG:109)
+12-31 09:18:12.839 16023 16055 W YouTube : 	at qgx.run(PG:7)
+12-31 09:18:12.839 16023 16055 W YouTube : 	at alga.run(PG:50)
+12-31 09:18:12.839 16023 16055 W YouTube : 	at qgg.run(PG:253)
+12-31 09:18:12.839 16023 16055 W YouTube : 	at qgg.run(PG:604)
+12-31 09:18:12.839 16023 16055 W YouTube : 	at java.lang.Thread.run(Thread.java:1012)
+12-31 09:18:12.839 16023 16055 W YouTube : 	at qig.run(PG:64)
+12-31 09:18:12.839 16023 16055 W YouTube : Caused by: xud: Precondition check failed.
+12-31 09:18:12.839 16023 16055 W YouTube : 	at aaka.e(PG:24)
+12-31 09:18:12.839 16023 16055 W YouTube : 	at xig.e(PG:41)
+12-31 09:18:12.839 16023 16055 W YouTube : 	at xig.d(PG:2)
+12-31 09:18:12.839 16023 16055 W YouTube : 	at uup.run(PG:347)
+12-31 09:18:12.839 16023 16055 W YouTube : 	at azjk.run(PG:27)
+12-31 09:18:12.839 16023 16055 W YouTube : 	... 6 more
+12-31 09:18:12.839 16023 16055 W YouTube : Caused by: xes
+12-31 09:18:12.839 16023 16055 W YouTube : 	at uup.run(PG:271)
+12-31 09:18:12.839 16023 16055 W YouTube : 	... 7 more
+12-31 09:18:14.297 16023 16054 W GoogleApiManager: pno could not execute call because it requires feature (get_storage_info_api, 1).
+12-31 09:18:14.715 16023 16117 W SQLiteLog: (28) double-quoted string literal: "c0ff85d7-574e-410b-b19b-da08eb23970c"
+12-31 09:18:14.715 16023 16117 W SQLiteLog: (28) double-quoted string literal: "42fd459b-179f-4af5-b736-5d580ed95236"
+12-31 09:18:14.715 16023 16117 W SQLiteLog: (28) double-quoted string literal: "541a3b54-a3f4-4e46-b21b-ea65001ce64e"
+12-31 09:18:14.715 16023 16117 W SQLiteLog: (28) double-quoted string literal: "b45c4832-d4f2-46a5-8f51-df4956a763f3"
+12-31 09:18:14.715 16023 16117 W SQLiteLog: (28) double-quoted string literal: "c7ba8153-1ee3-4d39-8ff5-883476ffcf31"
+12-31 09:18:14.715 16023 16117 W SQLiteLog: (28) double-quoted string literal: "c4446603-5b50-4066-b1b0-1207ac943b24"
+12-31 09:18:14.715 16023 16117 W SQLiteLog: (28) double-quoted string literal: "20a0ae84-86ac-4dbd-919b-b57213cd3fc4"
+12-31 09:18:14.715 16023 16117 W SQLiteLog: (28) double-quoted string literal: "b8f4a118-70cb-4600-9f30-197ce35fcb81"
+12-31 09:18:14.715 16023 16117 W SQLiteLog: (28) double-quoted string literal: "d99f58af-0d57-441f-9fa1-337bca1c481c"
+12-31 09:18:14.715 16023 16117 W SQLiteLog: (28) double-quoted string literal: "27f2f30c-3c43-4453-81fa-e6bb14e82182"
+12-31 09:18:14.715 16023 16117 W SQLiteLog: (28) double-quoted string literal: "736d2412-7649-481b-b135-58cbe67bffb0"
+12-31 09:18:14.715 16023 16117 W SQLiteLog: (28) double-quoted string literal: "b043c389-e089-4382-8b72-7f88569c394d"
+12-31 09:18:14.715 16023 16117 W SQLiteLog: (28) double-quoted string literal: "d00e28fc-c00c-43d5-8761-144e0554a241"
+12-31 09:18:14.715 16023 16117 W SQLiteLog: (28) double-quoted string literal: "61944f77-519f-4c1d-8bf3-c1a5672011d3"
+12-31 09:18:14.715 16023 16117 W SQLiteLog: (28) double-quoted string literal: "e7779081-56c4-43e9-b15f-28b05e18a3b3"
+12-31 09:18:14.715 16023 16117 W SQLiteLog: (28) double-quoted string literal: "7d307970-2783-4f7f-a406-9e8be8d7e0e7"
+12-31 09:18:14.715 16023 16117 W SQLiteLog: (28) double-quoted string literal: "e039f5da-1994-4a6b-bd71-72bcede08cbc"
+12-31 09:18:14.715 16023 16117 W SQLiteLog: (28) double-quoted string literal: "c7ba9724-ee16-4b11-a164-60983d801f60"
+12-31 09:18:14.715 16023 16117 W SQLiteLog: (28) double-quoted string literal: "f63b06fb-9d06-4ded-abac-0fa885b8c7f7"
+12-31 09:18:14.715 16023 16117 W SQLiteLog: (28) double-quoted string literal: "2edf3bd0-d230-4f54-9b54-b00dc5037a3b"
+12-31 09:18:14.715 16023 16117 W SQLiteLog: (28) double-quoted string literal: "e23a53e5-309c-41e9-a1d3-34d1954c2382"
+12-31 09:18:14.715 16023 16117 W SQLiteLog: (28) double-quoted string literal: "8774cf39-bd7b-4ebc-a34d-f3db91ef4776"
+12-31 09:18:14.716 16023 16117 W SQLiteLog: (28) double-quoted string literal: "13ba2057-12c3-43c6-b921-00a214e5f10b"
+12-31 09:18:14.716 16023 16117 W SQLiteLog: (28) double-quoted string literal: "6eb2f7ef-a347-4ce7-b67c-6ca203d4155b"
+12-31 09:18:15.003   725   725 I wpa_supplicant: wlan0: CTRL-EVENT-BEACON-LOSS 
+12-31 09:18:15.025   836   847 I rkstack.process: Background young concurrent copying GC freed 20942(2427KB) AllocSpace objects, 0(0B) LOS objects, 47% free, 2770KB/5315KB, paused 11.585ms,52us total 21.098ms
+12-31 09:18:16.736  1728  1728 D BoundBrokerSvc: onUnbind: Intent { act=com.google.android.gms.measurement.START pkg=com.google.android.gms }
+12-31 09:18:18.826 16023 16055 W YouTube : Could not register for notifications with InnerTube: 
+12-31 09:18:18.826 16023 16055 W YouTube : aali: xud: Precondition check failed.
+12-31 09:18:18.826 16023 16055 W YouTube : 	at zyd.apply(PG:41)
+12-31 09:18:18.826 16023 16055 W YouTube : 	at xbn.u(PG:15)
+12-31 09:18:18.826 16023 16055 W YouTube : 	at xbn.d(PG:11)
+12-31 09:18:18.826 16023 16055 W YouTube : 	at aald.d(PG:18)
+12-31 09:18:18.826 16023 16055 W YouTube : 	at aepi.g(PG:493)
+12-31 09:18:18.826 16023 16055 W YouTube : 	at aepi.j(PG:335)
+12-31 09:18:18.826 16023 16055 W YouTube : 	at aepi.e(PG:15)
+12-31 09:18:18.826 16023 16055 W YouTube : 	at ste.invokeSuspend(PG:175)
+12-31 09:18:18.826 16023 16055 W YouTube : 	at bbaq.resumeWith(PG:12)
+12-31 09:18:18.826 16023 16055 W YouTube : 	at bbfs.run(PG:109)
+12-31 09:18:18.826 16023 16055 W YouTube : 	at qgx.run(PG:7)
+12-31 09:18:18.826 16023 16055 W YouTube : 	at alga.run(PG:50)
+12-31 09:18:18.826 16023 16055 W YouTube : 	at qgg.run(PG:253)
+12-31 09:18:18.826 16023 16055 W YouTube : 	at qgg.run(PG:604)
+12-31 09:18:18.826 16023 16055 W YouTube : 	at java.lang.Thread.run(Thread.java:1012)
+12-31 09:18:18.826 16023 16055 W YouTube : 	at qig.run(PG:64)
+12-31 09:18:18.826 16023 16055 W YouTube : Caused by: xud: Precondition check failed.
+12-31 09:18:18.826 16023 16055 W YouTube : 	at aaka.e(PG:24)
+12-31 09:18:18.826 16023 16055 W YouTube : 	at xig.e(PG:41)
+12-31 09:18:18.826 16023 16055 W YouTube : 	at xig.d(PG:2)
+12-31 09:18:18.826 16023 16055 W YouTube : 	at uup.run(PG:347)
+12-31 09:18:18.826 16023 16055 W YouTube : 	at azjk.run(PG:27)
+12-31 09:18:18.826 16023 16055 W YouTube : 	... 6 more
+12-31 09:18:18.826 16023 16055 W YouTube : Caused by: xes
+12-31 09:18:18.826 16023 16055 W YouTube : 	at uup.run(PG:271)
+12-31 09:18:18.826 16023 16055 W YouTube : 	... 7 more
+12-31 09:18:19.384   515  2162 I ActivityManager: Killing 4949:com.google.android.documentsui/u0a85 (adj 945): empty for 1800s
+12-31 09:18:19.385   515  2162 I ActivityManager: Killing 2553:android.process.media/u0a77 (adj 955): empty for 1800s
+12-31 09:18:19.401   305   305 I Zygote  : Process 2553 exited due to signal 9 (Killed)
+12-31 09:18:19.409   305   305 I Zygote  : Process 4949 exited due to signal 9 (Killed)
+12-31 09:18:19.411   515   573 I libprocessgroup: Successfully killed process cgroup uid 10085 pid 4949 in 25ms
+12-31 09:18:19.411   515   563 W ActivityManager: setHasOverlayUi called on unknown pid: 4949
+12-31 09:18:19.412   515   573 I libprocessgroup: Successfully killed process cgroup uid 10077 pid 2553 in 0ms
+12-31 09:18:19.972  1728  1728 D BoundBrokerSvc: onUnbind: Intent { act=com.google.android.gms.potokens.service.START dat=chimera-action:/... cmp=com.google.android.gms/.chimera.GmsApiService }
+12-31 09:18:22.144   732   745 I ndroid.systemui: Background young concurrent copying GC freed 208640(10MB) AllocSpace objects, 0(0B) LOS objects, 28% free, 22MB/32MB, paused 13.653ms,130us total 466.067ms
+12-31 09:18:22.948   725   725 I wpa_supplicant: wlan0: CTRL-EVENT-BEACON-LOSS 
+12-31 09:18:23.399   732   745 I ndroid.systemui: Background concurrent copying GC freed 355380(19MB) AllocSpace objects, 0(0B) LOS objects, 49% free, 18MB/36MB, paused 895us,312us total 451.601ms
+12-31 09:18:24.958   732   812 D EGL_emulation: app_time_stats: avg=24928.51ms min=24928.51ms max=24928.51ms count=1
+12-31 09:18:29.348  1207  1207 D BoundBrokerSvc: onUnbind: Intent { act=com.google.android.gms.phenotype.service.START pkg=com.google.android.gms }
+12-31 09:18:30.869   725   725 I wpa_supplicant: wlan0: CTRL-EVENT-BEACON-LOSS 
+12-31 09:18:34.661 16023 16055 W YouTube : Could not register for notifications with InnerTube: 
+12-31 09:18:34.661 16023 16055 W YouTube : aali: xud: Precondition check failed.
+12-31 09:18:34.661 16023 16055 W YouTube : 	at zyd.apply(PG:41)
+12-31 09:18:34.661 16023 16055 W YouTube : 	at xbn.u(PG:15)
+12-31 09:18:34.661 16023 16055 W YouTube : 	at xbn.d(PG:11)
+12-31 09:18:34.661 16023 16055 W YouTube : 	at aald.d(PG:18)
+12-31 09:18:34.661 16023 16055 W YouTube : 	at aepi.g(PG:493)
+12-31 09:18:34.661 16023 16055 W YouTube : 	at aepi.j(PG:335)
+12-31 09:18:34.661 16023 16055 W YouTube : 	at aepi.e(PG:15)
+12-31 09:18:34.661 16023 16055 W YouTube : 	at ste.invokeSuspend(PG:175)
+12-31 09:18:34.661 16023 16055 W YouTube : 	at bbaq.resumeWith(PG:12)
+12-31 09:18:34.661 16023 16055 W YouTube : 	at bbfs.run(PG:109)
+12-31 09:18:34.661 16023 16055 W YouTube : 	at qgx.run(PG:7)
+12-31 09:18:34.661 16023 16055 W YouTube : 	at alga.run(PG:50)
+12-31 09:18:34.661 16023 16055 W YouTube : 	at qgg.run(PG:253)
+12-31 09:18:34.661 16023 16055 W YouTube : 	at qgg.run(PG:604)
+12-31 09:18:34.661 16023 16055 W YouTube : 	at java.lang.Thread.run(Thread.java:1012)
+12-31 09:18:34.661 16023 16055 W YouTube : 	at qig.run(PG:64)
+12-31 09:18:34.661 16023 16055 W YouTube : Caused by: xud: Precondition check failed.
+12-31 09:18:34.661 16023 16055 W YouTube : 	at aaka.e(PG:24)
+12-31 09:18:34.661 16023 16055 W YouTube : 	at xig.e(PG:41)
+12-31 09:18:34.661 16023 16055 W YouTube : 	at xig.d(PG:2)
+12-31 09:18:34.661 16023 16055 W YouTube : 	at uup.run(PG:347)
+12-31 09:18:34.661 16023 16055 W YouTube : 	at azjk.run(PG:27)
+12-31 09:18:34.661 16023 16055 W YouTube : 	... 6 more
+12-31 09:18:34.661 16023 16055 W YouTube : Caused by: xes
+12-31 09:18:34.661 16023 16055 W YouTube : 	at uup.run(PG:271)
+12-31 09:18:34.661 16023 16055 W YouTube : 	... 7 more
+12-31 09:18:39.061   725   725 I wpa_supplicant: wlan0: CTRL-EVENT-BEACON-LOSS 
+12-31 09:18:46.997   725   725 I wpa_supplicant: wlan0: CTRL-EVENT-BEACON-LOSS 
+12-31 09:18:54.932   725   725 I wpa_supplicant: wlan0: CTRL-EVENT-BEACON-LOSS 
+12-31 09:18:54.957   732   812 D EGL_emulation: app_time_stats: avg=29999.34ms min=29999.34ms max=29999.34ms count=1
+12-31 09:18:56.659 15938 15999 I BugleRcsEngine: [83] bgvx.run: delay time out, reset attempts 1 and process SIM event
+12-31 09:18:56.660 15938 15999 W BugleRcsEngine: [83] bgvu.a: (Sim): process intent: android.intent.action.SIM_STATE_CHANGED
+12-31 09:18:56.665 15938 15999 I BugleRcsEngine: [83] bgvu.o: (Sim): Processing an intent
+12-31 09:18:56.665 15938 15999 I BugleRcsEngine: [83] bgvu.z: (Sim): Ignoring duplicate SIM state: LOADED
+12-31 09:19:00.009  1477  1993 I AiAiEcho: Predicting[0]: 
+12-31 09:19:00.009  1477  1993 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-31 09:19:00.010  1477  1993 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-31 09:19:00.010  1477  1993 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-31 09:19:00.011  1477  1993 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface media_data_manager with targets# 0
+12-31 09:19:00.027   732   732 D SsMediaDataProvider: Forwarding Smartspace updates []
+12-31 09:19:00.030   732   812 D EGL_emulation: app_time_stats: avg=5072.08ms min=5072.08ms max=5072.08ms count=1
+12-31 09:19:02.868   725   725 I wpa_supplicant: wlan0: CTRL-EVENT-BEACON-LOSS 
+12-31 09:19:04.730 16023 16055 W YouTube : Could not register for notifications with InnerTube: 
+12-31 09:19:04.730 16023 16055 W YouTube : aali: xud: Precondition check failed.
+12-31 09:19:04.730 16023 16055 W YouTube : 	at zyd.apply(PG:41)
+12-31 09:19:04.730 16023 16055 W YouTube : 	at xbn.u(PG:15)
+12-31 09:19:04.730 16023 16055 W YouTube : 	at xbn.d(PG:11)
+12-31 09:19:04.730 16023 16055 W YouTube : 	at aald.d(PG:18)
+12-31 09:19:04.730 16023 16055 W YouTube : 	at aepi.g(PG:493)
+12-31 09:19:04.730 16023 16055 W YouTube : 	at aepi.j(PG:335)
+12-31 09:19:04.730 16023 16055 W YouTube : 	at aepi.e(PG:15)
+12-31 09:19:04.730 16023 16055 W YouTube : 	at ste.invokeSuspend(PG:175)
+12-31 09:19:04.730 16023 16055 W YouTube : 	at bbaq.resumeWith(PG:12)
+12-31 09:19:04.730 16023 16055 W YouTube : 	at bbfs.run(PG:109)
+12-31 09:19:04.730 16023 16055 W YouTube : 	at qgx.run(PG:7)
+12-31 09:19:04.730 16023 16055 W YouTube : 	at alga.run(PG:50)
+12-31 09:19:04.730 16023 16055 W YouTube : 	at qgg.run(PG:253)
+12-31 09:19:04.730 16023 16055 W YouTube : 	at qgg.run(PG:604)
+12-31 09:19:04.730 16023 16055 W YouTube : 	at java.lang.Thread.run(Thread.java:1012)
+12-31 09:19:04.730 16023 16055 W YouTube : 	at qig.run(PG:64)
+12-31 09:19:04.730 16023 16055 W YouTube : Caused by: xud: Precondition check failed.
+12-31 09:19:04.730 16023 16055 W YouTube : 	at aaka.e(PG:24)
+12-31 09:19:04.730 16023 16055 W YouTube : 	at xig.e(PG:41)
+12-31 09:19:04.730 16023 16055 W YouTube : 	at xig.d(PG:2)
+12-31 09:19:04.730 16023 16055 W YouTube : 	at uup.run(PG:347)
+12-31 09:19:04.730 16023 16055 W YouTube : 	at azjk.run(PG:27)
+12-31 09:19:04.730 16023 16055 W YouTube : 	... 6 more
+12-31 09:19:04.730 16023 16055 W YouTube : Caused by: xes
+12-31 09:19:04.730 16023 16055 W YouTube : 	at uup.run(PG:271)
+12-31 09:19:04.730 16023 16055 W YouTube : 	... 7 more
+12-31 09:19:04.733 16023 16055 W SQLiteLog: (28) double-quoted string literal: "3dd9034c-7a74-4792-aca9-e2a8668f464c"
+12-31 09:19:05.434 16195 16195 W ProcessState: Extra binder thread started, but 0 threads requested. Do not use *startThreadPool when zero threads are requested.
+12-31 09:19:05.446   150   150 I hwservicemanager: getTransport: Cannot find entry android.hardware.graphics.mapper@4.0::IMapper/default in either framework or device VINTF manifest.
+12-31 09:19:05.447 16195 16196 I Gralloc4: mapper 4.x is not supported
+12-31 09:19:05.465 16195 16196 D HostConnection: HostComposition ext ANDROID_EMU_CHECKSUM_HELPER_v1 ANDROID_EMU_native_sync_v2 ANDROID_EMU_dma_v1 ANDROID_EMU_direct_mem ANDROID_EMU_host_composition_v1 ANDROID_EMU_host_composition_v2 ANDROID_EMU_vulkan ANDROID_EMU_deferred_vulkan_commands ANDROID_EMU_vulkan_null_optional_strings ANDROID_EMU_vulkan_create_resources_with_requirements ANDROID_EMU_YUV_Cache ANDROID_EMU_vulkan_ignored_handles ANDROID_EMU_has_shared_slots_host_memory_allocator ANDROID_EMU_vulkan_free_memory_sync ANDROID_EMU_vulkan_shader_float16_int8 ANDROID_EMU_vulkan_async_queue_submit ANDROID_EMU_vulkan_queue_submit_with_commands ANDROID_EMU_sync_buffer_data ANDROID_EMU_vulkan_async_qsri ANDROID_EMU_read_color_buffer_dma ANDROID_EMU_hwc_multi_configs ANDROID_EMU_hwc_color_transform GL_OES_EGL_image_external_essl3 GL_OES_vertex_array_object GL_KHR_texture_compression_astc_ldr ANDROID_EMU_host_side_tracing ANDROID_EMU_gles_max_version_3_0 
+12-31 09:19:05.699 16198 16198 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-31 09:19:05.703 16198 16198 I AndroidRuntime: Using default boot image
+12-31 09:19:05.703 16198 16198 I AndroidRuntime: Leaving lock profiling enabled
+12-31 09:19:05.705 16198 16198 I app_process: Core platform API reporting enabled, enforcing=false
+12-31 09:19:05.706 16198 16198 I app_process: Using CollectorTypeCC GC.
+12-31 09:19:05.787 16198 16198 D app_process: Time zone APEX ICU file found: /apex/com.android.tzdata/etc/icu/icu_tzdata.dat
+12-31 09:19:05.787 16198 16198 D app_process: I18n APEX ICU file found: /apex/com.android.i18n/etc/icu/icudt70l.dat
+12-31 09:19:05.793 16198 16198 W app_process: Unexpected CPU variant for x86: x86_64.
+12-31 09:19:05.793 16198 16198 W app_process: Known variants: atom, sandybridge, silvermont, kabylake, default
+12-31 09:19:05.796 16198 16198 W app_process: ClassLoaderContext classpath size mismatch. expected=0, found=1 (PCL[] | PCL[/system/framework/android.test.runner.jar*2649186567])
+12-31 09:19:05.812 16198 16198 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-31 09:19:05.818  1477  1504 I AiAiEcho: Settings cha with uri: content://settings/secure/accessibility_enabled
+12-31 09:19:05.818   515   515 D BatterySaverPolicy: accessibility changed to true, updating policy.
+12-31 09:19:05.819  1477  1993 I AiAiEcho: Predicting[0]: 
+12-31 09:19:05.819  1477  1993 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-31 09:19:05.819  1477  1993 I AiAiEcho: Predicting[0]: 
+12-31 09:19:05.820  1477  1993 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-31 09:19:05.821  1736  1895 I A       : NGA disabled due to not being eligible.
+12-31 09:19:05.822 16198 16214 V UiAutomation: Init UiAutomation@1073cc8[id=273, flags=0]
+12-31 09:19:05.822  1477  1993 I AiAiEcho: Predicting[0]: 
+12-31 09:19:05.822  1477  1993 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-31 09:19:05.829  1477  1993 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-31 09:19:05.831  1477  1993 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-31 09:19:05.831  1477  1993 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface media_data_manager with targets# 0
+12-31 09:19:05.832  1477  1993 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-31 09:19:05.832  1477  1993 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-31 09:19:05.832  1477  1993 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface media_data_manager with targets# 0
+12-31 09:19:05.833  1477  1993 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-31 09:19:05.833  1477  1993 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-31 09:19:05.833  1477  1993 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface media_data_manager with targets# 0
+12-31 09:19:05.834   732   732 D SsMediaDataProvider: Forwarding Smartspace updates []
+12-31 09:19:05.834   732   732 D SsMediaDataProvider: Forwarding Smartspace updates []
+12-31 09:19:05.835  1477  2185 I AiAiEcho: Settings cha with uri: content://settings/secure/accessibility_enabled
+12-31 09:19:05.835  1477  1993 I AiAiEcho: Predicting[0]: 
+12-31 09:19:05.836  1477  1993 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-31 09:19:05.836  1477  1993 I AiAiEcho: Predicting[0]: 
+12-31 09:19:05.837   732   732 D SsMediaDataProvider: Forwarding Smartspace updates []
+12-31 09:19:05.837  1477  1993 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-31 09:19:05.838  1477  1993 I AiAiEcho: Predicting[0]: 
+12-31 09:19:05.838  1477  1993 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-31 09:19:05.839  1477  1993 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-31 09:19:05.842  1477  1993 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-31 09:19:05.842  1477  1993 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface media_data_manager with targets# 0
+12-31 09:19:05.843  1477  1993 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-31 09:19:05.843  1477  1993 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-31 09:19:05.843  1477  1993 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface media_data_manager with targets# 0
+12-31 09:19:05.844  1477  1993 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-31 09:19:05.844  1477  1993 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-31 09:19:05.844  1477  1993 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface media_data_manager with targets# 0
+12-31 09:19:05.847   732   732 D SsMediaDataProvider: Forwarding Smartspace updates []
+12-31 09:19:05.847   732   732 D SsMediaDataProvider: Forwarding Smartspace updates []
+12-31 09:19:05.847   732   732 D SsMediaDataProvider: Forwarding Smartspace updates []
+12-31 09:19:06.645   515   919 D ConnectivityService: requestNetwork for uid/pid:10142/16023 activeRequest: null callbackRequest: 176 [NetworkRequest [ REQUEST id=177, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10142 RequestorUid: 10142 RequestorPkg: com.google.android.youtube UnderlyingNetworks: Null] ]] callback flags: 0 order: 2147483647
+12-31 09:19:06.647   515   675 D ConnectivityService: NetReassign [177 : null → 101] [c 0] [a 1] [i 1]
+12-31 09:19:06.647   515   668 D WifiNetworkFactory: got request NetworkRequest [ REQUEST id=177, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10142 RequestorUid: 10142 RequestorPkg: com.google.android.youtube UnderlyingNetworks: Null] ]
+12-31 09:19:06.648   515   668 D UntrustedWifiNetworkFactory: got request NetworkRequest [ REQUEST id=177, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10142 RequestorUid: 10142 RequestorPkg: com.google.android.youtube UnderlyingNetworks: Null] ]
+12-31 09:19:06.648   515   668 D OemPaidWifiNetworkFactory: got request NetworkRequest [ REQUEST id=177, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10142 RequestorUid: 10142 RequestorPkg: com.google.android.youtube UnderlyingNetworks: Null] ]
+12-31 09:19:06.648   515   668 D MultiInternetWifiNetworkFactory: got request NetworkRequest [ REQUEST id=177, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10142 RequestorUid: 10142 RequestorPkg: com.google.android.youtube UnderlyingNetworks: Null] ]
+12-31 09:19:06.661 16023 16032 I android.youtube: JIT allocated 65KB for compiled code of java.lang.Object fzc.a()
+12-31 09:19:06.669   515   919 D ConnectivityService: requestNetwork for uid/pid:10142/16023 activeRequest: null callbackRequest: 178 [NetworkRequest [ REQUEST id=179, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10142 RequestorUid: 10142 RequestorPkg: com.google.android.youtube UnderlyingNetworks: Null] ]] callback flags: 0 order: 2147483647
+12-31 09:19:06.673   515   675 D ConnectivityService: NetReassign [179 : null → 101] [c 0] [a 2] [i 1]
+12-31 09:19:06.673   515   668 D WifiNetworkFactory: got request NetworkRequest [ REQUEST id=179, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10142 RequestorUid: 10142 RequestorPkg: com.google.android.youtube UnderlyingNetworks: Null] ]
+12-31 09:19:06.674   515   668 D UntrustedWifiNetworkFactory: got request NetworkRequest [ REQUEST id=179, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10142 RequestorUid: 10142 RequestorPkg: com.google.android.youtube UnderlyingNetworks: Null] ]
+12-31 09:19:06.675   515   668 D OemPaidWifiNetworkFactory: got request NetworkRequest [ REQUEST id=179, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10142 RequestorUid: 10142 RequestorPkg: com.google.android.youtube UnderlyingNetworks: Null] ]
+12-31 09:19:06.675   515   668 D MultiInternetWifiNetworkFactory: got request NetworkRequest [ REQUEST id=179, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10142 RequestorUid: 10142 RequestorPkg: com.google.android.youtube UnderlyingNetworks: Null] ]
+12-31 09:19:06.679   515   919 D CompatibilityChangeReporter: Compat change id reported: 161145287; UID 10119; state: DISABLED
+12-31 09:19:06.704  1207 15767 I NetworkScheduler.Stats: Task com.google.android.gms/com.google.android.gms.icing.indexapi.OneoffRebuildIndexService started execution. cause:4 exec_start_elapsed_seconds: 4927 [CONTEXT service_id=218 ]
+12-31 09:19:06.709  1728  1728 D BoundBrokerSvc: onBind: Intent { act=com.google.android.gms.feedback.internal.IFeedbackService dat=chimera-action:/... cmp=com.google.android.gms/.chimera.GmsBoundBrokerService }
+12-31 09:19:06.709  1728  1728 D BoundBrokerSvc: Loading bound service for intent: Intent { act=com.google.android.gms.feedback.internal.IFeedbackService dat=chimera-action:/... cmp=com.google.android.gms/.chimera.GmsBoundBrokerService }
+12-31 09:19:06.711  1207 15890 I NetworkScheduler.Stats: Task com.google.android.gms/com.google.android.gms.icing.indexapi.OneoffRebuildIndexService finished executing. cause:4 result: 3 elapsed_millis: 13 uptime_millis: 13 exec_start_elapsed_seconds: 4927 [CONTEXT service_id=218 ]
+12-31 09:19:06.852 16198 16198 W AccessibilityNodeInfoDumper: Fetch time: 18ms
+12-31 09:19:06.854  1477  1504 I AiAiEcho: Settings cha with uri: content://settings/secure/accessibility_enabled
+12-31 09:19:06.855  1477  1993 I AiAiEcho: Predicting[0]: 
+12-31 09:19:06.856  1477  1993 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-31 09:19:06.861  1477  1993 I AiAiEcho: Predicting[0]: 
+12-31 09:19:06.861  1477  1993 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-31 09:19:06.862  1477  1993 I AiAiEcho: Predicting[0]: 
+12-31 09:19:06.862  1477  1993 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-31 09:19:06.863  1736  1902 I A       : NGA disabled due to not being eligible.
+12-31 09:19:06.864 16198 16198 D AndroidRuntime: Shutting down VM
+12-31 09:19:06.866  1477  1993 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-31 09:19:06.866   515   515 D BatterySaverPolicy: accessibility changed to false, updating policy.
+12-31 09:19:06.866  1477  1993 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-31 09:19:06.867  1477  1993 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface media_data_manager with targets# 0
+12-31 09:19:06.868  1477  1993 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-31 09:19:06.869  1477  1993 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-31 09:19:06.869  1477  1993 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface media_data_manager with targets# 0
+12-31 09:19:06.870  1477  1993 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0
+12-31 09:19:06.870  1477  1993 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0
+12-31 09:19:06.871  1477  1993 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface media_data_manager with targets# 0
+12-31 09:19:06.874   387   398 W TransactionTracing: Could not find layer handle 0x7bdefe466890
+12-31 09:19:06.874   387   398 W TransactionTracing: Could not find layer id -1
+12-31 09:19:06.874   387   398 W TransactionTracing: Could not find layer id -1
+12-31 09:19:06.879   732   732 D SsMediaDataProvider: Forwarding Smartspace updates []
+12-31 09:19:06.880   732   732 D SsMediaDataProvider: Forwarding Smartspace updates []
+12-31 09:19:06.881   732   732 D SsMediaDataProvider: Forwarding Smartspace updates []

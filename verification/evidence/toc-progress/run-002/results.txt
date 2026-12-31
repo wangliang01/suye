@@ -1,0 +1,11 @@
+目录自动滚动定位（unslop TOC 选中态）— verify-suye 证据 run-002
+环境：AVD suye_api33，debug APK，护眼主题。
+素材：large-10mb.txt（372 章、15,516 页，设备 /sdcard/Download 已有）。
+
+步骤与断言：
+1. 导入 large-10mb.txt → 书架 · 2 本（sample + large-10mb）。
+2. tap-text large-10mb → reader_page_indicator 1/15516。
+3. tap-id reader_menu → toolbar_slider bounds [177,2084][888,2126]；input swipe 215 2105 → 650 2105 600ms → toolbar_progress_text = 9979/15516 · 64.3%。
+4. tap-id toolbar_toc → toc_panel 打开；ui.xml 里可见 toc_item_240..247（文本「第241章 大文件章节241」…），toc_item_0 不在树中 → LazyColumn.animateScrollToItem(currentChapter) 生效，当前章 241 位于列表首位（bounds [122,1146][995,1209]）。
+5. 01-toc-large-autoscroll.png：当前章为圆角高亮底块 + 左侧竖条 + 章号 12sp 弱化 / 标题 15sp 主层级（无 Bold），其余章为弱化章号 + 正文色标题。
+6. tap-id toc_close 关闭 → tap-id reader_back 返回书架（import_fab 可见）。

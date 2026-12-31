@@ -1,0 +1,22 @@
+20 次 reader_next（大书 large-10mb，页 1..15516，间隔 0.8s，每次先 dumpsys gfxinfo reset）Janky 汇总
+同一天同一模拟器（suye_api33，swiftshader）在各次安装后交替测量：
+
+v0.1.7（本版，T16 unslop + T17 整页跟手）
+- gfxinfo-release.txt   300 帧  Janky 58 (19.33%)  p50 25  p90 44  p95 53  p99 117 ms
+- gfxinfo-v017-2.txt    311 帧  Janky 42 (13.50%)  p50 20  p90 34  p95 44  p99  65 ms
+- gfxinfo-v017-3.txt    300 帧  Janky 60 (20.00%)  p50 21  p90 42  p95 65  p99 150 ms
+- gfxinfo-v017-4.txt    288 帧  Janky 62 (21.53%)  p50 21  p90 57  p95 89          ms
+- gfxinfo-v017-5.txt    281 帧  Janky 76 (27.05%)  p50 27  p90 53  p95 65          ms
+- gfxinfo-v017-6.txt    320 帧  Janky 25 ( 7.81%)  p50 18  p90 26  p95 30          ms
+- gfxinfo-v017-7.txt    302 帧  Janky 50 (16.56%)  p50 21  p90 38  p95 48          ms
+中位 19.33%（范围 7.81–27.05%）
+
+v0.1.6（对照，从 GitHub Release 下载 suye-0.1.6.apk，install -r -d 保留同一书架/进度后测量）
+- gfxinfo-v016-1.txt    309 帧  Janky 39 (12.62%)  p50 18  p90 34  p95 42          ms
+- gfxinfo-v016-2.txt    319 帧  Janky 31 ( 9.72%)  p50 18  p90 32  p95 36          ms
+- gfxinfo-v016-3.txt    263 帧  Janky 77 (29.28%)  p50 25  p90 77  p95 105         ms
+中位 12.62%（范围 9.72–29.28%）；run-006 当时记录 11.33%（309 帧 / 35）
+
+说明：宿主内存吃紧（2GB 主机长期使用，free ~180MB，swap 在用），同一 APK 的 Janky 可从 7.81% 摆到 29.28%，
+版本间差异被噪声放大；debug 构建同日测（sample，interleaved）T17 9.38–10.34% vs T16 8.15%，趋势一致。
+v0.1.7 每页多绘页眉/页脚两层小节点，模拟器上约有 1–2 个百分点量级的真实增量，需真机校准确认。

@@ -1,0 +1,39 @@
+素页 unslop（阅读页覆层/排版面板/目录/转场）verify-suye 证据 run-015
+环境：AVD suye_api33（Pixel 6，API 33，x86_64），debug APK（趋势参考），护眼主题起步。
+书：sample.txt（6 页 3 章）+ large-10mb.txt（372 章 15,516 页，仅用于目录自动滚动）。
+
+1. 状态与双态顶栏
+- 阅读态（12-reading-state.xml）：reader_header_title=1、reader_top_toolbar=0、typo_scrim=0、reader_content=1、reader_back=1。
+- 菜单态工具栏（02-toolbar-eye.xml）：reader_top_toolbar=1、reader_header_title=0、reader_back/toolbar_bookmark_toggle/toolbar_bookmarks/toolbar_slider/toolbar_toc/toolbar_night_toggle/toolbar_settings 均在。
+- 返回键收起工具栏后回到阅读态（reader_header_title 回来）。
+
+2. 三主题 + 面板骨架
+- 03-panel-eye.xml / 04-panel-day.xml / 05-panel-night.xml：theme_eye/day/night 的 checked 状态依次为 eye=true、day=true、night=true（唯一选中）。
+- 面板新增行全部在树中：typo_turn_sim/cover/slide/updown/none、typo_auto_read_disabled、typo_comments_disabled、typo_more_disabled。
+- typo_turn_cover checked=true、enabled=false；typo_auto_read_disabled enabled=false（置灰不可点，文案「本地 v1 暂不启用」）。
+- 回归：typo_size_value 22 →(inc) 24 →(dec) 22；typo_font_sans checked=true → typo_font_serif checked=true。
+- 面板整屏可见（含三组新行），无裁切；Column 加 verticalScroll 兜底小屏/大字号。
+
+3. 目录选中态与跳转
+- 09-toc-eye.png / 06-toc-night.png：当前章为圆角高亮底块（ink 7% 浅色 / 16% 夜间）+ 左侧 4dp 竖条 + 章号 12sp 弱化 / 标题 15sp 主信息，不再使用 Bold。
+- 09-toc-eye.xml：toc_item_0..2 文本仍为「第一章 清晨」「第二章 午后」「第三章 夜晚」；tap toc_item_1 → 面板关闭、reader_heading=「第二章\n午后」、reader_page_indicator=4/6（10-after-toc-jump.xml）。
+- 大书自动滚动（../toc-progress/run-002）：滑块跳到 9979/15516（64.3%）→ 打开目录，可见 toc_item_240..247，当前章 241 位于列表首位（bounds [122,1146][995,1209]），toc_item_0 不在树中。
+
+4. 转场（纯垂直滑动，240ms tween，FastOutSlowInEasing，无 fade）
+- 顶栏（阅读态标题 + 菜单态顶栏）visible 切换时 ±fullHeight 滑入/滑出；底部工具栏/排版面板/目录/书签反向。
+- 遮罩 animateFloatAsState(0↔1, 240ms) 与位移同步；渐变强度曲线（像素采样）：
+  - 02-toolbar-eye.png：y260=220,215,196 → y1500=214,209,190（越靠底部越深），工具栏底色 232,227,207=theme.paper。
+  - 03-panel-eye.png：面板上方 y260=213,208,189 → y500=211,206,187；面板底色 232,227,207=theme.paper。
+  - 04-panel-day.png：234,234,234 → 232,232,232（面板 255,255,255）。
+  - 05-panel-night.png：18,17,16 → 20,19,18（面板 20,19,18；夜间遮罩取纯黑）。
+- 面板顶部 1dp 融边描线：03-panel-eye 面板顶 y=589..591 像素 216,211,192（= ink 8% over paper），内部 232,227,207；目录同（216,211,192）。
+- 打开途中/返回键/遮罩关闭后状态一致（无卡死）；AnimatedVisibility 状态反转天然支持中途打断。
+- 翻页回归（T14 覆盖式不受影响）：11-mid-drag-next.png 慢拖中途可见下一页真实内容与 16dp 右缘投影；拖回取消仍 4/6；慢拖 >阈值 → 4/6；tap reader_prev → 3/6。
+
+5. 对比度（WCAG，hex 设计值计算）
+- 护眼：ink/paper 14.29，ink/面板底色(paper) 14.29，ink/目录选中底(#D9D5C1) 12.46，ink/按钮 chip 13.91，muted/paper 2.80。
+- 日间：ink/paper 17.40，ink/目录选中底 15.14，ink/按钮 chip 14.29，muted/paper 2.95。
+- 夜间：ink/paper 8.48，ink/目录选中底(#2D2C2A) 6.38，ink/按钮 chip 6.02，muted/paper 3.50。
+
+6. 帧率基准（debug 模拟器，仅趋势）
+- gfxinfo-20-turns.txt：sample.txt 2/6 起步，左右 1/3 交替点击 20 次（10 组往返），Total frames 319，Janky 26（8.15%），p50 16ms / p90 23ms / p95 28ms；末态仍 2/6。

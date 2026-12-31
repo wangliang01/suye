@@ -23,7 +23,8 @@ Preconditions:
 
 Stable handles: `toolbar_toc`（工具栏里的目录按钮，T15）、`toc_button`（排版面板里的目录按钮）、`toc_panel`、`toc_item_0`..`toc_item_2`（文本为章节标题，如「第二章 午后」）、`toc_close`、`reader_page_indicator`、`reader_heading`。
 
-- **打开目录。** `tap-id reader_menu` → `tap-id toolbar_toc`（或排版面板里的 `toc_button`）。期望：`toc_panel` 出现且 `toc_item_0/1/2` 文本为「第一章 清晨」「第二章 午后」「第三章 夜晚」；当前章条目为粗体（截图判断）。
+- **打开目录。** `tap-id reader_menu` → `tap-id toolbar_toc`（或排版面板里的 `toc_button`）。期望：`toc_panel` 出现且 `toc_item_0/1/2` 文本为「第一章 清晨」「第二章 午后」「第三章 夜晚」；当前章条目为圆角高亮底块 + 左侧 4dp 竖条 + 章号 12sp 弱化 / 标题 15sp 主层级（无 Bold，截图判断），且 `LazyListState.animateScrollToItem(currentChapter)` 自动把当前章滚到可见首位。
+- **大书目录自动定位（T16）。** 导入 `large-10mb.txt`（372 章）→ 打开 → `reader_menu` → 拖 `toolbar_slider` 到约 64%（`toolbar_progress_text` = `9979/15516 · 64.3%`）→ `toolbar_toc`：UI 树里是 `toc_item_240..247`（文本「第241章 大文件章节241」…），`toc_item_0` 不在树中，当前章 241 位于列表首位。证据 `verification/evidence/toc-progress/run-002/`（`01-toc-large-autoscroll.png/xml`、`results.txt`）。
 - **跳转章节。** `tap-id toc_item_1`。期望：`typography_panel`/`toc_panel` 都消失；`reader_page_indicator` = `4/6`，`reader_heading` = `第二章&#10;午后`。
 - **进度落盘。** 翻到 2/6：`adb shell run-as top.wlv587.suye cat shared_prefs/reader_progress.xml` → `<string name="<bookId>">0:<偏移></string>` 形式（章节:偏移；偏移随版式变，不必匹配具体数值）。
 - **进度恢复。** `am force-stop top.wlv587.suye` → `suye-verify.sh launch` → `tap-text sample`。期望：`reader_page_indicator` = `2/6`，`reader_page` 文本与退出前逐字一致；返回书架再进书同样保留。

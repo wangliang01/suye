@@ -1,0 +1,41 @@
+素页 T17 整页跟手翻页（PageSurface 页眉+正文+页脚随纸页位移）verify-suye 证据 run-012
+环境：AVD suye_api33（Pixel 6，API 33，x86_64），debug APK 20,665,397 bytes（sha256 e037e34c…，19:17 构建），护眼主题起步，sample.txt（6 页 3 章）。
+构建起点：设备已装 debug 包（数据保留），安装后 sample 书架「读到第 1 章」。
+
+1. 结构（MainActivity.kt）
+- 每个页面 Box(fillMaxSize) 内 PageSurface：顶部页眉安全区（‹ + 章名，reader_back / reader_header_title）+ 正文（PageContent）+ 底部页脚安全区（页码 reader_page_indicator + 时钟 + 电量，reader_footer）+ 不透明纸底 theme.paper。
+- 三页缓冲 next → cur → prev 顺序不变；next/cur/prev 各自传自己的 pageNumber、page.chapterIndex 的章名，时钟/电量统一取根节点 rememberClockText / rememberBatteryLevel。
+- 投影 16dp 水平渐变（贴纸缘 → 透明）：浅色（护眼/日间）Color.Black 16%，夜间 Color.Black 45%（夜间纸底 #141312 很暗，16% 时只压暗 1 级不可辨）；alpha 仍随拖动比例 (-offset)/(offset) 线性出现，只在 graphicsLayer 读 offset，拖动帧不重组。
+- 手势层（固定锚定，内容区几何）在纸张层之后（z 序在上）：reader_content [47,273][1033,2284]，reader_prev/reader_menu/reader_next 各 1/3。
+
+2. 稳态与旧版逐像素一致（00-reading-eye.xml，护眼 3/6）
+- reader_back [42,95][289,221]，reader_header_title「第一章 清晨」[79,133][257,182]，reader_footer [63,2318][1017,2358]，reader_page_indicator「3/6」[63,2318][115,2358]，reader_content [47,273][1033,2284]，reader_prev [47,273][375,2284]，reader_menu [375,273][704,2284]，reader_next [704,273][1033,2284]。
+- 单页稳态 ui.xml 中 reader_back / reader_header_title / reader_footer / reader_page_indicator 各 1 个（邻页在屏外不进无障碍树）。
+
+3. 整页跟手（慢拖中帧）
+- 01-mid-drag-eye.png/.xml（护眼，3/6 → 左拖，跨章）：当前页（第一章 3/6）整页左移，页眉 reader_back [0,95][20,221] 与页脚 reader_footer [0,2318][748,2358] 随页滑出；上层静止的下一页（第二章首页 4/6）带自己的页眉「第二章 午后」[79,133][257,182] 与页脚 [63,2318][1017,2358]；中帧可见两页各自的页脚时钟/电量。拖回取消后仍 3/6 第一章 清晨。
+- 02-after-cross-chapter.xml/.png：落定 4/6，reader_heading「第二章\n午后」[375,273][704,559]，reader_header_title「第二章 午后」[79,133][257,182]（跨章无白屏/跳变）。
+- 03-mid-drag-prev-eye.png/.xml（4/6 → 右拖）：上一页（第一章 3/6）从左盖入，页脚 [0,2318][396,2358] 跟随；当前页（第二章 4/6）静止带自己的页眉/页脚；松手落定 3/6 第一章 清晨。
+- 04-mid-drag-day.png（日间）、05-mid-drag-night.png（夜间）：同一 3/6 → 4/6 跨章慢拖中帧。
+
+4. 双态顶栏与工具栏（固定锚定，不随纸张动）
+- 阅读态（00-reading-eye.xml、06-reading-night.xml）：reader_header_title 存在、无 reader_top_toolbar、无 typo_scrim；reader_content / reader_menu 可点。
+- 菜单态（07-toolbar-night.xml，夜间）：reader_top_toolbar [0,0][1080,241]、reader_back [11,120][137,246]（唯一）、toolbar_bookmark_toggle、toolbar_bookmarks、reader_toolbar [0,1923][2400]、toolbar_progress_text「2/6 · 33.3%」、toolbar_prev_chapter、toolbar_slider、toolbar_next_chapter、toolbar_toc、toolbar_night_toggle、toolbar_settings；无 reader_header_title（阅读态页眉隐藏，且被固定顶栏整块覆盖）。
+- 夜间 → 工具栏一键夜间回到 lastLightTheme（护眼）；面板 theme_day → 日间，theme_eye → 护眼，均即时生效并持久化。
+
+5. 返回与恢复
+- 08-back-to-shelf.xml：reader_back → 书架（shelf_logo、import_fab、book_list、book_item_*；无 reader_root；sample「TXT · 读到第 1 章」）。
+- 09-reopen-restored.xml：重开 sample 回到 3/6「第一章 清晨」（进度持久化）。
+
+6. 页缘投影像素（滑动中帧 y=300，x=780..850 每 2px，RGB 的 R）
+- 护眼 01：纸底 232 → 812 起 223、224、… 线性回升 → x≈850 回到 232（衰减 9 级 ≈3.9%，宽约 40px）。
+- 日间 04：纸底 255 → 812 起 245、246、… → x≈850 回到 255（衰减 10 级 ≈3.9%）。
+- 夜间 05：纸底 20 → 802 起 18、18、… 19、… → x≈834 回到 20（夜间 45% 投影 × 拖动比例 ≈0.25 → 约 10% 压暗；拖越深越重，满幅时 20→11）。三主题阴影均为贴边最重、向外线性消失，无硬边。
+
+7. 对比度（WCAG，hex 设计值，同 run-015 主题 token）
+- 护眼：ink/paper 14.29，muted/paper 2.80；日间：ink/paper 17.40，muted/paper 2.95；夜间：ink/paper 8.48，muted/paper 3.50。页眉/页脚用 muted，正文用 ink，三主题下随纸页移动时对比度不变。
+
+8. 帧率（debug 模拟器，仅趋势参考）
+- gfxinfo-20-turns.txt：sample.txt 3/6 起步，左右 1/3 交替点击 20 次（10 组往返，间隔 0.4s），Total frames 319，Janky 33（10.34%），p50 17 / p90 29 / p95 34 ms；末态仍 3/6。
+- 复测 2 轮：320 帧 Janky 30（9.38%）p50 17 / p90 28 / p95 31；319 帧 Janky 33（10.34%）p50 18 / p90 30 / p95 34。
+- 对照 run-015（T16，单次）：319 帧 Janky 26（8.15%）p50 16 / p90 23 / p95 28。较基线约 +1.2~2.2 个百分点（每页多绘页眉/页脚两层小节点；翻页动画/分页逻辑与 tween(230ms) 未改），模拟器 swiftshader 波动大，release 真机基准仍待「真机基准校准」issue 统一测量。

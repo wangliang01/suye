@@ -1,6 +1,6 @@
 # 基准与发布
 
-release 构建的验收基准：冷启动、阅读页 PSS、翻页帧率、APK 体积、打开 10MB TXT 耗时；发布物是 GitHub Release 上的签名 APK（当前 `suye-0.1.6.apk`，16,551,725 bytes；历史 `suye-0.1.5.apk` 覆盖式翻页与段间距 1em、`suye-0.1.4.apk` 连续翻页与排版面板、`suye-0.1.3.apk` 品牌 Logo、`suye-0.1.2.apk` 排版收紧、`suye-0.1.1.apk` 书架改版、`suye-0.1.0.apk` 首个发布）。
+release 构建的验收基准：冷启动、阅读页 PSS、翻页帧率、APK 体积、打开 10MB TXT 耗时；发布物是 GitHub Release 上的签名 APK（当前 `suye-0.1.7.apk`，16,568,109 bytes；历史 `suye-0.1.6.apk` 16,551,725 bytes、 `suye-0.1.5.apk` 覆盖式翻页与段间距 1em、`suye-0.1.4.apk` 连续翻页与排版面板、`suye-0.1.3.apk` 品牌 Logo、`suye-0.1.2.apk` 排版收紧、`suye-0.1.1.apk` 书架改版、`suye-0.1.0.apk` 首个发布）。
 
 ## Sub-features
 
@@ -8,7 +8,7 @@ release 构建的验收基准：冷启动、阅读页 PSS、翻页帧率、APK �
 - `bench-pss` 阅读页内存：`dumpsys meminfo top.wlv587.suye` 的 `TOTAL PSS`。
 - `bench-gfxinfo` 翻页帧率：`dumpsys gfxinfo top.wlv587.suye`（先 reset，再连续 20 次翻页）。
 - `bench-open-10mb` 打开 10MB TXT：logcat `SuyeBench` 打点 `click` → `parse` → `first-page`（首屏）→ `paged`（全书分页完成）。
-- `release-apk` 签名 release APK：`app/build/outputs/apk/release/app-release.apk`，GitHub Release 附件 `suye-0.1.6.apk`。
+- `release-apk` 签名 release APK：`app/build/outputs/apk/release/app-release.apk`，GitHub Release 附件 `suye-0.1.7.apk`。
 
 ## How to get to it (user POV)
 
@@ -27,6 +27,7 @@ Preconditions:
 - **阅读页 PSS。** force-stop → launch → 点书 → `dumpsys meminfo top.wlv587.suye | grep TOTAL`（v0.1.4：sample 63,104 KB；10MB 书 97,113 KB；v0.1.2：66,206 / 101,950 KB）。
 - **翻页帧率。** 打开 10MB 书 → `dumpsys gfxinfo top.wlv587.suye reset` → 20 次 `tap-id reader_next`（间隔 0.8s）→ `dumpsys gfxinfo top.wlv587.suye`（v0.1.4：308 帧，Janky 39 = 12.66%，p50 17ms / p90 34ms / p95 44ms / p99 57ms；v0.1.2：938 帧，Janky 38 = 4.05%，p50 18ms / p90 27ms / p95 31ms）。
 - **打开 10MB TXT。** `adb logcat -c` → `tap-text large-10mb` → `adb logcat -d -v epoch -s SuyeBench`：v0.1.4 `click` 到 `first-page` 冷进程 674ms / 重开 361ms；`paged` 约 5.2s / 3.9s（14,499 页）；v0.1.2 为 645 / 311ms、13,656 页。
+- **Proof（v0.1.7）。** `verification/evidence/benchmarks/run-007/`：`README.md`、`apk.txt`、`cold-start.txt`（8 次中位 928ms）、`pss-reader.txt`/`pss-10mb-reader.txt`、`open-10mb-cold.txt`/`open-10mb-warm.txt`、`open-10mb-first-page.png/xml`、`gfxinfo-release.txt` + `gfxinfo-v017-2..7.txt` + `gfxinfo-v016-1..3.txt`（同日 v0.1.6 对照）+ `gfxinfo-rounds.txt`、`release-reader.png/xml`、`release-toolbar.png/xml`、`release-mid-drag.png/xml`（T17 整页跟手中帧）。
 - **Proof。** `verification/evidence/benchmarks/run-006/`（v0.1.6 全量：`README.md`、`apk.txt`、`cold-start.txt`、`open-10mb-cold.txt`/`open-10mb-warm.txt`、`open-10mb-first-page.png/xml`、`pss-reader.txt`/`pss-10mb-reader.txt`、`gfxinfo-release.txt`、`release-reader.png/xml`、`release-toolbar.png/xml`）；`run-005/`（v0.1.5 全量 + `env-note.txt`）；`run-004/`（v0.1.4 全量）；`run-003/`（v0.1.2 全量）：`README.md`（汇总 + 与 run-001 的差异说明）、`apk.txt`、`cold-start.txt`、`open-10mb-cold.txt`、`open-10mb-warm.txt`、`open-10mb-first-page.png/xml`、`pss-reader.txt`、`pss-10mb-reader.txt`、`gfxinfo-release.txt`。`run-001/`（v0.1.0 全量，含 `readera-attempt.txt`）；`run-002/`（v0.1.1 复测冷启动与 APK）。
 
 ## Gotchas

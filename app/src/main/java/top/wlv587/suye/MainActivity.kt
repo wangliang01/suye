@@ -15,14 +15,21 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -48,6 +55,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -105,6 +113,9 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -662,7 +673,6 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
             }
 
             val currentChapter = if (pages.isEmpty()) -1 else pages[index].chapterIndex
-            val currentChapterTitle = chapters.getOrNull(currentChapter)?.title ?: displayTitle(book.title)
             val isCurrentBookmarked = pages.isNotEmpty() && bookmarks.any {
                 resolvePageIndex(pages, ReadingProgress(it.chapterIndex, it.offset)) == index
             }
@@ -705,10 +715,141 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
                 }
             }
 
+            val clockText = rememberClockText()
+            val batteryLevel = rememberBatteryLevel()
+            val contentTopOffset = topHeaderHeight + contentTop
+
+            if (pages.isNotEmpty()) {
+                // 覆盖式翻页（T14）+ 整页跟手（T17）：图层从下到上 = 下一页 → 当前页 → 上一页，每次只动一张纸。
+                // 每一页都是完整纸页（页眉 + 正文 + 页脚），跨章时邻页各自带自己的章名、页码、时间与电量滑进滑出。
+                // 位移与投影 alpha 只在 graphicsLayer 里读 offset（拖动帧不重组）。
+                val shadowW = with(density) { 16.dp.toPx() }
+                // 夜间纸底很暗，黑色投影要更重才看得见层次；浅色主题保持 16% 纸缘投影。
+                val pageShadow = Color.Black.copy(alpha = if (theme == ReaderTheme.NIGHT) 0.45f else 0.16f)
+                if (index < pages.lastIndex) {
+                    val nextPage = pages[index + 1]
+                    key(index + 1) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .graphicsLayer { translationX = if (offset < 0f) 0f else turnWidthPx.toFloat() }
+                        ) {
+                            PageSurface(
+                                page = nextPage,
+                                pageNumber = index + 2,
+                                pageCount = pages.size,
+                                chapterTitle = chapters.getOrNull(nextPage.chapterIndex)?.title ?: displayTitle(book.title),
+                                book = book,
+                                store = store,
+                                bodyStyle = bodyStyle,
+                                headingStyle = headingStyle,
+                                titleGap = titleGap,
+                                paragraphGap = paragraphGapDp,
+                                theme = theme,
+                                imageCache = imageCache,
+                                sideInset = sideInset,
+                                contentTop = contentTopOffset,
+                                contentBottom = contentBottom,
+                                clockText = clockText,
+                                batteryLevel = batteryLevel,
+                                onBack = onBack,
+                            )
+                        }
+                    }
+                }
+                key(index) {
+                    val page = pages[index]
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .graphicsLayer { translationX = offset.coerceAtMost(0f) * turnWidthPx }
+                    ) {
+                        PageSurface(
+                            page = page,
+                            pageNumber = index + 1,
+                            pageCount = pages.size,
+                            chapterTitle = chapters.getOrNull(page.chapterIndex)?.title ?: displayTitle(book.title),
+                            book = book,
+                            store = store,
+                            bodyStyle = bodyStyle,
+                            headingStyle = headingStyle,
+                            titleGap = titleGap,
+                            paragraphGap = paragraphGapDp,
+                            theme = theme,
+                            imageCache = imageCache,
+                            sideInset = sideInset,
+                            contentTop = contentTopOffset,
+                            contentBottom = contentBottom,
+                            clockText = clockText,
+                            batteryLevel = batteryLevel,
+                            onBack = onBack,
+                        )
+                        // 右缘投影：向左滑出时投在下层下一页上（贴边黑 16% → 外侧透明）；覆盖整页高度。
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.CenterEnd)
+                                .fillMaxHeight()
+                                .width(16.dp)
+                                .graphicsLayer {
+                                    translationX = shadowW
+                                    alpha = (-offset).coerceIn(0f, 1f)
+                                }
+                                .background(Brush.horizontalGradient(listOf(pageShadow, Color.Transparent)))
+                        )
+                    }
+                }
+                if (index > 0) {
+                    val prevPage = pages[index - 1]
+                    key(index - 1) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .graphicsLayer {
+                                    translationX = if (offset > 0f) (offset - 1f) * turnWidthPx else -turnWidthPx.toFloat()
+                                }
+                        ) {
+                            PageSurface(
+                                page = prevPage,
+                                pageNumber = index,
+                                pageCount = pages.size,
+                                chapterTitle = chapters.getOrNull(prevPage.chapterIndex)?.title ?: displayTitle(book.title),
+                                book = book,
+                                store = store,
+                                bodyStyle = bodyStyle,
+                                headingStyle = headingStyle,
+                                titleGap = titleGap,
+                                paragraphGap = paragraphGapDp,
+                                theme = theme,
+                                imageCache = imageCache,
+                                sideInset = sideInset,
+                                contentTop = contentTopOffset,
+                                contentBottom = contentBottom,
+                                clockText = clockText,
+                                batteryLevel = batteryLevel,
+                                onBack = onBack,
+                            )
+                            // 右缘投影：盖入时投在当前页上。
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.CenterEnd)
+                                    .fillMaxHeight()
+                                    .width(16.dp)
+                                    .graphicsLayer {
+                                        translationX = shadowW
+                                        alpha = offset.coerceIn(0f, 1f)
+                                    }
+                                    .background(Brush.horizontalGradient(listOf(pageShadow, Color.Transparent)))
+                            )
+                        }
+                    }
+                }
+            }
+
+            // 手势层（固定锚定）：保留内容区几何，左右 1/3 点击与横向拖动都在这里；纸张层在它下面整页位移（页眉/页脚在内容区外，仍可直接点）。
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(start = sideInset, end = sideInset, top = topHeaderHeight + contentTop, bottom = contentBottom)
+                    .padding(start = sideInset, end = sideInset, top = contentTopOffset, bottom = contentBottom)
                     .testTag("reader_content")
                     .pointerInput(pages.size, widthPx, heightPx, settings) {
                         detectHorizontalDragGestures(
@@ -737,99 +878,6 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
                 if (pages.isEmpty()) {
                     Text("没有可显示的内容", style = bodyStyle)
                 } else {
-                    // 覆盖式（T14）：图层从下到上 = 下一页 → 当前页 → 上一页，每次只动一张纸。
-                    // 向左滑：当前页跟手向左滑出，下一页（在下层）原地不动露出来，右缘投影压在下一页上；
-                    // 向右滑：上一页（在最上层）从左侧跟手盖进来，当前页原地不动，右缘投影压在当前页上。
-                    // 三页常驻（当前页 + 前后邻页），邻页静止时停在屏幕外，第一帧拖动就有真实内容。
-                    // 位移与投影 alpha 只在 graphicsLayer 里读 offset（拖动帧不重组）。
-                    val shadowW = with(density) { 16.dp.toPx() }
-                    if (index < pages.lastIndex) {
-                        key(index + 1) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .graphicsLayer { translationX = if (offset < 0f) 0f else turnWidthPx.toFloat() }
-                            ) {
-                                PageContent(
-                                    page = pages[index + 1],
-                                    book = book,
-                                    store = store,
-                                    bodyStyle = bodyStyle,
-                                    headingStyle = headingStyle,
-                                    titleGap = titleGap,
-                                    paragraphGap = paragraphGapDp,
-                                    theme = theme,
-                                    imageCache = imageCache,
-                                )
-                            }
-                        }
-                    }
-                    key(index) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .graphicsLayer { translationX = offset.coerceAtMost(0f) * turnWidthPx }
-                        ) {
-                            PageContent(
-                                page = pages[index],
-                                book = book,
-                                store = store,
-                                bodyStyle = bodyStyle,
-                                headingStyle = headingStyle,
-                                titleGap = titleGap,
-                                paragraphGap = paragraphGapDp,
-                                theme = theme,
-                                imageCache = imageCache,
-                            )
-                            // 右缘投影：向左滑出时投在下层下一页上（贴边黑 16% → 外侧透明）。
-                            Box(
-                                modifier = Modifier
-                                    .align(Alignment.CenterEnd)
-                                    .fillMaxHeight()
-                                    .width(16.dp)
-                                    .graphicsLayer {
-                                        translationX = shadowW
-                                        alpha = (-offset).coerceIn(0f, 1f)
-                                    }
-                                    .background(Brush.horizontalGradient(listOf(Color.Black.copy(alpha = 0.16f), Color.Transparent)))
-                            )
-                        }
-                    }
-                    if (index > 0) {
-                        key(index - 1) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .graphicsLayer {
-                                        translationX = if (offset > 0f) (offset - 1f) * turnWidthPx else -turnWidthPx.toFloat()
-                                    }
-                            ) {
-                                PageContent(
-                                    page = pages[index - 1],
-                                    book = book,
-                                    store = store,
-                                    bodyStyle = bodyStyle,
-                                    headingStyle = headingStyle,
-                                    titleGap = titleGap,
-                                    paragraphGap = paragraphGapDp,
-                                    theme = theme,
-                                    imageCache = imageCache,
-                                )
-                                // 右缘投影：盖入时投在当前页上。
-                                Box(
-                                    modifier = Modifier
-                                        .align(Alignment.CenterEnd)
-                                        .fillMaxHeight()
-                                        .width(16.dp)
-                                        .graphicsLayer {
-                                            translationX = shadowW
-                                            alpha = offset.coerceIn(0f, 1f)
-                                        }
-                                        .background(Brush.horizontalGradient(listOf(Color.Black.copy(alpha = 0.16f), Color.Transparent)))
-                                )
-                            }
-                        }
-                    }
                     Row(modifier = Modifier.matchParentSize()) {
                         Box(
                             modifier = Modifier
@@ -860,151 +908,178 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
                     }
                 }
             }
-            Row(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .padding(start = 24.dp, end = 24.dp, bottom = 16.dp)
-                    .testTag("reader_footer"),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                val mutedStyle = ReaderMutedStyle.copy(color = theme.muted)
-                if (pages.isNotEmpty()) {
-                    Text(
-                        text = "${index + 1}/${pages.size}",
-                        style = mutedStyle,
-                        modifier = Modifier.testTag("reader_page_indicator")
-                    )
-                }
-                Spacer(Modifier.weight(1f))
-                Text(text = rememberClockText(), style = mutedStyle)
-                Spacer(Modifier.width(6.dp))
-                BatteryIcon(level = rememberBatteryLevel(), color = theme.muted)
-            }
-            // 阅读态顶栏（番茄沉浸态）：弱化色细箭头 + 当前章节标题，纯文字无胶囊；打开工具栏或子面板时隐藏，避免与系统状态栏抢焦点。
-            if (panel == ReaderPanel.NONE) {
-                Row(
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .fillMaxWidth()
-                        .padding(start = 16.dp, end = 24.dp, top = 40.dp)
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .weight(1f, fill = false)
-                            .heightIn(min = 40.dp)
-                            .clickable(interactionSource = null, indication = null, onClick = onBack)
-                            .padding(end = 12.dp, top = 9.dp, bottom = 9.dp)
-                            .testTag("reader_back"),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        ChevronLeftIcon(color = theme.muted, strokeWidth = 1.6.dp)
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            text = currentChapterTitle,
-                            style = ReaderMutedStyle.copy(color = theme.muted, fontSize = 13.sp),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.testTag("reader_header_title"),
-                        )
-                    }
-                }
-            }
-            if (panel != ReaderPanel.NONE) {
-                val scrimColor = if (panel == ReaderPanel.TOOLBAR) Color(0x14000000) else Color(0x55000000)
+
+            val overlayVisible = panel != ReaderPanel.NONE
+
+            // 遮罩：按当前主题取墨色（夜间取纯黑），顶部弱、靠近面板处强，做渐变强度曲线；进度与面板位移同一 240ms 曲线。
+            val scrimProgress by animateFloatAsState(
+                targetValue = if (overlayVisible) 1f else 0f,
+                animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing),
+                label = "reader_scrim_progress"
+            )
+            val scrimTint = if (theme == ReaderTheme.NIGHT) Color.Black else theme.ink
+            val scrimTop = (if (panel == ReaderPanel.TOOLBAR) 0.05f else 0.08f) * scrimProgress
+            val scrimBottom = (if (panel == ReaderPanel.TOOLBAR) 0.10f else 0.18f) * scrimProgress
+
+            // 纯垂直滑动骨架：顶栏（含阅读态标题）从上方滑入/滑出，底部工具栏与面板从下方滑入/滑出；无 fade，240ms 无过冲曲线，可中途打断。
+            val topEnter = slideInVertically(
+                initialOffsetY = { fullHeight -> -fullHeight },
+                animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing)
+            )
+            val topExit = slideOutVertically(
+                targetOffsetY = { fullHeight -> -fullHeight },
+                animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing)
+            )
+
+            val bottomEnter = slideInVertically(
+                initialOffsetY = { fullHeight -> fullHeight },
+                animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing)
+            )
+            val bottomExit = slideOutVertically(
+                targetOffsetY = { fullHeight -> fullHeight },
+                animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing)
+            )
+
+            // 只在遮罩可见（含 240ms 收起过程）时进入组合：阅读态不留全屏无障碍节点，避免遮挡正文句柄。
+            if (scrimProgress > 0f) {
                 Box(
                     modifier = Modifier
                         .matchParentSize()
-                        .background(scrimColor)
-                        .clickable(interactionSource = null, indication = null) { panel = ReaderPanel.NONE }
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(
+                                    scrimTint.copy(alpha = scrimTop),
+                                    scrimTint.copy(alpha = scrimBottom),
+                                )
+                            )
+                        )
+                        .clickable(
+                            enabled = overlayVisible,
+                            interactionSource = null,
+                            indication = null
+                        ) { panel = ReaderPanel.NONE }
                         .testTag("typo_scrim")
                 )
-                when (panel) {
-                    ReaderPanel.TOOLBAR -> {
-                        ReaderTopOverlayBar(
-                            theme = theme,
-                            bookmarked = isCurrentBookmarked,
-                            onBack = onBack,
-                            onToggleBookmark = { toggleCurrentBookmark() },
-                            onOpenBookmarks = { panel = ReaderPanel.BOOKMARKS },
-                            modifier = Modifier.align(Alignment.TopCenter),
-                        )
-                        ReaderToolbar(
-                            chapters = chapters,
-                            pages = pages,
-                            pageIndex = index,
-                            currentChapter = currentChapter,
-                            theme = theme,
-                            lastLightTheme = lastLightTheme,
-                            onPrevChapter = { jumpToChapter(currentChapter - 1) },
-                            onNextChapter = { jumpToChapter(currentChapter + 1) },
-                            onJumpPage = { jumpToPage(it) },
-                            onOpenToc = { panel = ReaderPanel.TOC },
-                            onToggleNight = {
-                                val updated = if (theme == ReaderTheme.NIGHT) lastLightTheme else ReaderTheme.NIGHT
-                                theme = updated
-                                ReaderTheme.save(context, updated)
-                            },
-                            onOpenSettings = { panel = ReaderPanel.SETTINGS },
-                            modifier = Modifier.align(Alignment.BottomCenter),
-                        )
-                    }
-                    ReaderPanel.SETTINGS -> TypographyPanel(
-                        settings = settings,
-                        theme = theme,
-                        onChange = { updated ->
-                            settings = updated
-                            saveTypography(context, updated)
-                        },
-                        onThemeChange = { updated ->
-                            theme = updated
-                            if (updated != ReaderTheme.NIGHT) lastLightTheme = updated
-                            ReaderTheme.save(context, updated)
-                        },
-                        onOpenToc = { panel = ReaderPanel.TOC },
-                        onOpenBookmarks = { panel = ReaderPanel.BOOKMARKS },
-                        onClose = { panel = ReaderPanel.NONE },
-                        modifier = Modifier.align(Alignment.BottomCenter),
-                    )
-                    ReaderPanel.TOC -> TocPanel(
-                        chapters = chapters,
-                        currentChapter = currentChapter,
-                        theme = theme,
-                        onSelect = { chapterIdx ->
-                            jumpToChapter(chapterIdx)
-                            panel = ReaderPanel.NONE
-                        },
-                        onClose = { panel = ReaderPanel.NONE },
-                        modifier = Modifier.align(Alignment.BottomCenter),
-                    )
-                    ReaderPanel.BOOKMARKS -> BookmarkPanel(
-                        bookmarks = bookmarks,
-                        chapters = chapters,
-                        pages = pages,
-                        pageIndex = index,
-                        theme = theme,
-                        onToggleCurrent = { toggleCurrentBookmark() },
-                        onSelect = { mark ->
-                            animJob?.cancel()
-                            turnTarget = -1
-                            offset = 0f
-                            pageIndex = -1
-                            anchor = ReadingProgress(mark.chapterIndex, mark.offset)
-                            panel = ReaderPanel.NONE
-                        },
-                        onDelete = { i ->
-                            val updated = bookmarks.filterIndexed { j, _ -> j != i }
-                            bookmarks = updated
-                            saveBookmarks(context, book.id, updated)
-                        },
-                        onClose = { panel = ReaderPanel.NONE },
-                        modifier = Modifier.align(Alignment.BottomCenter),
-                    )
-                    ReaderPanel.NONE -> Unit
-                }
+            }
+
+            AnimatedVisibility(
+                visible = overlayVisible,
+                enter = topEnter,
+                exit = topExit,
+                modifier = Modifier.align(Alignment.TopCenter),
+            ) {
+                ReaderTopOverlayBar(
+                    theme = theme,
+                    bookmarked = isCurrentBookmarked,
+                    onBack = onBack,
+                    onToggleBookmark = { toggleCurrentBookmark() },
+                    onOpenBookmarks = { panel = ReaderPanel.BOOKMARKS },
+                )
+            }
+
+            AnimatedVisibility(
+                visible = panel == ReaderPanel.TOOLBAR,
+                enter = bottomEnter,
+                exit = bottomExit,
+                modifier = Modifier.align(Alignment.BottomCenter),
+            ) {
+                ReaderToolbar(
+                    chapters = chapters,
+                    pages = pages,
+                    pageIndex = index,
+                    currentChapter = currentChapter,
+                    theme = theme,
+                    lastLightTheme = lastLightTheme,
+                    onPrevChapter = { jumpToChapter(currentChapter - 1) },
+                    onNextChapter = { jumpToChapter(currentChapter + 1) },
+                    onJumpPage = { jumpToPage(it) },
+                    onOpenToc = { panel = ReaderPanel.TOC },
+                    onToggleNight = {
+                        val updated = if (theme == ReaderTheme.NIGHT) lastLightTheme else ReaderTheme.NIGHT
+                        theme = updated
+                        ReaderTheme.save(context, updated)
+                    },
+                    onOpenSettings = { panel = ReaderPanel.SETTINGS },
+                )
+            }
+
+            AnimatedVisibility(
+                visible = panel == ReaderPanel.SETTINGS,
+                enter = bottomEnter,
+                exit = bottomExit,
+                modifier = Modifier.align(Alignment.BottomCenter),
+            ) {
+                TypographyPanel(
+                    settings = settings,
+                    theme = theme,
+                    onChange = { updated ->
+                        settings = updated
+                        saveTypography(context, updated)
+                    },
+                    onThemeChange = { updated ->
+                        theme = updated
+                        if (updated != ReaderTheme.NIGHT) lastLightTheme = updated
+                        ReaderTheme.save(context, updated)
+                    },
+                    onOpenToc = { panel = ReaderPanel.TOC },
+                    onOpenBookmarks = { panel = ReaderPanel.BOOKMARKS },
+                    onClose = { panel = ReaderPanel.NONE },
+                )
+            }
+
+            AnimatedVisibility(
+                visible = panel == ReaderPanel.TOC,
+                enter = bottomEnter,
+                exit = bottomExit,
+                modifier = Modifier.align(Alignment.BottomCenter),
+            ) {
+                TocPanel(
+                    chapters = chapters,
+                    currentChapter = currentChapter,
+                    theme = theme,
+                    onSelect = { chapterIdx ->
+                        jumpToChapter(chapterIdx)
+                        panel = ReaderPanel.NONE
+                    },
+                    onClose = { panel = ReaderPanel.NONE },
+                )
+            }
+
+            AnimatedVisibility(
+                visible = panel == ReaderPanel.BOOKMARKS,
+                enter = bottomEnter,
+                exit = bottomExit,
+                modifier = Modifier.align(Alignment.BottomCenter),
+            ) {
+                BookmarkPanel(
+                    bookmarks = bookmarks,
+                    chapters = chapters,
+                    pages = pages,
+                    pageIndex = index,
+                    theme = theme,
+                    onToggleCurrent = { toggleCurrentBookmark() },
+                    onSelect = { mark ->
+                        animJob?.cancel()
+                        turnTarget = -1
+                        offset = 0f
+                        pageIndex = -1
+                        anchor = ReadingProgress(mark.chapterIndex, mark.offset)
+                        panel = ReaderPanel.NONE
+                    },
+                    onDelete = { i ->
+                        val updated = bookmarks.filterIndexed { j, _ -> j != i }
+                        bookmarks = updated
+                        saveBookmarks(context, book.id, updated)
+                    },
+                    onClose = { panel = ReaderPanel.NONE },
+                )
             }
         }
 }
+
+/** 面板/顶栏与纸底的 1dp 融边描线颜色：同色系墨色低饱和，夜间略提亮以保持轮廓。 */
+private fun ReaderTheme.seamColor(): Color =
+    ink.copy(alpha = if (this == ReaderTheme.NIGHT) 0.18f else 0.08f)
 
 /** 菜单态覆层顶栏：高对比度纯返回箭头 + 本地图标（切换当前页书签、打开书签列表）。 */
 @Composable
@@ -1020,8 +1095,8 @@ private fun ReaderTopOverlayBar(
         modifier = modifier
             .fillMaxWidth()
             .testTag("reader_top_toolbar"),
-        color = theme.panel,
-        shadowElevation = 4.dp,
+        color = theme.paper,
+        shadowElevation = 2.dp,
     ) {
         Column {
             Row(
@@ -1073,8 +1148,8 @@ private fun ReaderTopOverlayBar(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(0.5.dp)
-                    .background(theme.ink.copy(alpha = 0.08f))
+                    .height(1.dp)
+                    .background(theme.seamColor())
             )
         }
     }
@@ -1114,8 +1189,8 @@ private fun ReaderToolbar(
         modifier = modifier
             .fillMaxWidth()
             .testTag("reader_toolbar"),
-        color = theme.panel,
-        shadowElevation = 12.dp,
+        color = theme.paper,
+        shadowElevation = 6.dp,
     ) {
         Column(
             modifier = Modifier
@@ -1125,8 +1200,8 @@ private fun ReaderToolbar(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(0.5.dp)
-                    .background(theme.ink.copy(alpha = 0.08f))
+                    .height(1.dp)
+                    .background(theme.seamColor())
             )
             Column(modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 18.dp)) {
                 // 第一段：本地精简进度行（当前章名 + 页数 + 百分比）
@@ -1400,11 +1475,16 @@ private fun TypographyPanel(
         modifier = modifier
             .fillMaxWidth()
             .testTag("typography_panel"),
-        color = theme.panel,
+        color = theme.paper,
         shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
-        shadowElevation = 12.dp,
+        shadowElevation = 6.dp,
+        border = BorderStroke(1.dp, theme.seamColor()),
     ) {
-        Column(modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 40.dp)) {
+        Column(
+            modifier = Modifier
+                .verticalScroll(rememberScrollState())
+                .padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 40.dp)
+        ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = "排版设置",
@@ -1459,6 +1539,43 @@ private fun TypographyPanel(
                 PanelValue(settings.marginDp.toString(), "typo_margin_value", theme)
                 PanelButton("+", "typo_margin_inc", theme) { onChange(settings.stepMargin(1)) }
             }
+
+            Spacer(Modifier.height(12.dp))
+
+            // 覆盖式翻页在本地 v1 中是固定实现：这里只做面板结构补齐，其他样式置灰。
+            Text(
+                text = "翻页/手势",
+                color = theme.muted,
+                fontSize = 14.sp,
+                modifier = Modifier.padding(start = 4.dp, top = 6.dp, bottom = 6.dp)
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                PanelButton("仿真", "typo_turn_sim", theme, enabled = false) { }
+                PanelButton("覆盖", "typo_turn_cover", theme, checked = true, enabled = false) { }
+                PanelButton("平移", "typo_turn_slide", theme, enabled = false) { }
+                PanelButton("上下", "typo_turn_updown", theme, enabled = false) { }
+                PanelButton("无动画", "typo_turn_none", theme, enabled = false) { }
+            }
+            Text(
+                text = "滑动：左右 1/3 切页；中间 1/3 打开工具栏",
+                color = theme.muted,
+                fontSize = 12.sp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 4.dp, vertical = 6.dp)
+            )
+
+            PanelRow("自动阅读", theme) {
+                PanelButton("本地 v1 暂不启用", "typo_auto_read_disabled", theme, enabled = false) { }
+            }
+            PanelRow("更多/版面细节", theme) {
+                PanelButton("评论设置", "typo_comments_disabled", theme, enabled = false) { }
+                PanelButton("更多 >", "typo_more_disabled", theme, enabled = false) { }
+            }
         }
     }
 }
@@ -1471,7 +1588,8 @@ private fun TypographyPreview(settings: TypographySettings, theme: ReaderTheme) 
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
-            .background(theme.paper)
+            .background(theme.panel)
+            .border(1.dp, theme.seamColor(), RoundedCornerShape(14.dp))
             .padding(horizontal = settings.marginDp.dp, vertical = 12.dp)
     ) {
         Text(
@@ -1499,13 +1617,26 @@ private fun TocPanel(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val listState = rememberLazyListState()
+
+    LaunchedEffect(currentChapter, chapters.size) {
+        if (chapters.isNotEmpty()) {
+            val idx = currentChapter.coerceIn(0, chapters.lastIndex)
+            listState.animateScrollToItem(idx)
+        }
+    }
+
+    val selectedBg = if (theme == ReaderTheme.NIGHT) theme.ink.copy(alpha = 0.16f) else theme.ink.copy(alpha = 0.07f)
+    val selectedBar = if (theme == ReaderTheme.NIGHT) theme.ink.copy(alpha = 0.45f) else theme.ink.copy(alpha = 0.28f)
+
     Surface(
         modifier = modifier
             .fillMaxWidth()
             .testTag("toc_panel"),
-        color = theme.panel,
+        color = theme.paper,
         shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
-        shadowElevation = 12.dp,
+        shadowElevation = 6.dp,
+        border = BorderStroke(1.dp, theme.seamColor()),
     ) {
         Column(modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1519,19 +1650,74 @@ private fun TocPanel(
                 PanelButton("完成", "toc_close", theme, onClick = onClose)
             }
             Spacer(Modifier.height(4.dp))
-            LazyColumn(modifier = Modifier.heightIn(max = 480.dp)) {
+
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.heightIn(max = 480.dp)
+            ) {
                 itemsIndexed(chapters) { i, chapter ->
-                    Text(
-                        text = chapter.title,
-                        color = theme.ink,
-                        fontSize = 15.sp,
-                        fontWeight = if (i == currentChapter) FontWeight.Bold else FontWeight.Normal,
+                    val selected = i == currentChapter
+
+                    val title = chapter.title
+                    val idx = title.indexOf("章")
+                    val numPart = if (idx >= 0) title.substring(0, idx + 1) else ""
+                    val restPart = if (idx >= 0) title.substring(idx + 1) else title
+
+                    val numberColor = if (selected) theme.ink.copy(alpha = 0.75f) else theme.muted
+                    val titleColor = if (selected) theme.ink else theme.ink.copy(alpha = 0.92f)
+
+                    val annotated = buildAnnotatedString {
+                        if (numPart.isNotEmpty()) {
+                            withStyle(
+                                SpanStyle(
+                                    color = numberColor,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Normal,
+                                )
+                            ) {
+                                append(numPart)
+                            }
+                        }
+                        withStyle(
+                            SpanStyle(
+                                color = titleColor,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Normal,
+                            )
+                        ) {
+                            append(restPart)
+                        }
+                    }
+
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .testTag("toc_item_$i")
+                            .padding(vertical = 6.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(if (selected) selectedBg else Color.Transparent)
                             .clickable(interactionSource = null, indication = null) { onSelect(i) }
-                            .padding(vertical = 14.dp)
-                    )
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .width(4.dp)
+                                .height(28.dp)
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(if (selected) selectedBar else Color.Transparent)
+                        )
+                        Spacer(Modifier.width(10.dp))
+
+                        Text(
+                            text = annotated,
+                            color = theme.ink,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("toc_item_$i"),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
         }
@@ -1558,9 +1744,10 @@ private fun BookmarkPanel(
         modifier = modifier
             .fillMaxWidth()
             .testTag("bookmark_panel"),
-        color = theme.panel,
+        color = theme.paper,
         shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
-        shadowElevation = 12.dp,
+        shadowElevation = 6.dp,
+        border = BorderStroke(1.dp, theme.seamColor()),
     ) {
         Column(modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1659,21 +1846,36 @@ private fun PanelButton(
     tag: String,
     theme: ReaderTheme,
     checked: Boolean? = null,
+    enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
     val isChecked = checked == true
+    val bg = if (isChecked) theme.ink else theme.button
+    val textColor = if (isChecked) theme.paper else theme.ink
+    // 置灰禁用项降透明度；当前固定的选中项保持正常对比度。
+    val alpha = if (enabled || isChecked) 1f else 0.55f
+
     Box(
         modifier = Modifier
             .testTag(tag)
             .heightIn(min = 36.dp)
             .clip(RoundedCornerShape(18.dp))
-            .background(if (isChecked) theme.ink else theme.button)
-            .clickable(interactionSource = null, indication = null, onClick = onClick)
+            .background(bg.copy(alpha = alpha))
+            .clickable(
+                enabled = enabled,
+                interactionSource = null,
+                indication = null,
+                onClick = onClick
+            )
             .then(if (checked != null) Modifier.semantics { selected = checked } else Modifier)
             .padding(horizontal = 14.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(label, color = if (isChecked) theme.paper else theme.ink, fontSize = 14.sp)
+        Text(
+            label,
+            color = textColor.copy(alpha = alpha),
+            fontSize = 14.sp,
+        )
     }
 }
 
@@ -1726,6 +1928,100 @@ private fun BatteryIcon(level: Int, color: Color) {
                 topLeft = Offset(inset, inset),
                 size = Size(fillWidth, size.height - inset * 2)
             )
+        }
+    }
+}
+
+/** 一张完整的纸页（T17）：顶部页眉安全区 + 正文内容区 + 底部页脚安全区，整页随翻页手势一起位移。 */
+@Composable
+private fun PageSurface(
+    page: ReaderPage,
+    pageNumber: Int,
+    pageCount: Int,
+    chapterTitle: String,
+    book: BookMeta,
+    store: LibraryStore,
+    bodyStyle: TextStyle,
+    headingStyle: TextStyle,
+    titleGap: Dp,
+    paragraphGap: Dp,
+    theme: ReaderTheme,
+    imageCache: SnapshotStateMap<String, ImageBitmap>,
+    sideInset: Dp,
+    contentTop: Dp,
+    contentBottom: Dp,
+    clockText: String,
+    batteryLevel: Int,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    // 不透明纸色底：覆盖式翻页时上层页要能盖住下层页（否则两页文字透明叠在一起）。
+    Box(modifier = modifier.fillMaxSize().background(theme.paper)) {
+        // 顶部页眉（番茄沉浸态）：弱化色细箭头 + 本页所属章节标题，纯文字无胶囊；随本页一起滑走/滑入。
+        // 菜单态时它被固定锚定的菜单顶栏整块盖住（顶栏高度 statusBarsPadding + 42dp + 1dp 线 > 页眉底 84dp）。
+        Row(
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 24.dp, top = 40.dp)
+        ) {
+            Row(
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .heightIn(min = 40.dp)
+                    .clickable(interactionSource = null, indication = null, onClick = onBack)
+                    .padding(end = 12.dp, top = 9.dp, bottom = 9.dp)
+                    .testTag("reader_back"),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                ChevronLeftIcon(color = theme.muted, strokeWidth = 1.6.dp)
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = chapterTitle,
+                    style = ReaderMutedStyle.copy(color = theme.muted, fontSize = 13.sp),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.testTag("reader_header_title"),
+                )
+            }
+        }
+        // 正文内容区：与分页用同一套边距盒（左右 sideInset，上 topHeaderHeight+contentTop，下 contentBottom）。
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(start = sideInset, end = sideInset, top = contentTop, bottom = contentBottom)
+        ) {
+            PageContent(
+                page = page,
+                book = book,
+                store = store,
+                bodyStyle = bodyStyle,
+                headingStyle = headingStyle,
+                titleGap = titleGap,
+                paragraphGap = paragraphGap,
+                theme = theme,
+                imageCache = imageCache,
+            )
+        }
+        // 底部页脚：本页页码 + 当前时间 + 电量；随本页一起滑走/滑入（跨章时邻页带自己的页码）。
+        Row(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .padding(start = 24.dp, end = 24.dp, bottom = 16.dp)
+                .testTag("reader_footer"),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            val mutedStyle = ReaderMutedStyle.copy(color = theme.muted)
+            Text(
+                text = "$pageNumber/$pageCount",
+                style = mutedStyle,
+                modifier = Modifier.testTag("reader_page_indicator")
+            )
+            Spacer(Modifier.weight(1f))
+            Text(text = clockText, style = mutedStyle)
+            Spacer(Modifier.width(6.dp))
+            BatteryIcon(level = batteryLevel, color = theme.muted)
         }
     }
 }
