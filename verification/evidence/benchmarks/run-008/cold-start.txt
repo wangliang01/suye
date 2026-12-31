@@ -1,0 +1,5 @@
+TotalTime: 1074 WaitTime: 1076  --- run 1
+TotalTime: 1485 WaitTime: 1490  --- run 2
+TotalTime: 915 WaitTime: 917  --- run 3
+TotalTime: 906 WaitTime: 911  --- run 4
+TotalTime: 967 WaitTime: 975  --- run 5

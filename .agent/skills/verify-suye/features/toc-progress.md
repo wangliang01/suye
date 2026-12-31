@@ -4,8 +4,11 @@
 
 ## Sub-features
 
-- `toc-open` 阅读页打开目录（T15 起：工具栏「目录」`toolbar_toc`；排版面板右上「目录」`toc_button` 仍可用）。
-- `toc-jump` 点目录条目跳到对应章节首页，当前章粗体。
+- `toc-open` 阅读页打开目录（T15 起工具栏「目录」`toolbar_toc`；T18 起顶栏 `toolbar_search` 也可打开并聚焦搜索框、`toolbar_bookmarks` 直接打开书签 Tab；T18 移除排版面板的 `toc_button` 与目录内的 `toc_close`，关闭靠点 `typo_scrim` 空白区或返回键）。
+- `toc-jump` 点目录条目跳到对应章节首页；T18 起当前章用暖琥珀小靶心图标 + 同色系强调文字（无厚卡片/无 4dp 竖条），未选中为墨色文本 + 0.5dp 细分割线。
+- `toc-search` 本地章名关键词搜索（`toc_search_input`，实时过滤 `chapter.title.contains(q, ignoreCase = true)`，`toc_search_clear` 清空，统计行显示 `匹配 N / 总数 章`）。
+- `toc-sort` 正序/倒序切换（`toc_sort_toggle`，`toc_item_<originalIndex>` 始终用原始章节索引，倒序与搜索结果也保持）。
+- `toc-tabs` 目录面板整合「目录」`toc_tab_chapters` /「书签」`toc_tab_bookmarks` 双 Tab + 缩略纸墨封面头区（书名 + `TXT/EPUB · 共 N 章` + 已读百分比）。
 - `progress-save` 翻页/跳章后进度保存到 SharedPreferences `reader_progress`（每本书 `bookId -> "chapterIndex:offset"`）。
 - `progress-resume` 杀进程重启后重新打开书，回到上次位置（按「章节 + 正文字符偏移」解析到重新分页后的最近一页）。
 
@@ -21,19 +24,21 @@ Preconditions:
 - 已导入多章节样例书（`verification/fixtures/sample.txt` 按 T13 默认版式排成 6 页：第 1/4/6 页为第一/二/三章章首；T11 为 5 页（1/3/5），T3–T10 旧版式为 8 页（1/5/8））。
 - 已进入阅读页。
 
-Stable handles: `toolbar_toc`（工具栏里的目录按钮，T15）、`toc_button`（排版面板里的目录按钮）、`toc_panel`、`toc_item_0`..`toc_item_2`（文本为章节标题，如「第二章 午后」）、`toc_close`、`reader_page_indicator`、`reader_heading`。
+Stable handles: `toolbar_toc`（工具栏/底部主栏的目录按钮）、`toolbar_search`（顶栏搜索）、`toolbar_bookmarks`（顶栏书签列表）、`toc_panel`、`toc_search_input`、`toc_search_clear`、`toc_sort_toggle`、`toc_tab_chapters`、`toc_tab_bookmarks`、`toc_item_<originalIndex>`（文本为章节标题，如「第二章 午后」）、`reader_page_indicator`、`reader_heading`。T18 移除了 `toc_button` 与 `toc_close`。
 
-- **打开目录。** `tap-id reader_menu` → `tap-id toolbar_toc`（或排版面板里的 `toc_button`）。期望：`toc_panel` 出现且 `toc_item_0/1/2` 文本为「第一章 清晨」「第二章 午后」「第三章 夜晚」；当前章条目为圆角高亮底块 + 左侧 4dp 竖条 + 章号 12sp 弱化 / 标题 15sp 主层级（无 Bold，截图判断），且 `LazyListState.animateScrollToItem(currentChapter)` 自动把当前章滚到可见首位。
-- **大书目录自动定位（T16）。** 导入 `large-10mb.txt`（372 章）→ 打开 → `reader_menu` → 拖 `toolbar_slider` 到约 64%（`toolbar_progress_text` = `9979/15516 · 64.3%`）→ `toolbar_toc`：UI 树里是 `toc_item_240..247`（文本「第241章 大文件章节241」…），`toc_item_0` 不在树中，当前章 241 位于列表首位。证据 `verification/evidence/toc-progress/run-002/`（`01-toc-large-autoscroll.png/xml`、`results.txt`）。
+- **打开目录。** `tap-id reader_menu` → `tap-id toolbar_toc`（或顶栏 `toolbar_search` 打开并聚焦 `toc_search_input`，`toolbar_bookmarks` 打开书签 Tab）。期望：`toc_panel` 出现，顶部圆角抓手、搜索框、缩略封面 + 书名 + `TXT · 共 3 章` + 已读百分比、`toc_tab_chapters`/`toc_tab_bookmarks`、`toc_sort_toggle`「倒序」、`toc_item_0/1/2` 文本为「第一章 清晨」「第二章 午后」「第三章 夜晚」；当前章为暖琥珀靶心图标（`#B57C22`，夜间 `#D9A44B`）+ 同色文字，未选中墨色文字，行间 0.5dp 细分割线（`#D3CEBA`），`LazyListState.animateScrollToItem(currentChapter)` 自动把当前章滚到可见首位。
+- **搜索。** `tap-id toc_search_input` → `adb shell input text zzz`（adb shell `input text` 不支持中文）→ `toc_search_input='zzz'`、`匹配 0 / 3 章`、`toc_search_clear`；点 `toc_search_clear` 恢复 `共 3 章`。正例可用 `large-10mb.txt`（章节名含数字）：输入 `372` → `匹配 1 / 372 章`、`toc_item_371`。
+- **正/倒序。** `tap-id toc_sort_toggle` → 文案变「正序」，列表首项变 `toc_item_2`（第三章 夜晚）→ 再点恢复。
+- **大书目录自动定位（T16；T18 复核）。** 导入 `large-10mb.txt`（372 章 15,516 页）→ 打开 → `reader_menu` → 拖 `toolbar_slider` 到 60%（run-013：`9311/15516 · 60.0%`，第 225 章）→ `toolbar_toc`：UI 树里是 `toc_item_224..233`，`toc_item_0` 不在树中，当前章 `toc_item_224`（第225章）位于列表首位 `[53,916]`。证据 `verification/evidence/toc-progress/run-002/` 与 `verification/evidence/reader/run-013/35-toc-large-autoscroll.xml`。
 - **跳转章节。** `tap-id toc_item_1`。期望：`typography_panel`/`toc_panel` 都消失；`reader_page_indicator` = `4/6`，`reader_heading` = `第二章&#10;午后`。
 - **进度落盘。** 翻到 2/6：`adb shell run-as top.wlv587.suye cat shared_prefs/reader_progress.xml` → `<string name="<bookId>">0:<偏移></string>` 形式（章节:偏移；偏移随版式变，不必匹配具体数值）。
 - **进度恢复。** `am force-stop top.wlv587.suye` → `suye-verify.sh launch` → `tap-text sample`。期望：`reader_page_indicator` = `2/6`，`reader_page` 文本与退出前逐字一致；返回书架再进书同样保留。
 - **无进度从头开始。** 删除 `shared_prefs/reader_progress.xml` 后必须 `am force-stop` → `launch`（同进程 SharedPreferences 有实例缓存，只删文件不生效）→ 进书应为 `1/6`。
-- **Proof。** T11 后的回归：`verification/evidence/reader/run-009/results.txt`（T13 6 页版式 release 抽查：`09-toc-bookmark-release.xml`）；T11 回归 `verification/evidence/reader/run-008/`（`12-toc.xml`/`12-toc.png`、`13-toc-jump-ch2.png/xml`、`18-progress-before.xml`/`18-progress-after.xml`）。T3 原始证据在 `verification/evidence/toc-progress/run-001/`（01-initial … 12-cleared-progress + 标准 `screenshot.png`/`ui.xml`/`logcat.txt`/`metrics.txt`，旧版面 8 页）。
+- **Proof。** T18 覆层对齐：`verification/evidence/reader/run-013/`（`18-toc-eye.png/xml`、`19-toc-search-empty.png/xml`、`20-toc-reverse.png/xml`、`21-reading-ch2.png/xml`、`23-toc-bookmarks.png/xml`、`26-toc-search-focus.png/xml`、`29-toc-night.png`、`31-toc-day.png`、`35-toc-large-autoscroll.png/xml`、`36-toc-large-search-372.png/xml`、`results.txt`）。T11 后的回归：`verification/evidence/reader/run-009/results.txt`；T11 回归 `verification/evidence/reader/run-008/`；T3 原始证据在 `verification/evidence/toc-progress/run-001/`。
 
 ## Gotchas
 
 - `suye-verify.sh wait-ui <text>` 只匹配 UI 树的 `text="..."`，不匹配 resource-id（`reader_page_indicator` 的文本是 `1/6` 这种）。
 - `reader_progress` 的 key 是 bookId（UUID，如 `a3f383e4-…`）；删除 prefs 文件后同一进程内缓存仍在，必须 `am force-stop` 再启动。
 - 目录跳转目标是 `pages.indexOfFirst { chapterIndex == i }`，即该章第一页；跨章页码由排版决定，改字号后总页数与页码会变，进度按字符偏移迁移。
-- 目录面板在 scrim 之上、从底部弹出的 `Surface`，与排版面板共用 `theme.panel`；点 scrim 或「完成」/选条目都会关闭。
+- T18（2026-12-31）目录面板重做为约 89% 屏高的同底色 `Column`（非 `Surface`，无阴影/无描边，底色 `paperColor`），`toc_panel` bounds `[0,264][1080,2400]`（状态栏显示）；顶部 `typo_scrim` 为透明空白区（`[0,0][1080,264]`，无遮罩色），点它或按返回键关闭（搜索框聚焦时第一次返回键先收 IME）。`toc_item_<originalIndex>` 保留原始章索引，倒序/搜索不改变 key；`toc_search_input` 为 `BasicTextField`（测试时注意 `input text` 仅 ASCII）；底部常驻主栏 `toolbar_toc`/`toolbar_night_toggle`/`toolbar_settings` 与设置/工具栏共用。

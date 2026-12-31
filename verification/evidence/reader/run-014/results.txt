@@ -1,0 +1,38 @@
+素页「阅读页右缘锯齿 / 两端对齐」排查与修复 verify-suye 证据 run-014
+设备：AVD suye_api33（1080×2400，420dpi，x86_64），debug APK（含 justifiedSlice 修复），书：verification/fixtures/sample.epub（2 页 2 章）。
+设置：默认 宋体 22sp / 行高 1.6 / 边距 16dp / 护眼 #E8E3CF，正文版心左缘 x≈49、右缘 x≈1031（1080 − 2×24.5dp×2.625）。
+
+1. 排查结论（测量 vs 绘制同源？Justify 有没有真拉伸？）
+- 测量与绘制同源：Pagination.paginateChapters 与 MainActivity.PageContent 用的是同一份 bodyStyle（settings.bodyStyle(theme)）；宽度都是 constraints.maxWidth − 2×sideInset；全项目无 letterSpacing；首行 2em 缩进都用同一个 ReaderParagraphIndent。两侧仅差内边距取整的 ≤1px，不可能造成几十像素的右缘参差。
+- 平台行为：Compose/Android 的 TextAlign.Justify 实际是 INTER_WORD（只在词间空格分配余量）。纯中文行没有空格可拉，等于左对齐，余量只能留白；并且分页把段落切成每页一个 Text，切片最后一行会被平台当成段尾，本来就不拉伸。
+- 修复前实测（修复前 JUSTIFY 截图 02-justify-before.png，逐行墨迹右缘）：
+  只有含 ASCII 空格的那行（ruby 示例行 y1016-1071）从 993 → 1029（拉伸 36px）；
+  纯中文行 960 / 956 / 1016 / 920 完全不动。
+  → 不是「余量不足直接留白」，而是纯中文行根本没做拉伸。
+
+2. 修复（只动对齐/分页相关文件）
+- reader/Pagination.kt：Justify 时测量与绘制统一按 Start 断行；新增 justifiedSlice() 对「段内非末行」（l < layout.lineCount - 1）用同一个 TextLayoutResult 的行右缘计算余量，把余量均摊成该行字符的 letterSpacing（用 Density.toSp() 写进 SpanStyle，上限 0.25em，留 8px 防末字挤出），写进 PageItem.Text 的切片；段尾行与单行切片保持左对齐；其余排版参数与断行结果不变。
+- MainActivity.kt：paginateChapters(...) 增传 density；PageContent 绘制时 Justify 用 Start 渲染（字距已在 span 里），避免平台再按空格拉伸一次。
+
+3. 修复后逐行右缘实测（02-justify-after.png）
+  y 690-752   right 960  → 1020（余量 120 → 60）
+  y 784-841   right 956  → 1018（余量 124 → 62）
+  y 878-931   right 122  → 122 （段尾行，保持左对齐，正确不拉伸）
+  y 1016-1071 right 993  → 1019（余量 87 → 61，含空格的 ruby 行）
+  y 1111-1173 right 509  → 509 （段尾行）
+  y 1805-1865 right 1016 → 1022（余量 64 → 58）
+  y 1897-1958 right 920  → 920 （段尾行）
+  → 段内行右缘收敛到 1018–1022（版心右缘 1031 内 9–13px，含行末标点侧边空白），修复前是 956–1022 参差 66px。
+
+4. 回归
+- START（左对齐）修复前后正文区（y250–2280）逐像素比较：差异 0 像素（2192400 个像素全等），左对齐未受影响。
+  说明：`01-start-before.png`（修复后构建、START）与 `03-start-after.png`（修复后构建、切回 START）逐像素相同；
+  修复前构建的 START 基线 `01-start-p1.png`（旧实现）逐行右缘与两者完全一致（960/956/1016/920/…），同样 0 差异。
+- 两端对齐下翻页正常：1/2 → 2/2（第二章 夜读），进度 prefs 1:0 持久化。
+- 切回 JUSTIFY 后再翻页正常，无重复分页/抖动。
+- 无 letterSpacing/字距导致的其他副作用：段尾行与单行切片不拉伸。
+
+5. 仍存在的已知限制
+- 行末标点的侧边空白（标点挤压）未处理，这是 CJK 字体的固有留白，属排版增强项。
+- 上限 0.25em 的裁剪会让余量 > 1.75em 的行仍差一点（极少见，余量正常 < 1em）。
+- TXT 与 EPUB 共用同一分页函数，本次只在 sample.epub 上做了像素实测；TXT 路径未单独再测（同一代码路径）。

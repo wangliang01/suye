@@ -1,0 +1,53 @@
+素页 T18「番茄截图对齐」阅读页覆层 UI 重构 verify-suye 证据 run-013
+环境：AVD suye_api33（Pixel 6，API 33，x86_64，1080×2400），debug APK 20,833,430 bytes（末次含明暗滑块修复重建，versionName 0.1.7），护眼主题起步。
+书：sample.txt（6 页 3 章，用于三主题/设置/目录/书签/持久化）、large-10mb.txt（372 章 15,516 页，用于大书目录自动滚动与搜索过滤）。
+
+1. 结构与状态流
+- ReaderTheme.kt：保留 EYE/DAY/NIGHT + 新增 GREEN（豆绿 #E4F0D8）/SKY（青蓝 #D7E5F2）；语义色 pill/activePill/divider/accent/isDark；effectivePaper/Pill/ActivePill/Divider 支持浅色自定义纸底；SharedPreferences 新增 custom_paper_argb、bamboo_texture、screen_brightness、keep_screen_on。
+- MainActivity.kt ReaderScreen：ReaderPanel { NONE, TOOLBAR, SETTINGS, TOC }（移除 BOOKMARKS，书签并入目录面板 Tab 1）；SettingsSubPage { MAIN, SPACING, CUSTOM_BG, MORE }；MainBarTab { NONE, TOC, SETTINGS }；状态 customPaperArgb / bambooTexture / brightness / keepScreenOn / tocTab / tocRequestSearchFocus / settingsSubPage。
+- 覆层骨架：三张番茄参考图对齐，零 Scrim 渐变、零 1dp 融边、零面板阴影；顶栏（阅读态随页 / 菜单态固定）纯垂直 240ms FastOutSlowInEasing 滑动，无 fadeIn/fadeOut。
+
+2. 同底色融合与零遮罩（像素采样，PNG RGB）
+- 护眼 01-reading-eye.png：纸底 (232,227,207)=#E8E3CF。
+- 护眼 04-settings-eye.png：正文区 y800=(232,227,207)，面板 y1800=(232,227,207)，底部主栏 y2350=(232,227,207)，面板顶缘 y1440/y1442 均 (232,227,207) —— 无遮罩暗化、无 1dp 描线。
+- 护眼 18-toc-eye.png：顶部露出区 y150=(232,227,207)，目录 y250/y600/y750/y1000/y2300/y2302 全为 (232,227,207)。
+- 护眼 TOC 分割线 (540, 915/1057/1199/1341)=(211,206,186)=#D3CEBA；当前章文字采样核心色 ≈ (181,124,34)=#B57C22（琥珀强调）。
+- 夜间 28-reading-night.png / 29-toc-night.png：纸底/目录全为 (20,19,18)=#141312。
+- 日间 30-reading-day.png / 32-settings-day.png：纸底/面板 (255,255,255)。
+
+3. 阅读态（图 1）
+- 01-reading-eye.xml：reader_header_title「第一章 清晨」、reader_page_indicator「1/6」、reader_footer、reader_back 在树中；无 reader_top_toolbar / typo_scrim；沉浸隐藏系统栏（02-reading-eye-p3 无状态栏/导航栏）。
+- 02-reading-eye-p3.xml：3/6；03-toolbar-eye.xml：toolbar_progress_text「3/6 · 50.0%」、toolbar_prev_chapter / toolbar_slider / toolbar_next_chapter / toolbar_toc / toolbar_night_toggle / toolbar_settings 全在。
+- 28-reading-night.png / 30-reading-day.png：夜/日主题阅读态（系统栏隐藏、页眉页脚随主题变化）。
+
+4. 目录面板（图 2）
+- 18-toc-eye.png/.xml：圆角顶部抓手、搜索框 toc_search_input（placeholder「搜索章节名称」）、缩略封面 BookCover(compact)+书名「sample」+「TXT · 共 3 章」+「已读 50.0%」、Tab「目录」「书签」、统计「共 3 章」+「倒序」切换（toc_sort_toggle）、当前章暖琥珀靶心图标+同色文字、0.5dp 细分割线、底部常驻三分栏。
+- 搜索：19-toc-search-empty.xml 输入 zzz → toc_search_input='zzz'、'匹配 0 / 3 章'、toc_search_clear '✕'；点击 clear 后 19b 恢复 '共 3 章'。
+- 正/倒序：20-toc-reverse.xml 点倒序后文案变「正序」，toc_item_2/1/0 顺序反排；点 toc_item_1 跳转成功（21-reading-ch2.xml：reader_heading「第二章\n午后」、4/6）。
+- 书签：22-toolbar-bookmarked.xml toolbar_bookmark_toggle contentDescription='取消当前页书签'；23-toc-bookmarks.xml 顶部 toolbar_bookmarks 直接打开书签 Tab（书签 1、bookmark_item_0、bookmark_delete_0）；24-after-bookmark-jump.xml 点书签跳回 4/6；25-after-bookmark-delete.xml 删除后 '共 0 条书签' / '还没有书签'。
+- 大书自动滚动（35-toc-large-autoscroll.xml）：large-10mb 滑块跳 9311/15516（60.0%，第 225 章）后打开目录，可见 toc_item_224（当前章，位于列表首行 [53,916]）.. toc_item_233，toc_item_0 不在树中。
+- 大书正例搜索（36-toc-large-search-372.xml）：输入 372 → '匹配 1 / 372 章'、toc_item_371。
+- 顶部搜索（26-toc-search-focus.xml）：toolbar_search → 打开 TOC 且 toc_search_input focused=true。返回键：26b 先收 IME，26c 再关面板回沉浸阅读态。
+
+5. 设置面板（图 3）
+- 04-settings-eye.xml 六行骨架齐全：亮度(typo_brightness_slider + typo_eyecare_toggle)、字号(typo_size_dec/value/inc + typo_font_serif/sans)、颜色(theme_day/eye/green/sky/night)、背景(typo_bg_eye/warm/bamboo/linen/custom)、翻页(typo_turn_cover)、其他(typo_spacing_button + typo_more_button)；无假置灰/联网项。
+- 字号：05-settings-size26.xml 22 连点两次 +2 → 26，再两次 A- 回 22；06 点黑体后 typo_font_sans 选中。
+- 颜色：07/08/09/10 依次 day/green/sky/night 唯一选中，并实际切纸底（像素见第 2 节）。
+- 护眼开关：45/45b typo_eyecare_toggle 在 EYE↔DAY 间切换并选中对应色点。
+- 字号字体：39/40-force-stop 后 GREEN + SANS + 24sp 保持。
+- 背景：11 暖宣选中（点击前为夜间 → theme 切 EYE + custom_paper_argb=#F2E5C9）；12 竹影选中（此时为浅色 EYE → theme 不变仍 EYE，custom_paper_argb=#E2ECD9 + bamboo_texture=true，阅读区右上可见 3 笔竹叶角纹）；规则：`onCustomPaperChange` 仅在 `theme.isDark` 时切到预设 targetLightTheme（eye/warm→EYE、bamboo→GREEN、linen→DAY），浅色下只改自定义纸色与竹影；13/13b/47/47b 进入自定义子页：调色盘点选后 custom_paper_argb=-658970，拖明暗滑条后 = -395792 且滑块 knob 停在拖动位置（47b，修复 `remember(customPaperArgb)` 拖动时被重置回 0.5），typo_bamboo_toggle 切换到已开；返回 + typo_bg_eye 清除自定义。
+- 间距设置：14-settings-spacing.xml 实时预览 + 行距 1.6/边距 16/对齐 左对齐；14b 点 + → 行距 1.7、边距 20；46 typo_align_justify 选中；46b 点子页 typo_close 关闭面板。
+- 更多：15-settings-more.xml → typo_keep_screen_toggle（dumpsys window fl=KEEP_SCREEN_ON、mHoldScreenWindow=MainActivity）与 typo_reset_defaults；41/42 点恢复默认后 theme=EYE、size=22、SERIF、START、lineHeight 1.6、margin 16、bamboo=false、custom_paper=null、screen_brightness=-1.0、keep_screen_on=false，dumpsys 中 sbrt 与 KEEP_SCREEN_ON 消失。
+- 亮度：拖 typo_brightness_slider 到右侧后 shared_prefs screen_brightness=0.8487645；dumpsys window 主窗 mAttrs sbrt=0.8487645。
+- 持久化：38→force-stop→launch→40 设置面板 size=24、SANS、GREEN 均保持，shared_prefs 同步。
+
+6. 回归
+- 覆盖翻页：43-reading-before-turns 4/6 → 左滑 swipe → 44 5/6 → tap reader_prev → 4/6。
+- gfxinfo-20-turns.txt：4/6 起步，reader_next/reader_prev 交替 20 次（10 组往返，间隔 0.4s），Total frames 316，Janky 47（14.87%），p50 17 / p90 34 / p95 46 ms；末态 4/6。对照 run-012（T17 同机 debug）：319 帧 10.34%，p50 17 / p90 29 / p95 34 ms；模拟器 swiftshader 抖动大，仅趋势参考，真机基准待测。
+- 进度与书架：48-shelf-after-t18.xml 书架 3 本（large-10mb「TXT · 读到第 225 章」、sample「TXT · 读到第 2 章」、三国演义「TXT · 读到第 1 章」）；重开 sample 回到 4/6 第二章 午后。
+
+7. 与三张番茄参考图的残余差异（诚实记录）
+- 图 1 阅读态：素页保留既有 T13/T17 分页排版（宋体 22sp/1.6/16dp、章首两行标题、段首缩进 2 字），未复刻番茄专有字体/行距数值；页脚为「页码/总页数 + 时间 + 电量」（番茄为百分比/时间电量），无联网（登录领金币/段评/听书浮钮）。
+- 图 2 目录态：番茄含详情/金句/笔记 Tab、作者简介/评分等；素页仅本地 目录/书签 双 Tab + TXT/EPUB·章数，不虚构作者；缩略封面为素页本地纸墨封面而非番茄原图；番茄面板背后有暗色遮罩，素页按施工单零遮罩同底色；番茄分组/下载图标等未实现。
+- 图 3 设置态：素页用自绘胶囊亮度条（真实 screenBrightness）+ 护眼胶囊开关；字号行合并 A-/22/A+ 与 宋体|黑体；背景行 4 张本地纸底卡 + 自定义（8 色盘、竹影角纹、明暗滑条，竹影为 3 笔轻量 Canvas 非番茄完整插画）；翻页行仅「覆盖」高亮（不塞假动画）；「其他」为间距设置与更多（屏幕常亮/恢复默认），无自动阅读/语音等假入口；夜间时底部中间按钮回显 lastLightTheme 标签（护眼/青蓝/日间）而非固定「日间」。
+- 动效：素页为 240ms 纯垂直滑动（顶栏与底部面板），无 fade；无番茄更复杂的弹窗/侧滑编排。

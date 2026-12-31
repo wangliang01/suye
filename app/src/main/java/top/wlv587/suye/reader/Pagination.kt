@@ -3,6 +3,7 @@ package top.wlv587.suye.reader
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.ParagraphStyle
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -11,6 +12,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextIndent
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 
@@ -106,12 +108,18 @@ fun paginateChapters(
     imageSize: (String) -> Pair<Int, Int>? = { null },
     chapterOffset: Int = 0,
     paragraphGapPx: Int = 0,
+    density: Density,
 ): List<ReaderPage> {
     if (widthPx <= 0 || heightPx <= 0) return emptyList()
     val pages = mutableListOf<ReaderPage>()
     val textWidthPx = widthPx
+    // 两端对齐（Justify）在 Android 上只拉伸词间空格：纯中文行没有空格可拉，等于左对齐、右缘参差。
+    // 所以测量与绘制统一按 Start 断行，Justify 模式改由 justifiedSlice 按行补 letterSpacing。
+    val justify = bodyStyle.textAlign == TextAlign.Justify
+    val measureStyle = if (justify) bodyStyle.copy(textAlign = TextAlign.Start) else bodyStyle
     // 每个块都是「一段」：测量时首行缩进 2 字；续页切片（line > 0）渲染时不再缩进，断行结果不受影响。
-    val indentedBodyStyle = bodyStyle.copy(textIndent = ReaderParagraphIndent)
+    val indentedBodyStyle = measureStyle.copy(textIndent = ReaderParagraphIndent)
+    val fontSizePx = with(density) { bodyStyle.fontSize.toPx() }
 
     chapters.forEachIndexed { i, chapter ->
         val chapterIndex = i + chapterOffset
@@ -169,9 +177,23 @@ fun paginateChapters(
                     end = line + 1 // 空页也要至少放一行，避免死循环
                 }
                 val consumed = layout.getLineEnd(end - 1) - layout.getLineStart(line)
-                val slice = text
-                    .subSequence(layout.getLineStart(line), layout.getLineEnd(end - 1))
-                    .trimEndNewlines()
+                val sliceStart = layout.getLineStart(line)
+                val rawSlice = text.subSequence(sliceStart, layout.getLineEnd(end - 1))
+                val slice = if (justify) {
+                    justifiedSlice(
+                        source = text,
+                        layout = layout,
+                        firstLine = line,
+                        lastLineExclusive = end,
+                        sliceStart = sliceStart,
+                        rawSlice = rawSlice,
+                        widthPx = textWidthPx,
+                        density = density,
+                        fontSizePx = fontSizePx,
+                    )
+                } else {
+                    rawSlice.trimEndNewlines()
+                }
                 if (slice.isNotEmpty()) {
                     items += PageItem.Text(slice, indentFirstLine = line == 0)
                     usedHeight += gap + (layout.getLineBottom(end - 1) - top).toInt()
@@ -212,6 +234,48 @@ fun paginateChapters(
         }
     }
     return pages
+}
+
+/**
+ * Justify 模式：把段内非末行的右侧余量均摊成字距（最多 0.25em），让纯中文行也贴齐版心。
+ * 平台把每个切片的最后一行当段尾、不在词间空格上拉伸，所以字距在分页侧写成 span，
+ * 绘制侧按 Start 渲染（见 MainActivity 的 PageContent），避免平台再按空格拉伸一次。
+ * 留 8px 余量：绘制侧内边距取整可能与测量宽度差几像素，字距撑过头会触发重新断行。
+ */
+private fun justifiedSlice(
+    source: AnnotatedString,
+    layout: TextLayoutResult,
+    firstLine: Int,
+    lastLineExclusive: Int,
+    sliceStart: Int,
+    rawSlice: AnnotatedString,
+    widthPx: Int,
+    density: Density,
+    fontSizePx: Float,
+): AnnotatedString {
+    val raw = rawSlice.trimEndNewlines()
+    if (fontSizePx <= 0f) return raw
+    val builder = AnnotatedString.Builder(raw)
+    var styled = false
+    for (l in firstLine until lastLineExclusive) {
+        // 整段最后一行是段尾行，保持左对齐；页尾切开的中途行仍算满行，需要拉伸。
+        if (l >= layout.lineCount - 1) continue
+        val lineStart = layout.getLineStart(l)
+        // 行尾空白/换行不参与拉伸，字符数按实际可见内容算。
+        var contentEnd = layout.getLineEnd(l)
+        while (contentEnd > lineStart && source[contentEnd - 1].isWhitespace()) contentEnd--
+        val count = contentEnd - lineStart
+        if (count <= 1) continue
+        val remaining = widthPx - layout.getLineRight(l)
+        if (remaining <= 8f) continue
+        val spacingPx = ((remaining - 8f) / count).coerceAtMost(fontSizePx * 0.25f)
+        val start = (lineStart - sliceStart).coerceIn(0, raw.length)
+        val end = (contentEnd - sliceStart).coerceIn(start, raw.length)
+        if (end - start <= 1) continue
+        builder.addStyle(SpanStyle(letterSpacing = with(density) { spacingPx.toSp() }), start, end)
+        styled = true
+    }
+    return if (styled) builder.toAnnotatedString() else raw
 }
 
 private fun AnnotatedString.trimEndNewlines(): AnnotatedString {
