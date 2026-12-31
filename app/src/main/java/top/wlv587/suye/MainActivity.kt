@@ -86,6 +86,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
@@ -222,6 +223,14 @@ fun BookshelfScreen(
                 .padding(start = 20.dp, end = 20.dp, top = 18.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            Image(
+                painter = painterResource(R.drawable.logo_suye),
+                contentDescription = null,
+                modifier = Modifier
+                    .size(40.dp)
+                    .testTag("shelf_logo"),
+            )
+            Spacer(Modifier.width(10.dp))
             Text(
                 text = "素页",
                 color = ShelfInk,
