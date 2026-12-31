@@ -1,0 +1,4 @@
+version=0.1.5 versionCode=6
+file=app/build/outputs/apk/release/app-release.apk
+bytes=16535345
+sha256=69ddb67d9ef7af4efd50a769f5a8f32e61955bfeb0cb731cd27fadb063d3038d

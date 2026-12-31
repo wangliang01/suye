@@ -1,6 +1,6 @@
 # 阅读页
 
-阅读页是素页的核心：沉浸式全屏（隐藏系统状态栏/导航栏），米黄纸底 + 宋体排版（参照番茄小说阅读页实测并校准：底色 #E8E3CF、正文默认宋体 22sp / 行高 1.6 / 边距 16dp、左对齐、段首首行缩进 2 字（续行与续页顶格）、段间距 0.5em、章首标题拆「第一章」+「清晨」两行、顶部胶囊返回标签（chevron + 单行省略书名）、底部页码 + 时间 + 电量），按屏幕可用宽高分页，支持点击/滑动翻页。
+阅读页是素页的核心：沉浸式全屏（隐藏系统状态栏/导航栏），米黄纸底 + 宋体排版（参照番茄小说阅读页实测并校准：底色 #E8E3CF、正文默认宋体 22sp / 行高 1.6 / 边距 16dp、左对齐、段首首行缩进 2 字（续行与续页顶格）、段间距 1em、章首标题拆「第一章」+「清晨」两行、顶部胶囊返回标签（chevron + 单行省略书名）、底部页码 + 时间 + 电量），按屏幕可用宽高分页，支持点击/滑动翻页。
 
 ## Sub-features
 
@@ -10,7 +10,7 @@
 - `reader-epub` EPUB 阅读（T7）：内联样式（粗体/斜体/下划线）以 SpanStyle 呈现，ruby 注音以 0.55 倍正文字号的上标紧随基字，插图按版心等比缩放整块放置（放不下换页）；句柄 `reader_image`（已加载）/ `reader_image_loading`（解码中占位，子文本为 alt）。固定版式 EPUB 导入时报「不支持固定版式 EPUB」。T11 起 Gutenberg 式「整章单 `<p>` 硬换行」会按 TXT 规则拆回多段。
 - `reader-hardwrap` 公版书硬换行 TXT（T11）：Rust `parse_txt` 检测续行（续行占非空行 ≥30%），有缩进标记按缩进分段、无标记按空行分段，续行并回上一段（中英文交界补空格）；一行一段的普通 TXT 不受影响。
 - `reader-turn` 点击左右区域或左右滑动翻到上一页/下一页，可跨章（T2 已实现；T13 改为连续、可打断的跟手覆盖翻页，见 `reader-turn-continuous`）。
-- `reader-turn-continuous`（T13）：三页常驻缓冲（当前页 + 前后邻页真实内容）、拖动 1:1 跟手、动画可随时打断并从当前帧续滑、快速连滑/连点不丢页、末页/首页阻尼、边缘 16dp 渐变投影。决策见 `docs/adr/0005-continuous-page-turn-and-typography.md`。
+- `reader-turn-continuous`（T13 实现，T14 改为覆盖式）：三页常驻缓冲（当前页 + 前后邻页真实内容，不透明纸底）、一次手势一屏内（`offset ∈ [-1, 1]`）：左滑 `cur` 滑出露出 `next`、右滑 `prev` 从左盖入静止 `cur`、右缘 16dp 渐变投影（黑 16% → 透明）；动画可随时打断（`onDragStart` 若上一腿未落定先 `commitTurn(turnTarget)`）、快速连滑/连点不丢页、末页/首页阻尼。决策见 `docs/adr/0006-overlay-page-turn-and-1em-paragraph-gap.md`。
 - `reader-pageanim` 翻页动画（T8 实现，T13 已被 `reader-turn-continuous` 取代）：T8 用 `Animatable<Float>` + spring，动画中 UI 树短暂出现 `reader_turn_from`/`reader_turn_to`；T13 改用单一 `offset`（单位：页）+ `turnTarget` + `Job`，`graphicsLayer` 平移三页、tween 230ms（多页最多 420ms，FastOutSlowInEasing），静止时 UI 树仍只显示当前页的 `reader_page`（屏外邻页在无障碍树中不可见），中间帧用拖动截图证明。旧句柄 `reader_turn_from`/`reader_turn_to` 不再产生。
 - `reader-theme` 阅读主题切换：护眼（米黄纸底，默认）/ 日间（白底）/ 夜间（深色），即时生效并持久化（T4 已实现）。
 - `reader-progressive-pagination` 大书分批分页（T9 实现，T13 改锚点章首屏）：T13 起首屏同步分「锚点章」（`startChapter = anchor?.chapterIndex`），其余章节先向后、再向前每批 16 章后台补齐；向前补页时 `pageIndex`/`turnTarget` 平移并取消动画；改排版重新分页后按当前阅读位置（章节 + 字符偏移）定位。force-stop 重开直接落在进度页，不再先闪第 1 页。
@@ -26,12 +26,12 @@
 
 Preconditions:
 
-- 书架上已有一本已导入的书（先完成 bookshelf-import 的 `shelf-import`；样例书 `verification/fixtures/sample.txt` 共 3 章，按当前默认版面（T13：22sp/1.6/16dp + 0.5em 段间距）排成 6 页：第 1 页「第一章」章首、第 4 页「第二章」章首、第 6 页「第三章」章首；T11 为 5 页（1/3/5）、T11 之前为 8 页，见 run-008/run-003/run-005 历史证据）。
+- 书架上已有一本已导入的书（先完成 bookshelf-import 的 `shelf-import`；样例书 `verification/fixtures/sample.txt` 共 3 章，按当前默认版面（T14：22sp/1.6/16dp + 1em 段间距）排成 6 页：第 1 页「第一章」章首、第 4 页「第二章」章首、第 6 页「第三章」章首；T11 为 5 页（1/3/5）、T11 之前为 8 页，见 run-008/run-003/run-005 历史证据）。
 - `suye-verify.sh doctor` 输出 `doctor: PASS`。
 - 首次进入沉浸模式时系统会弹一次「Viewing full screen」提示，`suye-verify.sh tap-text "Got it"` 关掉（每个安装只弹一次）。
 
-- **打开书。** `suye-verify.sh tap-text sample`。期望：进入沉浸式阅读页（系统状态栏/导航栏消失），UI 树出现 `reader_root`、`reader_back`（子 text `sample`，胶囊内还有 Canvas chevron）、`reader_content`、`reader_heading`（text `第一章&#10;清晨`）、多个 `reader_page`（每段一个：第 1 页 4 段，最后一段是「窗外的光…不催」，段首首行缩进 2 字）、`reader_next`、`reader_prev`、`reader_footer`、`reader_page_indicator`（text `1/6`）。
-- **下一页（点击）。** `suye-verify.sh tap-id reader_next`。期望：`reader_page_indicator` 变 `2/6`，`reader_page` 的 text 变为下一页（第 1 页结尾「…不催」→ 第 2 页开头「人，…」首尾衔接；续页不缩进），`reader_heading` 消失。
+- **打开书。** `suye-verify.sh tap-text sample`。期望：进入沉浸式阅读页（系统状态栏/导航栏消失），UI 树出现 `reader_root`、`reader_back`（子 text `sample`，胶囊内还有 Canvas chevron）、`reader_content`、`reader_heading`（text `第一章&#10;清晨`）、多个 `reader_page`（每段一个：T14 起第 1 页 4 段，最后一段是「窗外的光一点点亮起来，照在书脊」，段首首行缩进 2 字）、`reader_next`、`reader_prev`、`reader_footer`、`reader_page_indicator`（text `1/6`）。
+- **下一页（点击）。** `suye-verify.sh tap-id reader_next`。期望：`reader_page_indicator` 变 `2/6`，`reader_page` 的 text 变为下一页（第 1 页结尾「…照在书脊」→ 第 2 页开头「上，也照在杯子里…」首尾衔接；续页不缩进），`reader_heading` 消失。
 - **上一页（点击）。** `suye-verify.sh tap-id reader_prev`。期望：回到 `1/6`，`reader_heading` 与 `reader_page` 原文回来。
 - **下一页（滑动）。** `adb -s emulator-5554 shell input swipe 900 1200 180 1200 200`。期望：`2/6`。
 - **上一页（滑动）。** `adb -s emulator-5554 shell input swipe 180 1200 900 1200 200`。期望：`1/6`。
@@ -60,6 +60,7 @@ Preconditions:
   - 进度：force-stop → launch → 重开该书仍为 `1/2`。
   - TXT 回归（T7 时）：同样 8 页，`verification/evidence/reader/run-005/txt-pages/page-01..08.xml` 与 T2 证据 `run-003` 的 `reader_heading`/`reader_page`/`reader_page_indicator` 逐页逐字一致。
   - **Proof。** `verification/evidence/reader/run-005/`：`01-epub-first-page.png/xml`、`02-epub-page2.png/xml`、`03-epub-page3.png/xml`、`04-epub-toc.xml`、`05-epub-toc-jump.xml`、`06-epub-after-restart.xml`、`07-shelf-both.xml`、`08-txt-regression-p1.xml`、`txt-pages/`，以及标准证据。
+- **覆盖式翻页（T14）。** 证据 `verification/evidence/reader/run-010/`：`results.txt`、`01-page1-para-gap.png`（行间 39px / 段间 86–87px）、`02-mid-next.png`/`03-mid-prev.png`/`04-page2.png`（四区像素误差均为 0.0，16dp 阴影带宽 42px 衰减至 0）、`page-01..06.xml`（963 字逐字一致）。
 - **连续跟手翻页（T13）。** 前提：已进 sample 阅读页 1/6，面板已关闭（scrim 会吃掉手势）。
   - 快滑：`adb shell "input swipe 900 1200 150 1200 50; input swipe 900 1200 150 1200 50; input swipe 900 1200 150 1200 50"` → `4/6`；再来两次 → `6/6`；末页再滑仍 `6/6`（阻尼）。
   - 快连点：`adb shell "input tap 980 1200; input tap 980 1200; input tap 980 1200"` → 1/6 到 4/6；左 1/3 连点 5 次 → 6/6 回到 1/6。
@@ -79,8 +80,9 @@ Preconditions:
 ## Gotchas
 
 - T2（2026-12-30）版面重做为番茄式沉浸阅读页（依据用户提供的番茄截图实测）：`reader/Pagination.kt` 定义配色与样式（纸底 `#E8E3CF`、墨色 `#17140D`、暖灰 `#8C8774`；标题粗体宋体）；`ReaderScreen` 隐藏系统栏并绘制顶部返回标签、底部「页码 + HH:mm + 电量」。
-- T13（2026-12-31）翻页：`MainActivity.kt` 的 `ReaderScreen` 用 `offset`（单位页，负=向左滑=下一页）、`turnTarget`、`animJob`；`slot(i)=(i-index+offset)*turnWidthPx`，`index±1` 邻页用 `key(i)` 常驻屏外；`dragBy` 1:1 跟手（首页/末页越界 30% 阻尼），`releaseTurn` 按 600dp/s 或 12% 屏宽决定多页位移（`floor/ceil/roundToInt`），`settleTo` 用 tween 230ms + 每多一页 110ms（上限 420ms，FastOutSlowInEasing）；拖动/点击都会 `animJob.cancel()` 后从当前 `offset` 续滑。T8 的 `reader_turn_from`/`reader_turn_to` 句柄不再产生。T13 之前「动画期间忽略点击」的限制已取消。
-- T13（2026-12-31）段间距：`paginateChapters(paragraphGapPx)`，`paragraphGapPx = fontSizeSp × 0.5dp`（22sp 时 11dp），章首标题后不加、跨页切片不重复加；sample.txt 5 页 → 6 页。左右 `sideInset = (marginDp + 2).dp` 两边相同（满行右缘剩余约 14px 是行宽除不尽一个全角字）。
+- T14（2026-12-31）覆盖翻页与段间距：段间距改 `paragraphGapDp = settings.fontSizeSp.dp`（1em），`PageContent` 根 Column 须加 `.background(theme.paper)` 否则两页重影；`PageContent` 补段间 `Spacer(height = paragraphGap)`，`Pagination.addText` 去掉 `!headingPending`。`pointerInput` key 不含 `index`（防 commit 重启吞手势），`onDragStart` 若 `turnTarget >= 0 && turnTarget != curIndex()` 先 `commitTurn(turnTarget)`（单手势 `offset ∈ [-1,1]` 下保连滑不丢页）。已知：模拟 `input motionevent` 在屏幕 `x≥~1017` 起手会触发系统边缘手势；正文 `BoxWithConstraints` 在 `padding(horizontal = sideInset)` 内，拖动时纸边与文字会在左右边距处被裁切（T13 遗留，像素核验需扣除 `sideInset = 18dp = 47px`）。
+- T13（2026-12-31）翻页（已被 T14 取代几何与多页手势）：`MainActivity.kt` 的 `ReaderScreen` 用 `offset`（单位页，负=向左滑=下一页）、`turnTarget`、`animJob`；`slot(i)=(i-index+offset)*turnWidthPx`，`index±1` 邻页用 `key(i)` 常驻屏外；`dragBy` 1:1 跟手（首页/末页越界 30% 阻尼），`releaseTurn` 按 600dp/s 或 12% 屏宽决定多页位移（`floor/ceil/roundToInt`），`settleTo` 用 tween 230ms + 每多一页 110ms（上限 420ms，FastOutSlowInEasing）；拖动/点击都会 `animJob.cancel()` 后从当前 `offset` 续滑。T8 的 `reader_turn_from`/`reader_turn_to` 句柄不再产生。T13 之前「动画期间忽略点击」的限制已取消。
+- T13（2026-12-31）段间距（T14 改为 1em）：`paginateChapters(paragraphGapPx)`，`paragraphGapPx = fontSizeSp × 0.5dp`（22sp 时 11dp）；T14 补回渲染侧 `Spacer` 并去掉 `!headingPending`。左右 `sideInset = (marginDp + 2).dp` 两边相同（满行右缘剩余约 14px 是行宽除不尽一个全角字）。
 - T11（2026-12-31）起默认排版：正文 22sp / 行高 1.6 / 边距 16dp / 左对齐；段首首行缩进 2 字（`ReaderParagraphIndent = TextIndent(firstLine = 2.em)`，`PageItem.Text.indentFirstLine`），续行与续到下一页的切片不缩进；旧的整块左缩进 `bodyInsetDp`/`ReaderBodyInset` 已删除。默认值迁移靠 `reader_typography` 里的 `defaultsVersion=2`（只替换仍等于旧默认 24/20/28 的项）。
 - 章节标题拆成两行（「第一章」小号 +「清晨」大号，`reader_heading` 在章首页存在、其余页不存在）；`ChapterHeadingRegex` 会吞掉序号后的 `：:、．.-—`（「第一回：宴桃園…」主标题不带冒号）。
 - 顶部返回标签（T11）：胶囊 `theme.ink` 9% 底 + Canvas chevron（2dp 圆头）+ 14sp 墨色书名，`maxLines=1` 省略；`displayTitle()` 去掉【…】宣传副标题；顶部 padding 40dp，内容区顶部留白 24dp、底部 44dp（`heightPx` 按 24+44 扣减）。

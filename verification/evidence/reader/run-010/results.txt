@@ -1,0 +1,36 @@
+# T14 覆盖式翻页 + 段间距 1em — 验证结果（debug 构建，模拟器 suye_api33，1080x2400 420dpi）
+
+## 1. 段间距（1em）
+- 默认 22sp / 行高 1.6 / 边距 16dp：段间距 `paragraphGapDp = settings.fontSizeSp.dp`（22dp），`PageContent` 段间加 `Spacer(height = paragraphGap)`（修复 T13 渲染侧未加 Spacer 与章首页 `!headingPending` 排除段间距两处问题）。
+- `01-page1-para-gap.png` 像素测量（y=600..2200）：行间空白 39px，段间空白 86–87px（含首行段间前空白约 1.0em 增量）。
+- `page-01..06.xml` 6 页文本去空白拼接 963 字 == `source.bin` 963 字（逐字一致，`equal: True`）。
+
+## 2. 覆盖式翻页（单手势一屏内）
+- 图层从下到上：`next → cur → prev`，每张纸不透明纸色底（`.background(theme.paper)`）。
+- 向左滑（`02-mid-next.png`）：cur(p1) 左移 339px（拖动 360px - slop 21px），next(p2) 原地露出；像素比对：
+  - `mid-next cur(p1) [47:694]` vs `p1[386:1033]`：mean diff 0.0
+  - `mid-next next(p2) [740:1033]` vs `p2[740:1033]`：mean diff 0.0
+  - 右缘 16dp（42px）渐变阴影落在 `[695, 734]`，贴纸边暗 +9.68/255 线性衰减至 0.00。
+- 向右滑（`03-mid-prev.png`）：prev(p1) 从左侧盖入，cur(p2) 原地静止；像素比对：
+  - `mid-prev prev(p1) [47:292]` vs `p1[788:1033]`：mean diff 0.0
+  - `mid-prev cur(p2) [338:1033]` vs `p2[338:1033]`：mean diff 0.0
+  - 右缘 16dp（42px）渐变阴影落在 `[292, 334]`，贴纸边暗 +9.93/255 线性衰减至 0.00。
+
+## 3. 手势与连滑回归（含修复）
+- 缺陷与修复：
+  1. `pointerInput` key 去掉 `index`，手势内用 `curIndex()` 读最新页号，避免 commit 后重启吞手势。
+  2. `onDragStart` 在 `animJob.cancel()` 后若 `turnTarget >= 0 && turnTarget != curIndex()`，先 `commitTurn(turnTarget)` 再起新手势（T14 的 offset 限制在 [-1,1]，不落定的话连滑会被 clamp 在同一页）。
+- 实测结果：
+  - 连点左 1/3 5 次 → `1/6`
+  - 快速连滑 3 次（50ms）→ `4/6`（修复前 `2/6`）
+  - 再快速连滑 2 次（50ms）→ `6/6`
+  - 末页再向左滑（阻尼回弹）→ `6/6`
+  - 右滑 2 次 → `4/6`；右滑 3 次 → `1/6`；首页再向右滑 → `1/6`
+  - 左滑 1 次 → `2/6`；点右 1/3 → `3/6`；点左 1/3 → `2/6`
+  - 慢拖 100px 松手（< 12% 屏宽）→ 回弹 `2/6`
+  - 点中间 1/3 → 排版面板全部句柄正常，`typo_close` 关闭回到 `2/6`
+  - 混合：连点右 2 + 快滑 1 → `5/6`；快滑 1 + 连点右 1 → `6/6`
+  - `force-stop` 重启重开 sample → 恢复 `6/6`
+
+## 4. 已知观察（未改，留 T15 或后续）
+- `BoxWithConstraints` 位于 `padding(horizontal = sideInset)` 内，拖动时纸边与文字会在屏幕左右边距（约 x=47/1033）处被裁切，而非整屏边缘；属 T13 遗留布局，本次按手术刀原则未动。

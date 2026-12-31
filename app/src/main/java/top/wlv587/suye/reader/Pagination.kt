@@ -92,7 +92,7 @@ fun headingAnnotated(title: String, bodyFontSizeSp: Int = 22): AnnotatedString {
  *
  * @param imageSize 返回图片原始像素尺寸（宽, 高）；返回 null 表示图片不可用，跳过。
  * @param chapterOffset 这批章节在全书中的起始序号（分批分页时用，默认 0）。
- * @param paragraphGapPx 段落之间的额外间距（像素）；只加在页内已有内容的段首前，页顶与跨页续段不加。
+ * @param paragraphGapPx 段落之间的额外间距（像素）；只加在页内已有内容的段首前（章首标题后的第一段与页顶/跨页续段不加）。
  */
 fun paginateChapters(
     chapters: List<ReaderChapter>,
@@ -153,8 +153,8 @@ fun paginateChapters(
                 text, indentedBodyStyle, constraints = Constraints(maxWidth = textWidthPx)
             )
             var line = 0
-            // 段间距只加在「本页已有内容」的段首前；页顶不缩进，跨页续段也不加。
-            var gap = if (items.isNotEmpty() && !headingPending) paragraphGapPx else 0
+            // 段间距只加在「本页已有内容」的段首前；页顶、跨页续段、章首标题后的第一段不加。
+            var gap = if (items.isNotEmpty()) paragraphGapPx else 0
             while (line < layout.lineCount) {
                 val top = layout.getLineTop(line)
                 var end = line
