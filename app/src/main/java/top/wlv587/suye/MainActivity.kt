@@ -79,6 +79,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -113,9 +114,9 @@ import top.wlv587.suye.reader.ReadingProgress
 import top.wlv587.suye.reader.ReaderChapter
 import top.wlv587.suye.reader.ReaderMutedStyle
 import top.wlv587.suye.reader.ReaderPage
+import top.wlv587.suye.reader.ReaderParagraphIndent
 import top.wlv587.suye.reader.ReaderTheme
 import top.wlv587.suye.reader.TypographySettings
-import top.wlv587.suye.reader.bodyInsetDp
 import top.wlv587.suye.reader.bodyStyle
 import top.wlv587.suye.reader.headingStyle
 import top.wlv587.suye.reader.loadBookmarks
@@ -373,6 +374,10 @@ private fun coverTitleSize(title: String, availableDp: Float): Float {
     return minOf(16f, availableDp / longest.toFloat()).coerceAtLeast(11f)
 }
 
+/** 阅读页顶栏显示用书名：去掉【…】这类宣传副标题，只留主书名；仍超长时由单行省略截断。 */
+private fun displayTitle(title: String): String =
+    title.substringBefore("【").trim().ifEmpty { title }
+
 private enum class ReaderPanel { NONE, SETTINGS, TOC, BOOKMARKS }
 
 @Composable
@@ -426,13 +431,36 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
             .background(theme.paper)
             .testTag("reader_root")
     ) {
-        Box(
+        Row(
             modifier = Modifier
-                .padding(start = 24.dp, end = 24.dp, top = 56.dp)
-                .clickable(interactionSource = null, indication = null, onClick = onBack)
-                .testTag("reader_back")
+                .fillMaxWidth()
+                .padding(start = 12.dp, end = 24.dp, top = 40.dp)
         ) {
-            Text(text = "‹  ${book.title}", style = ReaderMutedStyle.copy(color = theme.muted))
+            Row(
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .heightIn(min = 40.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(theme.ink.copy(alpha = 0.09f))
+                    .clickable(interactionSource = null, indication = null, onClick = onBack)
+                    .padding(start = 12.dp, end = 16.dp, top = 9.dp, bottom = 9.dp)
+                    .testTag("reader_back"),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Canvas(modifier = Modifier.size(width = 8.dp, height = 14.dp)) {
+                    val stroke = 2.dp.toPx()
+                    val tip = Offset(0f, size.height * 0.5f)
+                    drawLine(theme.ink, Offset(size.width, size.height * 0.1f), tip, strokeWidth = stroke, cap = StrokeCap.Round)
+                    drawLine(theme.ink, tip, Offset(size.width, size.height * 0.9f), strokeWidth = stroke, cap = StrokeCap.Round)
+                }
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = displayTitle(book.title),
+                    style = ReaderMutedStyle.copy(color = theme.ink.copy(alpha = 0.86f), fontSize = 14.sp),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
         BoxWithConstraints(
             modifier = Modifier
@@ -442,10 +470,11 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
             val density = LocalDensity.current
             val bodyStyle = settings.bodyStyle(theme)
             val headingStyle = settings.headingStyle(theme)
-            val bodyInset = settings.bodyInsetDp()
             val titleGap = settings.titleGapDp()
+            val contentTop = 24.dp
+            val contentBottom = 44.dp
             val widthPx = constraints.maxWidth - with(density) { (settings.marginDp * 2).dp.roundToPx() }
-            val heightPx = constraints.maxHeight - with(density) { (84 + 44).dp.roundToPx() }
+            val heightPx = constraints.maxHeight - with(density) { (contentTop + contentBottom).roundToPx() }
             val dimCache = remember(book.id) { HashMap<String, Pair<Int, Int>>() }
             val imageSize: (String) -> Pair<Int, Int>? = { src ->
                 dimCache[src] ?: store.epubImageSize(book.id, src)?.also { dimCache[src] = it }
@@ -459,7 +488,6 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
                 heightPx = heightPx,
                 bodyStyle = bodyStyle,
                 headingStyle = headingStyle,
-                bodyInsetPx = with(density) { bodyInset.roundToPx() },
                 titleGapPx = with(density) { titleGap.roundToPx() },
                 bodyFontSizeSp = settings.fontSizeSp,
                 imageSize = imageSize,
@@ -561,7 +589,7 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(start = settings.marginDp.dp, end = settings.marginDp.dp, top = 84.dp, bottom = 44.dp)
+                    .padding(start = settings.marginDp.dp, end = settings.marginDp.dp, top = contentTop, bottom = contentBottom)
                     .testTag("reader_content")
                     .draggable(
                         state = rememberDraggableState { delta ->
@@ -599,7 +627,6 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
                                     store = store,
                                     bodyStyle = bodyStyle,
                                     headingStyle = headingStyle,
-                                    bodyInset = bodyInset,
                                     titleGap = titleGap,
                                     theme = theme,
                                     imageCache = imageCache,
@@ -617,7 +644,6 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
                                     store = store,
                                     bodyStyle = bodyStyle,
                                     headingStyle = headingStyle,
-                                    bodyInset = bodyInset,
                                     titleGap = titleGap,
                                     theme = theme,
                                     imageCache = imageCache,
@@ -639,7 +665,6 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
                                     store = store,
                                     bodyStyle = bodyStyle,
                                     headingStyle = headingStyle,
-                                    bodyInset = bodyInset,
                                     titleGap = titleGap,
                                     theme = theme,
                                     imageCache = imageCache,
@@ -657,7 +682,6 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
                                     store = store,
                                     bodyStyle = bodyStyle,
                                     headingStyle = headingStyle,
-                                    bodyInset = bodyInset,
                                     titleGap = titleGap,
                                     theme = theme,
                                     imageCache = imageCache,
@@ -671,7 +695,6 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
                                 store = store,
                                 bodyStyle = bodyStyle,
                                 headingStyle = headingStyle,
-                                bodyInset = bodyInset,
                                 titleGap = titleGap,
                                 theme = theme,
                                 imageCache = imageCache,
@@ -1121,7 +1144,6 @@ private fun PageContent(
     store: LibraryStore,
     bodyStyle: TextStyle,
     headingStyle: TextStyle,
-    bodyInset: Dp,
     titleGap: Dp,
     theme: ReaderTheme,
     imageCache: SnapshotStateMap<String, ImageBitmap>,
@@ -1142,10 +1164,9 @@ private fun PageContent(
             when (item) {
                 is PageItem.Text -> Text(
                     text = item.text,
-                    style = bodyStyle,
+                    style = if (item.indentFirstLine) bodyStyle.copy(textIndent = ReaderParagraphIndent) else bodyStyle,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = bodyInset)
                         .testTag("reader_page")
                 )
                 is PageItem.Image -> EpubImage(

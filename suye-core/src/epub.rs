@@ -212,6 +212,24 @@ fn is_element(node: NodeRef<'_, Node>, name: &str) -> bool {
 fn walk(node: NodeRef<'_, Node>, ctx: &mut ChapterCtx, style: InlineStyle) {
     match node.value() {
         Node::Text(text) => {
+            // 有些公版 EPUB 把整章按固定宽度硬换行塞进一个 <p>/文本节点：按 TXT 的硬换行规则拆回段落。
+            if text.contains('\n') {
+                if let Some(paragraphs) = crate::hard_wrapped_paragraphs(text) {
+                    ctx.flush_paragraph();
+                    for p in paragraphs {
+                        ctx.blocks.push(EpubBlock::Paragraph {
+                            runs: vec![InlineRun {
+                                text: p,
+                                bold: style.bold,
+                                italic: style.italic,
+                                underline: style.underline,
+                                ruby: None,
+                            }],
+                        });
+                    }
+                    return;
+                }
+            }
             let collapsed = collapse_ws(text);
             if !collapsed.is_empty() {
                 ctx.push_run(collapsed, style, None);
@@ -399,5 +417,44 @@ fn resolve_src(dir: &[String], src: &str, absolute: bool) -> Option<String> {
         Some(format!("/{}", segs.join("/")))
     } else {
         Some(segs.join("/"))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn hard_wrapped_text_node_in_single_p_is_split_into_paragraphs() {
+        let html = "<html><body><h1>第一回 開始</h1><p>　　滾滾長江東逝水，浪花淘盡\n英雄。是非成敗轉頭空。\n　　話說天下大勢，分久\n必合，合久必分。\n　　白髮漁樵江渚上，慣看\n秋月春風。</p></body></html>";
+        let chapter = parse_chapter(html, "ch1.xhtml", 1);
+        let texts: Vec<String> = chapter
+            .blocks
+            .iter()
+            .map(|b| match b {
+                EpubBlock::Paragraph { runs } => runs.iter().map(|r| r.text.as_str()).collect(),
+                _ => String::new(),
+            })
+            .collect();
+        assert_eq!(
+            texts,
+            vec![
+                "滾滾長江東逝水，浪花淘盡英雄。是非成敗轉頭空。",
+                "話說天下大勢，分久必合，合久必分。",
+                "白髮漁樵江渚上，慣看秋月春風。",
+            ]
+        );
+    }
+
+    #[test]
+    fn pretty_printed_html_paragraphs_stay_single_blocks() {
+        let html = "<html><body><p>\n  清晨的光落在书页上，\n  加粗的句子也能看清。\n</p></body></html>";
+        let chapter = parse_chapter(html, "ch1.xhtml", 1);
+        assert_eq!(chapter.blocks.len(), 1);
+        let EpubBlock::Paragraph { runs } = &chapter.blocks[0] else {
+            panic!("should be a paragraph");
+        };
+        let text: String = runs.iter().map(|r| r.text.as_str()).collect();
+        assert!(text.contains("清晨的光落在书页上， 加粗的句子也能看清。") || text.contains("清晨的光落在书页上，加粗的句子也能看清。"), "text: {text}");
     }
 }

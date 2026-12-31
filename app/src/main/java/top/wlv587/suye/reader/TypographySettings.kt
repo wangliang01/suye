@@ -20,16 +20,16 @@ enum class ReaderAlign(val label: String, val textAlign: TextAlign) {
 /** 阅读排版设置（全局，SharedPreferences 持久化）。行距用十分之一为单位存整数，避免浮点漂移。 */
 data class TypographySettings(
     val font: ReaderFont = ReaderFont.SERIF,
-    val fontSizeSp: Int = 24,
-    val lineHeightTenths: Int = 20,
-    val marginDp: Int = 28,
+    val fontSizeSp: Int = 22,
+    val lineHeightTenths: Int = 16,
+    val marginDp: Int = 16,
     val align: ReaderAlign = ReaderAlign.START,
 ) {
     fun nextFont() = copy(font = if (font == ReaderFont.SERIF) ReaderFont.SANS else ReaderFont.SERIF)
     fun nextAlign() = copy(align = if (align == ReaderAlign.START) ReaderAlign.JUSTIFY else ReaderAlign.START)
     fun stepSize(delta: Int) = copy(fontSizeSp = (fontSizeSp + delta * 2).coerceIn(16, 32))
     fun stepLineHeight(delta: Int) = copy(lineHeightTenths = (lineHeightTenths + delta).coerceIn(14, 24))
-    fun stepMargin(delta: Int) = copy(marginDp = (marginDp + delta * 4).coerceIn(16, 40))
+    fun stepMargin(delta: Int) = copy(marginDp = (marginDp + delta * 4).coerceIn(12, 40))
     val lineHeightLabel: String get() = "%.1f".format(lineHeightTenths / 10f)
 }
 
@@ -46,25 +46,32 @@ fun TypographySettings.headingStyle(theme: ReaderTheme): TextStyle = ReaderHeadi
     color = theme.ink,
 )
 
-/** 正文块相对标题左缩进 2 个字符。 */
-fun TypographySettings.bodyInsetDp() = (fontSizeSp * 2).dp
-
 /** 章节标题与正文之间的留白。 */
 fun TypographySettings.titleGapDp() = (fontSizeSp * 2).dp
 
 private const val PREFS = "reader_typography"
+private const val DEFAULTS_VERSION = 2
 
 fun loadTypography(context: Context): TypographySettings {
     val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     fun <T> read(key: String, default: T, parse: (String) -> T?): T =
         p.getString(key, null)?.let(parse) ?: default
-    return TypographySettings(
+    var s = TypographySettings(
         font = read("font", ReaderFont.SERIF) { v -> ReaderFont.entries.firstOrNull { it.name == v } },
-        fontSizeSp = read("fontSizeSp", 24) { it.toIntOrNull() },
-        lineHeightTenths = read("lineHeightTenths", 20) { it.toIntOrNull() },
-        marginDp = read("marginDp", 28) { it.toIntOrNull() },
+        fontSizeSp = read("fontSizeSp", 22) { it.toIntOrNull() },
+        lineHeightTenths = read("lineHeightTenths", 16) { it.toIntOrNull() },
+        marginDp = read("marginDp", 16) { it.toIntOrNull() },
         align = read("align", ReaderAlign.START) { v -> ReaderAlign.entries.firstOrNull { it.name == v } },
     )
+    // 旧版默认值（24sp / 2.0 / 28dp）整体收紧为番茄式默认（22sp / 1.6 / 16dp）：
+    // 只替换仍停在旧默认值的项，用户手动改过的值保持不动。
+    if (read("defaultsVersion", 1) { it.toIntOrNull() } < DEFAULTS_VERSION) {
+        if (s.fontSizeSp == 24) s = s.copy(fontSizeSp = 22)
+        if (s.lineHeightTenths == 20) s = s.copy(lineHeightTenths = 16)
+        if (s.marginDp == 28) s = s.copy(marginDp = 16)
+        saveTypography(context, s)
+    }
+    return s
 }
 
 fun saveTypography(context: Context, s: TypographySettings) {
@@ -74,5 +81,6 @@ fun saveTypography(context: Context, s: TypographySettings) {
         .putString("lineHeightTenths", s.lineHeightTenths.toString())
         .putString("marginDp", s.marginDp.toString())
         .putString("align", s.align.name)
+        .putString("defaultsVersion", DEFAULTS_VERSION.toString())
         .apply()
 }

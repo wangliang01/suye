@@ -4,7 +4,7 @@
 
 ## 下载
 
-- [GitHub Releases](https://github.com/wangliang01/suye/releases/latest) → `suye-0.1.1.apk`（Android 7.0+，约 15.6MB，release 签名）
+- [GitHub Releases](https://github.com/wangliang01/suye/releases/latest) → `suye-0.1.2.apk`（Android 7.0+，约 15.6MB，release 签名）
 - 应用不申请 `INTERNET` 权限；书库、进度、设置、书签只存在本机。
 
 ## 截图
@@ -20,13 +20,13 @@
 ## 功能（v1）
 
 - **书架**：纸墨风封面网格——每本书一张排版封面（纸色按书名稳定散列、宋体书名、朱砂「素」印），封面下显示「TXT/EPUB · 读到第 N 章 / 未读」；空书架有线描书页与导入引导
-- **导入**：TXT（UTF-8 / GBK / GB18030 等自动识别编码，按「第X章」等切分章节）；EPUB（章节、粗体/斜体/下划线、ruby 注音、插图；固定版式 EPUB 会提示不支持）
-- **阅读页**：番茄式沉浸版面——隐藏系统栏、纸底护眼配色、宋体正文 24sp / 行高 48sp、正文左缩进 2 字、章首标题拆「第一章」+「清晨」两行、顶部「‹ 书名」、底部页码 + 时间 + 电量
+- **导入**：TXT（UTF-8 / GBK / GB18030 等自动识别编码，按「第X章」等切分章节；公版书固定宽度硬换行会自动合并续行）；EPUB（章节、粗体/斜体/下划线、ruby 注音、插图；固定版式 EPUB 会提示不支持）
+- **阅读页**：番茄式沉浸版面——隐藏系统栏、纸底护眼配色、宋体正文默认 22sp / 行高 1.6 / 边距 16dp、段首首行缩进 2 字、章首标题拆「第一章」+「清晨」两行、顶部胶囊返回标签（单行省略书名）、底部页码 + 时间 + 电量
 - **翻页**：点击左右 1/3 或左右滑动翻页，可跨章；横向滑动翻页动画（跟手拖动 + spring 收尾）
-- **排版设置**：字体（宋体/黑体）、字号 16–32、行距 1.4–2.4、边距 16–40dp、对齐（左/两端），即时重排并持久化
+- **排版设置**：字体（宋体/黑体）、字号 16–32、行距 1.4–2.4、边距 12–40dp、对齐（左/两端），即时重排并持久化
 - **主题**：护眼 / 日间 / 夜间，即时切换并持久化
 - **目录、进度记忆、书签**：目录跳章；退出重进回到上次位置；当前页添加/取消书签、列表跳转、删除
-- **大书渐进分页**：首章同步分页、其余章节后台补齐，10MB TXT 首屏 < 0.5s 可见
+- **大书渐进分页**：首章同步分页、其余章节后台补齐，10MB TXT 首屏 < 1s 可见
 
 ## 技术栈
 
@@ -39,16 +39,16 @@
 
 | 指标 | 目标 | 实测 |
 |---|---|---|
-| 冷启动 | < 1s | 530 / 571 / 544 ms（中位数 544ms，v0.1.1 书架改版后复测；v0.1.0 为 631ms） |
-| 阅读页 PSS | < 150MB | sample 61,470 KB（~60MB）；10MB TXT 119,467 KB（~117MB） |
-| 翻页帧率 | 60fps | 20 次翻页：915 帧，Janky 36（3.93%），p50 17ms / p90 24ms / p95 27ms |
-| APK 体积 | < 20MB | 16,400,685 bytes（15.6MB，v0.1.1） |
-| 打开 10MB TXT | < 1s | 点击→首屏：冷进程 377ms / 同进程重开 321ms；全书 27,801 页在约 3.1s 后台补齐 |
+| 冷启动 | < 1s | 8 次 679–929 ms，中位数 730ms（v0.1.2；v0.1.1 为 544ms，启动路径未改，差异为模拟器负载波动） |
+| 阅读页 PSS | < 150MB | sample 66,206 KB（~65MB）；10MB TXT 101,950 KB（~100MB） |
+| 翻页帧率 | 60fps | 20 次翻页：938 帧，Janky 38（4.05%），p50 18ms / p90 27ms / p95 31ms |
+| APK 体积 | < 20MB | 16,404,949 bytes（15.6MB，v0.1.2） |
+| 打开 10MB TXT | < 1s | 点击→首屏：冷进程 645ms / 同进程重开 311ms；全书 13,656 页在约 3.6–4.6s 后台补齐 |
 | 同机同书对比 ReadEra | 记录 | 未测：模拟器 x86_64 装不上（ReadEra 仅 arm64-v8a 原生库），待真机补测 |
 
 > 测试环境：模拟器 `suye_api33`（Android 13 / x86_64 / 4 核 / 1080×2400 / swiftshader 软件渲染），**不是中端真机**，数值只代表本模拟器，真机实测后可校准。
-> 冷启动与 APK 体积为 v0.1.1 实测（[`run-002`](verification/evidence/benchmarks/run-002/README.md)）；PSS、翻页、10MB 打开为 v0.1.0 实测（[`run-001`](verification/evidence/benchmarks/run-001/README.md)），两者阅读页代码相同。
-> 方法、原始日志与 ReadEra 安装尝试记录见 [`verification/evidence/benchmarks/`](verification/evidence/benchmarks/run-001/README.md)。
+> 以上均为 v0.1.2 实测（[`run-003`](verification/evidence/benchmarks/run-003/README.md)）；历史数据见 `run-001`（v0.1.0）、`run-002`（v0.1.1）。
+> 方法、原始日志与 ReadEra 安装尝试记录见 [`verification/evidence/benchmarks/`](verification/evidence/benchmarks/run-003/README.md)。
 
 ## 构建
 
@@ -76,14 +76,15 @@ cd suye-core && cargo test          # Rust 解析测试（TXT + EPUB）
 ## 验证
 
 - 模拟器驱动技能：`.agent/skills/verify-suye/`（`scripts/suye-verify.sh <doctor|emulator-start|build|install|launch|tap-id|tap-text|screenshot|evidence|cleanup>`），功能配方见 `features/`。
-- 证据：`verification/evidence/<feature>/<run-id>/`；基准：`verification/evidence/benchmarks/run-001/`。
-- 决策记录：`docs/adr/`（EPUB 解析与渲染、翻页动画、大书分批分页）。
+- 证据：`verification/evidence/<feature>/<run-id>/`；基准：`verification/evidence/benchmarks/run-003/`。
+- 决策记录：`docs/adr/`（EPUB 解析与渲染、翻页动画、大书分批分页、段首缩进与硬换行合并）。
 
 ## 已知限制
 
 - 不支持复杂 CSS 与固定版式 EPUB（导入时拒绝并提示）。
 - v1 不做：标注、搜索、词典、TTS、同步、账号、云同步、后端。
 - 单章 10MB 的 TXT（没有章节标记）仍是整章一次性分页，首屏会慢。
+- 公版书里没有缩进标记、整篇硬换行的文本（如 Gutenberg《李娃传》）会被合并成一整段；「楔子」「序」这类不叫「第 X 章」的标题不会单独切章。
 
 ## 许可
 

@@ -18,22 +18,22 @@
 
 Preconditions:
 
-- 已导入样例书（`verification/fixtures/sample.txt`，默认版式 8 页）并进入阅读页。
+- 已导入样例书（`verification/fixtures/sample.txt`，T11 默认版式 5 页）并进入阅读页。
 
 Stable handles: `bookmark_button`（排版面板里的书签按钮）、`bookmark_panel`、`bookmark_toggle`（子文本「添加当前页」/「取消当前页」）、`bookmark_close`、`bookmark_item_<i>`（子文本为章节标题与「第 N 页」）、`bookmark_delete_<i>`。
 
 - **打开书签面板。** `tap-id reader_menu` → `tap-id bookmark_button`。空态：文本「还没有书签」，`bookmark_toggle` 子文本「添加当前页」。
-- **添加当前页。** 1/8 页 `tap-id bookmark_toggle`。期望：`bookmark_item_0` 出现，子文本「第一章 清晨」「第 1 页」；toggle 变「取消当前页」；`run-as cat shared_prefs/reader_bookmarks.xml` 为 `<string name="<bookId>">0:0</string>`。
-- **再添一条。** `tap-id bookmark_close` → `tap-id reader_next` ×2（3/8）→ 重开面板 → `tap-id bookmark_toggle`。期望两项「第 1 页」「第 3 页」，prefs `0:0;0:273`（按章节/偏移排序）。
-- **跳转。** `tap-id bookmark_item_0`。期望：面板关闭，`reader_page_indicator` = `1/8`。
+- **添加当前页。** 1/5 页 `tap-id bookmark_toggle`。期望：`bookmark_item_0` 出现，子文本「第一章 清晨」「第 1 页」；toggle 变「取消当前页」；`run-as cat shared_prefs/reader_bookmarks.xml` 为 `<string name="<bookId>">0:0</string>`。
+- **再添一条。** `tap-id bookmark_close` → `tap-id reader_next` ×2（3/5，第二章首页）→ 重开面板 → `tap-id bookmark_toggle`。期望两项「第一章 清晨 · 第 1 页」「第二章 午后 · 第 3 页」，prefs `0:0;1:0`（按章节/偏移排序）。
+- **跳转。** `tap-id bookmark_item_0`。期望：面板关闭，`reader_page_indicator` = `1/5`。
 - **删除。** 重开面板 → `tap-id bookmark_delete_1`。期望：只剩「第 1 页」一项，prefs `0:0`。
-- **重启保留。** `am force-stop top.wlv587.suye` → `launch` → `tap-text sample` → 重开面板：条目仍在（09-after-restart.png 与 04-bookmark-added-1.png 字节一致）。
+- **重启保留。** `am force-stop top.wlv587.suye` → `launch` → `tap-text sample` → 重开面板：条目仍在（T3 证据 09-after-restart.png 与 04-bookmark-added-1.png 字节一致）。
 - **取消当前页。** 在书签页对 `bookmark_toggle` 点一次：条目消失、回到「还没有书签」、toggle 变回「添加当前页」，prefs 值为空串。
-- **Proof。** 过程 dump/截图放 `verification/evidence/bookmarks/run-001/`（01–10 + 标准 `screenshot.png`/`ui.xml`/`logcat.txt`/`metrics.txt`）。
+- **Proof。** T11 后的回归：`verification/evidence/reader/run-008/`（`14-bookmark-1.xml`、`15-bookmark-2.xml`、`16-bookmark-jump.xml`、`17-bookmark-deleted.xml`）。T6 原始证据在 `verification/evidence/bookmarks/run-001/`（01–10 + 标准 `screenshot.png`/`ui.xml`/`logcat.txt`/`metrics.txt`，旧版面 8 页、第二条书签偏移 273）。
 
 ## Gotchas
 
 - `PanelButton` 是 Box+Text：节点自身 `text` 为空，按钮文案在子 TextView 上；判断文案用 grep `text="添加当前页"` 等。
 - 书签存 `章节:章节正文字符偏移`（`reader/Bookmarks.kt`，prefs `reader_bookmarks`，key=bookId）；跳转与「当前页是否已加书签」都经 `resolvePageIndex` 映射，重新分页后仍落在最近页。
 - 删除 prefs 文件后同一进程有实例缓存，需 `am force-stop` 才生效（同进度）。
-- 样例书三章中第一章占 1–4 页，所以 1/8 与 3/8 两个书签的章节标题都是「第一章 清晨」。
+- 样例书 T11 默认版式 5 页：第一章占 1–2 页，第二章占 3–4 页，第三章占 5 页；T3–T10 旧版面 8 页（第一章 1–4 页）。

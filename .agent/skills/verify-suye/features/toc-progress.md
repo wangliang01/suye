@@ -18,21 +18,21 @@
 
 Preconditions:
 
-- 已导入多章节样例书（`verification/fixtures/sample.txt` 按默认版式排成 8 页，第 1/5/8 页为第一/二/三章章首）。
+- 已导入多章节样例书（`verification/fixtures/sample.txt` 按 T11 默认版式排成 5 页：第 1/3/5 页为第一/二/三章章首；T3–T10 旧版式为 8 页、第 1/5/8 页）。
 - 已进入阅读页。
 
 Stable handles: `toc_button`（排版面板里的目录按钮）、`toc_panel`、`toc_item_0`..`toc_item_2`（文本为章节标题，如「第二章 午后」）、`toc_close`、`reader_page_indicator`、`reader_heading`。
 
 - **打开目录。** `tap-id reader_menu` → `tap-id toc_button`。期望：`toc_panel` 出现且 `toc_item_0/1/2` 文本为「第一章 清晨」「第二章 午后」「第三章 夜晚」；当前章条目为粗体（截图判断）。
-- **跳转章节。** `tap-id toc_item_1`。期望：`typography_panel`/`toc_panel` 都消失；`reader_page_indicator` = `5/8`，`reader_heading` = `第二章&#10;午后`。
-- **进度落盘。** 翻到 7/8：`adb shell run-as top.wlv587.suye cat shared_prefs/reader_progress.xml` → `<string name="<bookId>">1:265</string>` 形式（章节:偏移）。
-- **进度恢复。** `am force-stop top.wlv587.suye` → `suye-verify.sh launch` → `tap-text sample`。期望：`reader_page_indicator` = `7/8`，`reader_page` 文本与退出前逐字一致；返回书架再进书同样保留。
-- **无进度从头开始。** 删除 `shared_prefs/reader_progress.xml` 后必须 `am force-stop` → `launch`（同进程 SharedPreferences 有实例缓存，只删文件不生效）→ 进书应为 `1/8`。
-- **Proof。** 过程 UI 树与截图放 `verification/evidence/toc-progress/run-001/`（01-initial … 12-cleared-progress + 标准 `screenshot.png`/`ui.xml`/`logcat.txt`/`metrics.txt`）。
+- **跳转章节。** `tap-id toc_item_1`。期望：`typography_panel`/`toc_panel` 都消失；`reader_page_indicator` = `3/5`，`reader_heading` = `第二章&#10;午后`。
+- **进度落盘。** 翻到 2/5：`adb shell run-as top.wlv587.suye cat shared_prefs/reader_progress.xml` → `<string name="<bookId>">0:<偏移></string>` 形式（章节:偏移；偏移随版式变，不必匹配具体数值）。
+- **进度恢复。** `am force-stop top.wlv587.suye` → `suye-verify.sh launch` → `tap-text sample`。期望：`reader_page_indicator` = `2/5`，`reader_page` 文本与退出前逐字一致；返回书架再进书同样保留。
+- **无进度从头开始。** 删除 `shared_prefs/reader_progress.xml` 后必须 `am force-stop` → `launch`（同进程 SharedPreferences 有实例缓存，只删文件不生效）→ 进书应为 `1/5`。
+- **Proof。** T11 后的回归：`verification/evidence/reader/run-008/`（`12-toc.xml`/`12-toc.png`、`13-toc-jump-ch2.png/xml`、`18-progress-before.xml`/`18-progress-after.xml`）。T3 原始证据在 `verification/evidence/toc-progress/run-001/`（01-initial … 12-cleared-progress + 标准 `screenshot.png`/`ui.xml`/`logcat.txt`/`metrics.txt`，旧版面 8 页）。
 
 ## Gotchas
 
-- `suye-verify.sh wait-ui <text>` 只匹配 UI 树的 `text="..."`，不匹配 resource-id（`reader_page_indicator` 的文本是 `1/8` 这种）。
+- `suye-verify.sh wait-ui <text>` 只匹配 UI 树的 `text="..."`，不匹配 resource-id（`reader_page_indicator` 的文本是 `1/5` 这种）。
 - `reader_progress` 的 key 是 bookId（UUID，如 `a3f383e4-…`）；删除 prefs 文件后同一进程内缓存仍在，必须 `am force-stop` 再启动。
 - 目录跳转目标是 `pages.indexOfFirst { chapterIndex == i }`，即该章第一页；跨章页码由排版决定，改字号后总页数与页码会变，进度按字符偏移迁移。
 - 目录面板在 scrim 之上、从底部弹出的 `Surface`，与排版面板共用 `theme.panel`；点 scrim 或「完成」/选条目都会关闭。

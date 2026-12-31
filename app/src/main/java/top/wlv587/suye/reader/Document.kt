@@ -22,11 +22,11 @@ sealed interface ReaderBlock {
 
 data class ReaderChapter(val title: String, val blocks: List<ReaderBlock>)
 
-/** TXT 章节 → 单段纯文本（段落以 \n 连接，与既有排版一致）。 */
+/** TXT 章节 → 每个段落一块（段首首行缩进 2 字由分页按块处理）。 */
 fun Chapter.toReaderChapter(): ReaderChapter =
     ReaderChapter(
         title,
-        listOf(ReaderBlock.Paragraph(AnnotatedString(paragraphs.joinToString("\n") { it.text })))
+        paragraphs.map { ReaderBlock.Paragraph(AnnotatedString(it.text)) }
     )
 
 /**

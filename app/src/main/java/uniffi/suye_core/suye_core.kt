@@ -879,7 +879,7 @@ private fun uniffiCheckContractApiVersion(lib: IntegrityCheckingUniffiLib) {
 }
 @Suppress("UNUSED_PARAMETER")
 private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
-    if ((lib.uniffi_suye_core_checksum_func_parse_txt() and 0xFFFF) != 47951) {
+    if ((lib.uniffi_suye_core_checksum_func_parse_txt() and 0xFFFF) != 23358) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_suye_core_checksum_func_parse_epub() and 0xFFFF) != 45655) {
@@ -1652,6 +1652,11 @@ public object FfiConverterSequenceTypeEpubBlock: FfiConverterRustBuffer<List<Epu
          * 解析 TXT 字节流：编码识别（UTF-8/UTF-16 BOM/GBK/GB18030 等）→ 章节切分 → 段落。
          * 章节标题匹配行首「第<数字>章/回/节/卷」；首个标题前的内容归入「前言」；
          * 没有任何章节标题时整本作为「正文」一章。
+         *
+         * 段落：多数 TXT 一行就是一段。有些公版书 TXT（如 Project Gutenberg）按固定宽度硬换行，
+         * 大量「上一行话没说完」的续行（不缩进、紧跟在不以句末标点结尾的长行之后）据此识别；
+         * 有缩进标记（全角空格「　　」/两个以上半角空格/制表符，至少 2 行）时按缩进分段：
+         * 缩进行或空行后的行另起一段；没有缩进标记时按空行分段。其余行并回上一段（中英文之间补一个空格）。
          */
     @Throws(ParseException::class) fun `parseTxt`(`bytes`: kotlin.ByteArray): List<Chapter> {
             return FfiConverterSequenceTypeChapter.lift(

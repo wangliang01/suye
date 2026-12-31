@@ -9,16 +9,21 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextIndent
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 
-/** 正文基样式：默认宋体 24sp / 行高 48sp / 左对齐；字体、字号、行距、对齐、颜色由设置与主题派生。 */
+/** 正文基样式：宋体 22sp / 行高 35sp / 左对齐；字体、字号、行距、对齐、颜色由设置与主题派生。 */
 val ReaderBodyStyle = TextStyle(
     fontFamily = FontFamily.Serif,
-    fontSize = 24.sp,
-    lineHeight = 48.sp,
+    fontSize = 22.sp,
+    lineHeight = 35.sp,
     textAlign = TextAlign.Start,
 )
+
+/** 段首缩进 2 字（只缩进每段第一行，续行顶格——番茄式）。 */
+val ReaderParagraphIndent = TextIndent(firstLine = 2.em)
 
 /** 顶栏书名、页脚页码/时间等辅助文字（颜色由主题派生）。 */
 val ReaderMutedStyle = TextStyle(
@@ -33,7 +38,8 @@ val ReaderHeadingStyle = TextStyle(
 
 /** 一页里的一个内容项：富文本段落 或 插图。 */
 sealed interface PageItem {
-    data class Text(val text: AnnotatedString) : PageItem
+    /** `indentFirstLine` 为 true 时首行缩进 2 字（本项是某段的第一行；从段中续到下一页的不缩进）。 */
+    data class Text(val text: AnnotatedString, val indentFirstLine: Boolean = false) : PageItem
 
     /** `widthPx`/`heightPx` 是按版心宽度等比缩放后的显示尺寸（像素）。 */
     data class Image(val src: String, val alt: String, val widthPx: Int, val heightPx: Int) : PageItem
@@ -47,13 +53,13 @@ data class ReaderPage(
     val startOffset: Int = 0,
 )
 
-private val ChapterHeadingRegex = Regex("^(第[0-9零一二三四五六七八九十百千万两〇]+[章回节卷])\\s*(\\S.*)$")
+private val ChapterHeadingRegex = Regex("^(第[0-9零一二三四五六七八九十百千万两〇]+[章回节卷])\\s*[：:、．.\\-—]?\\s*(\\S.*)$")
 
 /**
  * 「第一章 清晨」→ 小号「第一章」+ 大号「清晨」两行（番茄式标题）；「前言」这类无序号标题整体作大标题。
- * 标题字号跟随正文字号：序号 = 正文 + 2sp，主标题 = 正文 + 10sp（正文 24sp 时为 26sp/34sp）。
+ * 标题字号跟随正文字号：序号 = 正文 + 2sp，主标题 = 正文 + 10sp（正文 22sp 时为 24sp/32sp）。
  */
-fun headingAnnotated(title: String, bodyFontSizeSp: Int = 24): AnnotatedString {
+fun headingAnnotated(title: String, bodyFontSizeSp: Int = 22): AnnotatedString {
     val prefixSp = bodyFontSizeSp + 2
     val mainSp = bodyFontSizeSp + 10
     val prefixLine = (prefixSp * 1.38f).sp
@@ -82,7 +88,7 @@ fun headingAnnotated(title: String, bodyFontSizeSp: Int = 24): AnnotatedString {
 /**
  * 用 Compose 文本栈（TextMeasurer）按可用宽高把全部章节切成页。
  * 章首页先放标题块（占高度）；正文按行切分，行不跨页；插图整块放置，放不下时换页。
- * 页间字符连续，无重复无丢失。TXT 章节是单个文本块，行为与旧版一致。
+ * 页间字符连续，无重复无丢失。每个段落块的首行按 [ReaderParagraphIndent] 缩进 2 字，续行/续页顶格。
  *
  * @param imageSize 返回图片原始像素尺寸（宽, 高）；返回 null 表示图片不可用，跳过。
  * @param chapterOffset 这批章节在全书中的起始序号（分批分页时用，默认 0）。
@@ -94,15 +100,16 @@ fun paginateChapters(
     heightPx: Int,
     bodyStyle: TextStyle = ReaderBodyStyle,
     headingStyle: TextStyle = ReaderHeadingStyle,
-    bodyInsetPx: Int = 0,
     titleGapPx: Int = 0,
-    bodyFontSizeSp: Int = 24,
+    bodyFontSizeSp: Int = 22,
     imageSize: (String) -> Pair<Int, Int>? = { null },
     chapterOffset: Int = 0,
 ): List<ReaderPage> {
     if (widthPx <= 0 || heightPx <= 0) return emptyList()
     val pages = mutableListOf<ReaderPage>()
-    val textWidthPx = (widthPx - bodyInsetPx).coerceAtLeast(1)
+    val textWidthPx = widthPx
+    // 每个块都是「一段」：测量时首行缩进 2 字；续页切片（line > 0）渲染时不再缩进，断行结果不受影响。
+    val indentedBodyStyle = bodyStyle.copy(textIndent = ReaderParagraphIndent)
 
     chapters.forEachIndexed { i, chapter ->
         val chapterIndex = i + chapterOffset
@@ -141,7 +148,7 @@ fun paginateChapters(
         fun addText(text: AnnotatedString) {
             if (text.isEmpty()) return
             val layout = measurer.measure(
-                text, bodyStyle, constraints = Constraints(maxWidth = textWidthPx)
+                text, indentedBodyStyle, constraints = Constraints(maxWidth = textWidthPx)
             )
             var line = 0
             while (line < layout.lineCount) {
@@ -161,7 +168,7 @@ fun paginateChapters(
                     .subSequence(layout.getLineStart(line), layout.getLineEnd(end - 1))
                     .trimEndNewlines()
                 if (slice.isNotEmpty()) {
-                    items += PageItem.Text(slice)
+                    items += PageItem.Text(slice, indentFirstLine = line == 0)
                     usedHeight += (layout.getLineBottom(end - 1) - top).toInt()
                 }
                 charOffset += consumed
