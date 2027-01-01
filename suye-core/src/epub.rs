@@ -265,8 +265,12 @@ fn walk(node: NodeRef<'_, Node>, ctx: &mut ChapterCtx, style: InlineStyle) {
             match name.as_str() {
                 "script" | "style" | "head" | "meta" | "link" | "title" | "rp" | "rt" => {}
                 "br" => ctx.push_run("\n".to_string(), style, None),
-                "img" => {
-                    if let Some(src) = el.attr("src") {
+                "img" | "image" => {
+                    // `<img src>` 与 SVG `<image href / xlink:href>`（scraper 的 attrs() 按本地名给出，xlink:href 的本地名是 href）。
+                    let src = el
+                        .attr("src")
+                        .or_else(|| el.attrs().find(|(name, _)| name.eq_ignore_ascii_case("href")).map(|(_, value)| value));
+                    if let Some(src) = src {
                         if let Some(resolved) = resolve_src(&ctx.dir, src, ctx.absolute) {
                             let alt = el.attr("alt").unwrap_or("").to_string();
                             ctx.flush_paragraph();
@@ -467,6 +471,19 @@ mod tests {
                 "滾滾長江東逝水，浪花淘盡英雄。是非成敗轉頭空。",
                 "話說天下大勢，分久必合，合久必分。",
                 "白髮漁樵江渚上，慣看秋月春風。",
+            ]
+        );
+    }
+
+    #[test]
+    fn svg_image_is_parsed_as_image_block() {
+        let html = r#"<html><body><div><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 1029"><image height="1029" width="720" xlink:href="../Images/cover.jpeg"/></svg></div><div><svg xmlns="http://www.w3.org/2000/svg"><image href="../Images/plain.png"/></svg></div></body></html>"#;
+        let chapter = parse_chapter(html, "/OEBPS/Text/cover_page.xhtml", 1);
+        assert_eq!(
+            chapter.blocks,
+            vec![
+                EpubBlock::Image { src: "/OEBPS/Images/cover.jpeg".to_string(), alt: String::new() },
+                EpubBlock::Image { src: "/OEBPS/Images/plain.png".to_string(), alt: String::new() },
             ]
         );
     }
