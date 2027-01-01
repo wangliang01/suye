@@ -1,0 +1,66 @@
+# reader / run-015 — 阅读页「正文偏左、右侧留白明显大于左侧」修复（T21）
+
+日期：2027-01-01
+构建：debug（./gradlew :app:assembleDebug，versionName 0.1.11 + 本任务改动；未发布）
+设备：emulator-5554（suye_api33，1080×2400，420dpi = 2.625 px/dp）
+样本：《三国演义》第 4/1902 页（繁体古籍长句，用户反馈用的是同类版面）+ sample.txt（3 章 6 页，逐字回归）
+
+## 1. 布局边界坐标（修复前，debug dump）
+
+正文容器 `reader_content`：[47,273]-[1033,2284]，宽 986px，高 2011px。
+- 左右 `padding`：`sideInset = (marginDp 16 + 2) dp = 18dp = 47.25px → 47px`，**左右同值**（MainActivity `sideInset`，绘制 `padding(start = sideInset, end = sideInset)`，手势层用同一个值）。
+- 交给 `Pagination` 的 `constraints.maxWidth`：`widthPx = 1080 - 2×47 = 986`，与 `reader_content` 宽度完全一致；`Pagination` 内部 `textWidthPx = widthPx`，测量与绘制同一个宽度。
+- 纵向：`topHeaderHeight 80dp + contentTop 24dp = 104dp = 273px`（顶部）、`contentBottom 44dp = 115.5px`（底部）；`reader_content` 高 2011 = 2400 - 273 - 116。
+- `translationX`：静止时 `offset = 0` → `graphicsLayer` 位移 0；只有拖动/动画帧才为 `offset × 1080`。截图与测量都在静止帧，不存在绘制层位移偏差。
+- 顶栏/底栏参考线（本期不改，仅供对照）：`reader_back` 页眉 [42,95]（start 16dp=42，end 24dp=63）；`reader_footer` [63,2318]-[1017,2358]（24dp，左右对称）。
+
+⇒ **结论：左右 inset、分页 maxWidth、绘制层偏移三者都对称/一致，不是几何错位。**
+
+## 2. 实际根因
+
+**主因：中文按字宽断行，每行右端剩余空间（0 ≤ r < 1 个字宽）全部落在右侧；左对齐不拉伸。**
+22sp 字宽 = 58px，满行右侧因此天然多出 0–58px；再叠加字形右侧留白，视觉就是「正文整体偏左」。
+像素实测（同一页同一帧，只改对齐方式）：
+
+| 版本 | 左墨迹 | 满行右墨迹距屏幕右缘 | 左/右差 |
+| --- | --- | --- | --- |
+| 修复前（默认左对齐） | 49px | 65–66px | **16px = 6.1dp** |
+| 中间版（两端对齐，T19 留 8px 余量） | 49px | 57–59px | 8px = 3.0dp |
+| 修复后（两端对齐，余量收到 2px） | 49px | 52–54px | **3px = 1.1dp** |
+
+用户截图按 1080 宽换算：左 59 / 右 104，差约 45px（≈17dp），方向与上面一致；差值更大是因为用户真机 dpi/字号组合使单行容纳字数更少（每行约 14 字），断行余量占比更高。
+
+**次因（T19 遗留）：两端对齐自己实现里固定留了 8px 安全余量**（`justifiedSlice` 的 `remaining - 8f`），即使选了两端对齐，每个满行右缘仍比版心短 8px。现已收到 2px（绘制与测量同一 `widthPx`，取整误差只有 1px 级）。
+
+## 3. 改动
+
+- `reader/TypographySettings.kt`：`TypographySettings.align` 默认 `START` → `JUSTIFY`；`DEFAULTS_VERSION` 2 → 3，迁移把仍为 START 的项切到 JUSTIFY。中文书籍惯例就是两端对齐；T19 已实现「只对段内非末行补字距」，断行结果与标点禁则不变、段尾行仍保留自然留白。
+- `reader/Pagination.kt`：`justifiedSlice` 安全余量 8px → 2px（注释同步说明原因）。
+- 未改：分页引擎、翻页动画、主题色、存储结构（prefs 只多写一次 `defaultsVersion=3`）。
+
+## 4. 回归
+
+- **逐字一致（关键词）**：sample.txt 自动翻完 6 页，`reader_page` 文本拼接去空白 = 948 字，与 fixture 正文（去掉 3 个章节标题）**逐字一致**；页数仍为 6。
+- **逐字一致（繁中长句）**：《三国演义》第 4/1902 页修复前后 `reader_page` 3 段共 308 字**逐字一致**，页数仍 1902（断行未变，只有字距变）。
+- **无裁切**：最右墨迹 1027 < 版心右缘 1033；左墨迹 49 > 版心左缘 47。
+- **无重影**：图文仍是单层绘制（行切片 span 只加字距），页内文本无重复字符（逐字比对已覆盖）。
+- **更大字号**：字号 22sp → 28sp 后重测，满行左 50 / 右 53–55，差值仍 3px（1.1dp），没有因字大而重新变歪（截图 `08-justify-28sp.png`）。
+- **用户手动选择不被覆盖**：设置面板「排版间距 → 左对齐」→ prefs `align=START defaultsVersion=3` → force-stop 重启 → 打开书仍 `START`（不再被迁移）；再点回「两端对齐」→ `JUSTIFY`，版面变回对称。
+- **frozen 页面末行**：段尾短行（如 `盜賊蜂起。`）保持自然留白，没有被拉伸 —— 只对段落中间行补字距。
+
+## 5. 证据清单
+
+- `01-before-default-start.png/.xml`：修复前（默认左对齐）同一页，满行右留 65px。
+- `02-mid-justify-8px.png`：中间版（两端对齐 + 8px 余量），右留 57px。
+- `03-after-justify-2px.png/.xml`：余量收到 2px，右留 52px。
+- `04-justify-by-ui.png/.xml`：从设置面板选「两端对齐」后的同一页（UI 通路验证）。
+- `05-edge-compare.png`：左右边缘对比条（左=修复前，右=修复后；每侧裁 180px 后并排）。
+- `06-side-by-side.png`：整页并排缩略图。
+- `07-justify-28sp-panel.png`、`08-justify-28sp.png`：28sp 字号下的设置面板与正文（差值仍 1.1dp）。
+- `09-after-final-22sp.png/.xml`：最终 default（22sp / 两端对齐）。
+- `screenshot.png` / `ui.xml` / `logcat.txt` / `metrics.txt`：`suye-verify.sh evidence reader run-015` 标准证据。
+
+## 6. 备注
+
+- 页眉（16dp）与页脚（24dp）保留各自的参考线，没有改到 sideInset 18dp：用户反馈的是正文偏左，顶栏/底栏看着正常；页眉/页脚改动会动到 T18 已验收的覆层几何，不属于本工单。
+- 残留 1.1dp 差值来自宋体字框的右侧 side bearing（字形墨迹比字框窄），继续压余量会撑过头、触发重新断行，得不偿失。

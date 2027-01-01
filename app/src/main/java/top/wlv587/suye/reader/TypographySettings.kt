@@ -23,7 +23,7 @@ data class TypographySettings(
     val fontSizeSp: Int = 22,
     val lineHeightTenths: Int = 16,
     val marginDp: Int = 16,
-    val align: ReaderAlign = ReaderAlign.START,
+    val align: ReaderAlign = ReaderAlign.JUSTIFY,
 ) {
     fun stepSize(delta: Int) = copy(fontSizeSp = (fontSizeSp + delta * 2).coerceIn(16, 32))
     fun stepLineHeight(delta: Int) = copy(lineHeightTenths = (lineHeightTenths + delta).coerceIn(14, 24))
@@ -48,7 +48,7 @@ fun TypographySettings.headingStyle(theme: ReaderTheme): TextStyle = ReaderHeadi
 fun TypographySettings.titleGapDp() = (fontSizeSp * 2).dp
 
 private const val PREFS = "reader_typography"
-private const val DEFAULTS_VERSION = 2
+private const val DEFAULTS_VERSION = 3
 
 fun loadTypography(context: Context): TypographySettings {
     val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -67,6 +67,10 @@ fun loadTypography(context: Context): TypographySettings {
         if (s.fontSizeSp == 24) s = s.copy(fontSizeSp = 22)
         if (s.lineHeightTenths == 20) s = s.copy(lineHeightTenths = 16)
         if (s.marginDp == 28) s = s.copy(marginDp = 16)
+        // v3：旧默认「左对齐」下，中文按字宽断行，每行右缘会自然留 0.2–0.7 字宽的空隙，
+        // 字宽/版心比例越大（低 dpi、窄屏）空隙越宽，视觉上就是「正文偏左、右边留白过大」；
+        // 默认改为两端对齐（T19 已按行补字距，段尾行仍保持自然留白）。手选过左对齐的会在下次保存后固定。
+        if (s.align == ReaderAlign.START) s = s.copy(align = ReaderAlign.JUSTIFY)
         saveTypography(context, s)
     }
     return s

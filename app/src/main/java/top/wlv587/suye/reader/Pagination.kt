@@ -240,7 +240,9 @@ fun paginateChapters(
  * Justify 模式：把段内非末行的右侧余量均摊成字距（最多 0.25em），让纯中文行也贴齐版心。
  * 平台把每个切片的最后一行当段尾、不在词间空格上拉伸，所以字距在分页侧写成 span，
  * 绘制侧按 Start 渲染（见 MainActivity 的 PageContent），避免平台再按空格拉伸一次。
- * 留 8px 余量：绘制侧内边距取整可能与测量宽度差几像素，字距撑过头会触发重新断行。
+ * 余量只留 2px：绘制与测量用同一个 widthPx（同一 sideInset 换算），取整误差是 1px 级；
+ * 原来留 8px 会让每个满行的墨迹右缘比版心再缩进约 3dp，叠加字的右侧留白后
+ * 视觉上仍是「正文偏左、右边空一大截」（T21）。
  */
 private fun justifiedSlice(
     source: AnnotatedString,
@@ -267,8 +269,8 @@ private fun justifiedSlice(
         val count = contentEnd - lineStart
         if (count <= 1) continue
         val remaining = widthPx - layout.getLineRight(l)
-        if (remaining <= 8f) continue
-        val spacingPx = ((remaining - 8f) / count).coerceAtMost(fontSizePx * 0.25f)
+        if (remaining <= 2f) continue
+        val spacingPx = ((remaining - 2f) / count).coerceAtMost(fontSizePx * 0.25f)
         val start = (lineStart - sliceStart).coerceIn(0, raw.length)
         val end = (contentEnd - sliceStart).coerceIn(start, raw.length)
         if (end - start <= 1) continue
