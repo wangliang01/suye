@@ -1,0 +1,5 @@
+--------- beginning of main
+01-01 17:39:42.314  5376  5376 I SuyeBench: click adcc5a32
+01-01 17:39:42.613  5376  5376 I SuyeBench: parse adcc5a32 279ms chapters=372
+01-01 17:39:43.649  5376  5376 I SuyeBench: first-page adcc5a32 1315ms
+01-01 17:39:50.095  5376  5376 I SuyeBench: paged adcc5a32 7761ms pages=15516

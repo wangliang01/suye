@@ -1,0 +1,9 @@
+  Native Heap    22601    22552        0       59    23804    30768    25077     1177
+  Dalvik Heap     3645     3164      296      241     5192     9153     4577     4576
+        TOTAL   100222    70744    16900      458   179024    39921    29654     5753
+         Native Heap:    22552                          23804
+           TOTAL PSS:   100222            TOTAL RSS:   179024       TOTAL SWAP PSS:      458
+  Native Heap    22589    22540        0       59    23792    30768    25070     1184
+           Java Heap:    10996                          28104
+         Native Heap:    22540                          23792
+           TOTAL PSS:   106655            TOTAL RSS:   186272       TOTAL SWAP PSS:      227
