@@ -99,7 +99,9 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.StrokeCap
@@ -219,7 +221,15 @@ fun SuyeApp(store: LibraryStore) {
                 }
             )
         } else {
-            ReaderScreen(book = book, store = store, onBack = { openBookId = null })
+            ReaderScreen(
+                book = book,
+                store = store,
+                // 返回时重读书库：打开过程中可能回填了旧书的章节总数（书架显示「N章/总章数章」）。
+                onBack = {
+                    openBookId = null
+                    books = store.listBooks()
+                },
+            )
         }
     }
 }
@@ -300,8 +310,8 @@ fun BookshelfScreen(
                     .fillMaxSize()
                     .testTag("book_list"),
                 contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 32.dp),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalArrangement = Arrangement.spacedBy(24.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(20.dp),
             ) {
                 items(books, key = { it.id }) { book ->
                     val progress = remember(book.id) { loadProgress(context, book.id) }
@@ -349,11 +359,14 @@ private fun BookTile(book: BookMeta, progress: ReadingProgress?, onClick: () -> 
             text = book.title,
             color = ShelfInk,
             fontSize = 13.sp,
-            maxLines = 1,
+            lineHeight = 17.sp,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
+        Spacer(Modifier.height(2.dp))
+        // 底部轻量进度入口：整张卡片可点，点进度文案即继续阅读。
         Text(
-            text = "${book.format.uppercase()} · ${progress?.let { "读到第 ${it.chapterIndex + 1} 章" } ?: "未读"}",
+            text = shelfProgressLabel(book, progress),
             color = ShelfMuted,
             fontSize = 11.sp,
             maxLines = 1,
@@ -361,31 +374,51 @@ private fun BookTile(book: BookMeta, progress: ReadingProgress?, onClick: () -> 
     }
 }
 
-/** 排版封面：纸色由书名稳定散列，宋体书名居中，细线内框 + 右下角朱砂「素」印。compact 用于目录头区缩略图。 */
+/**
+ * 书架进度：`{当前章}章/{总章数}章`，未读为 `0章/{总章数}章`。
+ * 旧版本导入的书没有章节总数（0）时安全降级为「读到第 N 章 / 未读」。
+ */
+private fun shelfProgressLabel(book: BookMeta, progress: ReadingProgress?): String {
+    val total = book.chapterCount
+    if (total > 0) {
+        val current = ((progress?.chapterIndex ?: -1) + 1).coerceIn(0, total)
+        return "${current}章/${total}章"
+    }
+    return progress?.let { "读到第 ${it.chapterIndex + 1} 章" } ?: "未读"
+}
+
+/**
+ * 排版封面：纸色由书名稳定散列，叠加宣纸/竹影底纹与双细框，宋体书名居中，右下角朱砂「素」印。
+ * compact 用于目录头区缩略图。
+ */
 @Composable
 private fun BookCover(book: BookMeta, modifier: Modifier = Modifier, compact: Boolean = false) {
     val tone = remember(book.title) { CoverTones[(book.title.hashCode() and 0x7fffffff) % CoverTones.size] }
+    val corner = if (compact) 3.dp else 4.dp
     BoxWithConstraints(
         modifier = modifier
             .then(if (compact) Modifier else Modifier.fillMaxWidth())
             .aspectRatio(0.72f)
-            .then(if (compact) Modifier else Modifier.shadow(3.dp, RoundedCornerShape(6.dp)))
-            .clip(RoundedCornerShape(if (compact) 4.dp else 6.dp))
+            .then(if (compact) Modifier else Modifier.shadow(2.dp, RoundedCornerShape(corner)))
+            .clip(RoundedCornerShape(corner))
             .background(tone)
     ) {
-        val titleSize = remember(book.title, maxWidth, compact) {
-            if (compact) 8.5f else coverTitleSize(book.title, maxWidth.value - 28f)
-        }
+        // 竹影底纹只画在大封面；缩略图（48dp）保持干净，只留纸色与细框。
+        if (!compact) Canvas(Modifier.matchParentSize()) { drawCoverBamboo() }
+        // 单道细框：像册页裱边，不抢书名。
         Box(
             modifier = Modifier
                 .matchParentSize()
-                .padding(if (compact) 3.dp else 7.dp)
+                .padding(if (compact) 2.dp else 7.dp)
                 .border(
-                    width = if (compact) 0.5.dp else 1.dp,
-                    color = ShelfInk.copy(alpha = 0.2f),
-                    shape = RoundedCornerShape(if (compact) 1.5.dp else 2.dp),
+                    width = if (compact) 0.4.dp else 0.7.dp,
+                    color = ShelfInk.copy(alpha = if (compact) 0.2f else 0.16f),
+                    shape = RoundedCornerShape(if (compact) 1.dp else 1.5.dp),
                 )
         )
+        val titleSize = remember(book.title, maxWidth, compact) {
+            if (compact) 8.5f else coverTitleSize(book.title, maxWidth.value - 28f)
+        }
         Text(
             text = book.title,
             color = ShelfInk,
@@ -404,7 +437,7 @@ private fun BookCover(book: BookMeta, modifier: Modifier = Modifier, compact: Bo
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(12.dp)
+                    .padding(10.dp)
                     .size(18.dp)
                     .background(ShelfSeal, RoundedCornerShape(2.dp)),
                 contentAlignment = Alignment.Center,
@@ -413,6 +446,75 @@ private fun BookCover(book: BookMeta, modifier: Modifier = Modifier, compact: Bo
             }
         }
     }
+}
+
+/**
+ * 封面默认底纹：宣纸角的淡墨竹影——右上、左下各一截竹枝 + 两丛竹叶。
+ * 竹叶是有腹的柳叶形（贝塞尔叶面）而非细线；只占边角、alpha 低，不压书名。
+ */
+private fun DrawScope.drawCoverBamboo() {
+    val w = size.width
+    val h = size.height
+    // 纸角极淡的墨晕：像宣纸吸墨后边角略深一点点。
+    drawRect(
+        brush = Brush.radialGradient(
+            colors = listOf(Color(0xFF2C2A24).copy(alpha = 0.035f), Color.Transparent),
+            center = Offset(w, 0f),
+            radius = w * 0.5f,
+        )
+    )
+    val ink = Color(0xFF4A5842)
+    val culmColor = ink.copy(alpha = 0.10f)
+    val leafColor = ink.copy(alpha = 0.13f)
+    val culm = (w * 0.007f).coerceAtLeast(0.4f)
+    // 右上：一小截竹枝探入纸角，叶全收在角内，不碰书名。
+    drawLine(culmColor, Offset(w * 1.01f, -h * 0.01f), Offset(w * 0.905f, h * 0.07f), culm, cap = StrokeCap.Round)
+    drawLine(culmColor, Offset(w * 0.905f, h * 0.07f), Offset(w * 0.85f, h * 0.15f), culm * 0.8f, cap = StrokeCap.Round)
+    drawBambooSpray(Offset(w * 0.85f, h * 0.15f), leafLength = w * 0.135f, leafWidth = w * 0.030f, baseAngleDeg = 152f, spreadDeg = 64f, count = 3, color = leafColor)
+    drawBambooSpray(Offset(w * 0.905f, h * 0.07f), leafLength = w * 0.115f, leafWidth = w * 0.026f, baseAngleDeg = 126f, spreadDeg = 48f, count = 2, color = leafColor)
+    // 左下：对角线呼应的对称小丛。
+    drawLine(culmColor, Offset(w * -0.01f, h * 1.01f), Offset(w * 0.095f, h * 0.93f), culm, cap = StrokeCap.Round)
+    drawLine(culmColor, Offset(w * 0.095f, h * 0.93f), Offset(w * 0.15f, h * 0.85f), culm * 0.8f, cap = StrokeCap.Round)
+    drawBambooSpray(Offset(w * 0.15f, h * 0.85f), leafLength = w * 0.125f, leafWidth = w * 0.028f, baseAngleDeg = -32f, spreadDeg = 56f, count = 3, color = leafColor)
+}
+
+/** 一组竹叶：从 node 向外扇形展开，中间叶片略长。angle 0° 指向 +x，90° 指向 +y（屏幕向下）。 */
+private fun DrawScope.drawBambooSpray(
+    node: Offset,
+    leafLength: Float,
+    leafWidth: Float,
+    baseAngleDeg: Float,
+    spreadDeg: Float,
+    count: Int,
+    color: Color,
+) {
+    for (i in 0 until count) {
+        val t = if (count == 1) 0.5f else i / (count - 1f)
+        val angle = baseAngleDeg - spreadDeg / 2f + spreadDeg * t
+        val length = leafLength * (0.82f + 0.18f * (1f - abs(t - 0.5f) * 2f))
+        rotate(degrees = angle, pivot = node) {
+            drawBambooLeaf(node, length, leafWidth, color)
+        }
+    }
+}
+
+/** 一片竹叶：自叶柄到叶尖，上缘稍弧、下缘有腹，收尖。 */
+private fun DrawScope.drawBambooLeaf(base: Offset, length: Float, width: Float, color: Color) {
+    val path = Path().apply {
+        moveTo(base.x, base.y)
+        cubicTo(
+            base.x + length * 0.22f, base.y - width,
+            base.x + length * 0.70f, base.y - width * 0.62f,
+            base.x + length, base.y - width * 0.05f,
+        )
+        cubicTo(
+            base.x + length * 0.66f, base.y + width * 0.44f,
+            base.x + length * 0.26f, base.y + width * 0.40f,
+            base.x, base.y,
+        )
+        close()
+    }
+    drawPath(path, color)
 }
 
 /**
@@ -483,6 +585,12 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
         }
         Log.i("SuyeBench", "parse ${book.id.take(8)} ${(System.nanoTime() - benchStart) / 1_000_000}ms chapters=${result.size}")
         result
+    }
+    // 旧版本导入的书没有章节总数：解析完成后补写 meta.json，返回书架后即可显示「N章/总章数章」。
+    LaunchedEffect(book.id, chapters.size) {
+        if (chapters.isNotEmpty() && chapters.size != book.chapterCount) {
+            store.updateChapterCount(book.id, chapters.size)
+        }
     }
     val view = LocalView.current
     DisposableEffect(Unit) {

@@ -19,6 +19,8 @@ data class BookMeta(
     val title: String,
     val fileName: String,
     val format: String,
+    /** 全书章节数（导入时记录；旧版本导入的书为 0，打开过一次后回填）。 */
+    val chapterCount: Int = 0,
 )
 
 /**
@@ -40,6 +42,7 @@ class LibraryStore(private val context: Context) {
                     title = json.getString("title"),
                     fileName = json.getString("fileName"),
                     format = json.getString("format"),
+                    chapterCount = json.optInt("chapterCount", 0),
                 )
             }.getOrNull()
         }.sortedBy { it.title }
@@ -53,6 +56,7 @@ class LibraryStore(private val context: Context) {
         val isEpub = fileName.endsWith(".epub", ignoreCase = true)
         val title: String
         val format: String
+        val chapterCount: Int
         if (isEpub) {
             val book = try {
                 parseEpub(bytes)
@@ -62,14 +66,16 @@ class LibraryStore(private val context: Context) {
             val fallback = fileName.substringBeforeLast('.').ifBlank { "未命名" }
             title = book.title.ifBlank { fallback }
             format = "epub"
+            chapterCount = book.chapters.size
         } else {
-            try {
+            val chapters = try {
                 parseTxt(bytes)
             } catch (e: ParseException) {
                 throw IllegalStateException("TXT 解析失败：${e.message ?: "文件为空或无效"}")
             }
             title = fileName.substringBeforeLast('.').ifBlank { "未命名" }
             format = "txt"
+            chapterCount = chapters.size
         }
         val id = UUID.randomUUID().toString()
         val dir = File(root, id).apply { mkdirs() }
@@ -79,8 +85,21 @@ class LibraryStore(private val context: Context) {
             .put("title", title)
             .put("fileName", fileName)
             .put("format", format)
+            .put("chapterCount", chapterCount)
         File(dir, "meta.json").writeText(meta.toString())
-        return BookMeta(id, title, fileName, format)
+        return BookMeta(id, title, fileName, format, chapterCount)
+    }
+
+    /** 旧版本导入的书没有 chapterCount：打开后把解析出的章节数补写回 meta.json。 */
+    fun updateChapterCount(bookId: String, count: Int) {
+        if (count <= 0) return
+        val metaFile = File(File(root, bookId), "meta.json")
+        if (!metaFile.exists()) return
+        runCatching {
+            val json = JSONObject(metaFile.readText())
+            if (json.optInt("chapterCount", 0) == count) return
+            metaFile.writeText(json.put("chapterCount", count).toString())
+        }
     }
 
     fun bookFormat(bookId: String): String = runCatching {
