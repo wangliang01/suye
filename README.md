@@ -76,7 +76,7 @@
 - **TXT**：自动识别 UTF-8 / UTF-16（含 BOM）/ GBK / GB18030；按「第X章 / 回 / 节 / 卷」切章；公版书固定宽度硬换行自动识别并合并续行。
 - **EPUB**：章节、粗体 / 斜体 / 下划线、ruby 注音（Compose 无原生 ruby，用上标降级）、插图；固定版式 EPUB 导入时明确提示不支持。
 - **大 EPUB 按需读取**：导入流式落盘，解析与插图都从磁盘按需读取，373MB 图集 EPUB（302 张彩绘）也不整本进内存；插图缓存按 32MB 上限淘汰。
-- **大书不卡**：10MB / 372 章，只分当前章 ± 1 章，不再后台分页全书；TXT 只建索引、按章懒解析（不再整本解析后整本传给 Kotlin），release 实测首屏 206–216ms（T28，未发版）。
+- **大书不卡**：10MB / 372 章，只分当前章 ± 1 章，不再后台分页全书；TXT 只建索引、按章懒解析（不再整本解析后整本传给 Kotlin），release 实测首屏 206–216ms。
 
 ## 架构
 
@@ -106,29 +106,29 @@ TXT 与 EPUB 共用同一套页模型（文本块 / 插图块），所以分页�
 
 release 构建，模拟器 `suye_api33`（Android 13 / x86_64 / 1080×2400 / swiftshader 软件渲染）。
 
-| 指标 | 目标 | v0.1.15 实测 |
+| 指标 | 目标 | v0.1.16 实测 |
 | --- | --- | --- |
-| 冷启动 | < 1s | 中位 801ms（754–856ms，8 次） |
-| 阅读页 PSS | < 150MB | sample.txt 73,077KB；10MB 大书 126,757KB；373MB 彩绘 EPUB 插图页 96,468KB |
-| 翻页 | 60fps | 10MB 大书 20 次：305 帧，Janky 14.75%，p50 17ms；彩绘 EPUB 20 次：329 帧，10.64%，p50 18ms |
-| APK 体积 | < 20MB | 16,919,666 bytes（16.1MB） |
-| 打开 10MB TXT | < 1s | 首屏 289ms（解析 135ms）；不再后台分页全书 |
-| 打开 373MB 彩绘 EPUB | — | 解析 25ms，首屏 70ms，封面与插图正常 |
+| 冷启动 | < 1s | 中位 772ms（717–954ms，8 次） |
+| 阅读页 PSS | < 150MB | sample.txt 71,212KB；10MB 大书 89,619KB；373MB 彩绘 EPUB 封面页 81,384KB |
+| 翻页 | 60fps | 10MB 大书 20 次：313 帧，Janky 11.50%，p50 17ms；彩绘 EPUB 20 次：320 帧，11.56%，p50 19ms |
+| APK 体积 | < 20MB | 17,025,674 bytes（16.2MB） |
+| 打开 10MB TXT | < 1s | 首屏 216ms（建索引 43ms）；不再后台分页全书 |
+| 打开 373MB 彩绘 EPUB | — | 解析 19ms，首屏 63ms，封面与插图正常 |
 
 说明：
 
-- 上表为 v0.1.15 release 包实测（模拟器 `suye_api33`，swiftshader 软件渲染）。软件渲染的模拟器不代表真机；冷启动在宿主内存紧张时曾波动到 0.9–1.5s（v0.1.4 最低 584ms）。
+- 上表为 v0.1.16 release 包实测（模拟器 `suye_api33`，swiftshader 软件渲染）。软件渲染的模拟器不代表真机；冷启动在宿主内存紧张时曾波动到 0.9–1.5s（v0.1.4 最低 584ms）。
 - 翻页帧率同理：模拟器 Janky 历史波动 8%–29%，只作趋势参考，真机复测才算数。
 - 10MB 大书只分「当前章 ± 1 章」，不再为全书建页表，后台全书分页 6.9s 归零（[证据](verification/evidence/benchmarks/run-011/)）。
+- 10MB TXT 只让 Rust 建索引、按章懒解析（T28）：同机 A/B `parse` 125→45ms、首屏 351→213ms、Java 堆 16–24→8.0MB、PSS 97–100→87MB；EPUB 图片尺寸只读 64KB 头，302 张图取尺寸 4.67→1.26ms/张（[证据](verification/evidence/benchmarks/run-014/)）。
 - 373MB 彩绘 EPUB：导入流式落盘、解析/读图按路径直读、插图缓存 32MB 上限、SVG `<image>` 封面可解析（[证据](verification/evidence/reader/run-018/)、[run-019](verification/evidence/reader/run-019/)）。
-- **待发版（T28，未改 versionCode）**：10MB TXT 改走索引 + 按章懒解析、EPUB 图片尺寸只读 64KB 头后，同机 release A/B：`parse` 125→45ms、首屏 351→213ms（206–216ms）、Java 堆 16–24→8.0MB、PSS 97–100→87MB；sample / EPUB 持平；302 张图取尺寸 4.67→1.26ms/张（[证据](verification/evidence/benchmarks/run-014/)）。冷启动、翻页帧率、APK 体积待发版时统一复测。
-- v0.1.14 发布说明里的基准数字实为 debug 包采集（见 `run-012` 更正），已由本表（`run-013`，release 包复测）取代。
+- v0.1.14 发布说明里的基准数字实为 debug 包采集（见 `run-012` 更正），已由 `run-013`（v0.1.15 release 复测）与 `run-015`（v0.1.16）取代。
 
-原始数据与测量方法：[`verification/evidence/benchmarks/run-013/`](verification/evidence/benchmarks/run-013/)，历史数据见 `run-001` … `run-012`；T28 未发版 A/B 见 [`run-014`](verification/evidence/benchmarks/run-014/)。
+原始数据与测量方法：[`verification/evidence/benchmarks/run-015/`](verification/evidence/benchmarks/run-015/)（v0.1.16）、[`run-014/`](verification/evidence/benchmarks/run-014/)（T28 同机 A/B）、[`run-013/`](verification/evidence/benchmarks/run-013/)（v0.1.15），历史数据见 `run-001` … `run-012`。
 
 ## 下载
 
-- [GitHub Releases](https://github.com/wangliang01/suye/releases/latest) → 最新 APK（Android 7.0+，约 16.1MB，V2 签名，`CN=SuYe`）
+- [GitHub Releases](https://github.com/wangliang01/suye/releases/latest) → 最新 APK（Android 7.0+，约 16.2MB，V2 签名，`CN=SuYe`）
 - 应用不申请 `INTERNET` 权限；书库、进度、排版、书签全部只存在本机。
 
 ## 构建

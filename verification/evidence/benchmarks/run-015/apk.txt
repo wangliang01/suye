@@ -1,0 +1,6 @@
+version=0.1.16 versionCode=17
+file=build/suye-0.1.16.apk
+bytes=17025674
+sha256=6a67b39ecef8b55ddfa5e81c4ff5768159886f4585b49593cb15230780db8387
+signer=V2 CN=SuYe, OU=SuYe, O=SuYe, L=Chengdu, ST=Sichuan, C=CN
+note=release 构建（非 debuggable），在 T28 最终包（versionCode 16）上 adb install -r 覆盖安装；书库与进度保留

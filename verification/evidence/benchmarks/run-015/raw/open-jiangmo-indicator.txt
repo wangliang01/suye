@@ -1,0 +1,1 @@
+indicator=1/1 · 0.0% coldTotalTime=810 tap=(540, 1294)
