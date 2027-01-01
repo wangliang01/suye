@@ -1,0 +1,8 @@
+TotalTime: 1281  --- run 1
+TotalTime: 1399  --- run 2
+TotalTime: 1523  --- run 3
+TotalTime: 1302  --- run 4
+TotalTime: 1349  --- run 5
+TotalTime: 1284  --- run 6
+TotalTime: 1248  --- run 7
+TotalTime: 1319  --- run 8

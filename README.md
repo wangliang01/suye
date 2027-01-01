@@ -106,25 +106,27 @@ TXT 与 EPUB 共用同一套页模型（文本块 / 插图块），所以分页�
 
 release 构建，模拟器 `suye_api33`（Android 13 / x86_64 / 1080×2400 / swiftshader 软件渲染）。
 
-| 指标 | 目标 | v0.1.13 实测 |
+| 指标 | 目标 | v0.1.14 实测 |
 | --- | --- | --- |
-| 冷启动 | < 1s | 中位 1,179ms（1,047–1,430ms，5 次） |
-| 阅读页 PSS | < 150MB | sample 71,122KB；10MB 大书 131,537KB |
-| 翻页 | 60fps | sample 20 次：306 帧，Janky 16.99%，p50 21ms |
-| APK 体积 | < 20MB | 16,687,386 bytes（15.9MB） |
-| 打开 10MB TXT | < 1s | 首屏 808ms（解析 183ms）；全书 15,516 页 6.9s 后台补齐 |
+| 冷启动 | < 1s | 中位 1,315ms（1,248–1,523ms，8 次） |
+| 阅读页 PSS | < 150MB | sample.txt 105,841KB；10MB 大书 139–143MB；373MB 彩绘 EPUB 插图页 124,752KB |
+| 翻页 | 60fps | 10MB 大书 20 次：310 帧，Janky 13.87%，p50 16ms |
+| APK 体积 | < 20MB | 16,918,850 bytes（16.1MB） |
+| 打开 10MB TXT | < 1s | 首屏 500ms（解析 163ms）；不再后台分页全书 |
+| 打开 373MB 彩绘 EPUB | — | 解析 29ms，首屏 129ms，插图正常 |
 
 说明：
 
-- **冷启动这一项没有达标**。同一模拟器在 v0.1.4 测得中位 584ms，v0.1.8 起随宿主内存收紧升到 0.9–1.4s；上表是当日宿主可用内存约 4.7GB / 32GB 时的诚实读数。软件渲染的模拟器不代表真机。
+- **冷启动这一项没有达标**。同一模拟器在 v0.1.4 测得中位 584ms，v0.1.8 起随宿主内存收紧升到 0.9–1.5s；上表是当日宿主内存偏紧时的诚实读数。软件渲染的模拟器不代表真机。
 - 翻页帧率同理：模拟器 Janky 历史波动 8%–29%，同日对照也会出现 10% 与 29% 的差异，只作趋势参考，真机复测才算数。
-- 10MB 大书 PSS 从 v0.1.12 的 149,776KB 降到 131,537KB：两端对齐的逐行字距不再在分页时写进 span，改为绘制当前页时才拼（[证据](verification/evidence/benchmarks/run-009/)）。
+- 10MB 大书首屏从 v0.1.13 的 808ms 降到 500ms、后台全书分页 6.9s 归零：只分「当前章 ± 1 章」，不再为全书建页表（[证据](verification/evidence/benchmarks/run-011/)）。
+- 373MB 彩绘 EPUB：导入流式落盘、解析/读图按路径直读、插图缓存 32MB 上限（[证据](verification/evidence/reader/run-018/)）。
 
-原始数据与测量方法：[`verification/evidence/benchmarks/run-009/`](verification/evidence/benchmarks/run-009/)，历史数据见 `run-001` … `run-008`。
+原始数据与测量方法：[`verification/evidence/benchmarks/run-012/`](verification/evidence/benchmarks/run-012/)，历史数据见 `run-001` … `run-011`。
 
 ## 下载
 
-- [GitHub Releases](https://github.com/wangliang01/suye/releases/latest) → 最新 APK（Android 7.0+，约 15.9MB，V2 签名，`CN=SuYe`）
+- [GitHub Releases](https://github.com/wangliang01/suye/releases/latest) → 最新 APK（Android 7.0+，约 16.1MB，V2 签名，`CN=SuYe`）
 - 应用不申请 `INTERNET` 权限；书库、进度、排版、书签全部只存在本机。
 
 ## 构建
