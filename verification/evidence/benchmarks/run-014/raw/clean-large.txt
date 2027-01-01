@@ -1,0 +1,5 @@
+run 0: coldTotalTime=839ms | click 31387298 ; parse 31387298 64ms chapters=372 ; first-page 31387298 230ms | mem={'Java Heap:': 8028, 'Native Heap:': 37532, 'TOTAL PSS:': 87184, 'TOTAL RSS:': 174468}
+run 1: coldTotalTime=896ms | click 31387298 ; parse 31387298 51ms chapters=372 ; first-page 31387298 221ms | mem={'Java Heap:': 8036, 'Native Heap:': 37452, 'TOTAL PSS:': 87424, 'TOTAL RSS:': 174556}
+run 2: coldTotalTime=873ms | click 31387298 ; parse 31387298 46ms chapters=372 ; first-page 31387298 220ms | mem={'Java Heap:': 8032, 'Native Heap:': 37384, 'TOTAL PSS:': 87453, 'TOTAL RSS:': 174528}
+run 3: coldTotalTime=754ms | click 31387298 ; parse 31387298 44ms chapters=372 ; first-page 31387298 208ms | mem={'Java Heap:': 8040, 'Native Heap:': 37472, 'TOTAL PSS:': 87442, 'TOTAL RSS:': 174564}
+run 4: coldTotalTime=744ms | click 31387298 ; parse 31387298 44ms chapters=372 ; first-page 31387298 210ms | mem={'Java Heap:': 8036, 'Native Heap:': 37452, 'TOTAL PSS:': 87286, 'TOTAL RSS:': 174472}

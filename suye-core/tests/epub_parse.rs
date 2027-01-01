@@ -1,6 +1,6 @@
 use suye_core::{
-    parse_epub, parse_epub_from_path, read_epub_image, read_epub_image_from_path, EpubBlock,
-    InlineRun, ParseError,
+    parse_epub, parse_epub_from_path, read_epub_image, read_epub_image_from_path,
+    read_epub_image_head_from_path, EpubBlock, InlineRun, ParseError,
 };
 
 const SAMPLE: &[u8] = include_bytes!("../../verification/fixtures/sample.epub");
@@ -138,4 +138,38 @@ fn parses_epub_from_file_path() {
         .unwrap();
     let bytes = read_epub_image_from_path(path.to_string(), src).unwrap();
     assert!(bytes.starts_with(b"\x89PNG"));
+}
+
+#[test]
+fn reads_image_head_from_path_capped_and_matches_full_bytes() {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../verification/fixtures/sample.epub");
+    let book = parse_epub_from_path(path.to_string()).unwrap();
+    let src = book.chapters[0]
+        .blocks
+        .iter()
+        .find_map(|b| match b {
+            EpubBlock::Image { src, .. } => Some(src.clone()),
+            _ => None,
+        })
+        .unwrap();
+    let full = read_epub_image_from_path(path.to_string(), src.clone()).unwrap();
+    // 限长 256 字节：只拿前面一段，且与整图前缀逐字节一致
+    let head = read_epub_image_head_from_path(path.to_string(), src.clone(), 256).unwrap();
+    assert_eq!(head.len(), 256);
+    assert_eq!(head, full[..256]);
+    // PNG 签名 + IHDR 宽高（大端 u32）在头 24 字节内：BitmapFactory.inJustDecodeBounds 读这段就够
+    assert!(head.starts_with(b"\x89PNG\r\n\x1a\n"));
+    // 上限大于图片本身：拿完整字节
+    let whole = read_epub_image_head_from_path(path.to_string(), src.clone(), 1_000_000).unwrap();
+    assert_eq!(whole, full);
+    // 资源不存在
+    assert!(matches!(
+        read_epub_image_head_from_path(path.to_string(), "/OEBPS/images/nope.png".to_string(), 256),
+        Err(ParseError::ResourceNotFound)
+    ));
+    // 空路径
+    assert!(matches!(
+        read_epub_image_head_from_path(String::new(), src, 256),
+        Err(ParseError::Empty)
+    ));
 }

@@ -9,9 +9,12 @@ import top.wlv587.suye.reader.charCount
 import uniffi.suye_core.Chapter
 import uniffi.suye_core.EpubBook
 import uniffi.suye_core.ParseException
+import uniffi.suye_core.TxtIndex
 import uniffi.suye_core.parseEpubFromPath
-import uniffi.suye_core.parseTxt
+import uniffi.suye_core.parseTxtChapterFromPath
+import uniffi.suye_core.parseTxtIndexFromPath
 import uniffi.suye_core.readEpubImageFromPath
+import uniffi.suye_core.readEpubImageHeadFromPath
 import java.io.File
 import java.util.UUID
 
@@ -75,14 +78,15 @@ class LibraryStore(private val context: Context) {
                 format = "epub"
                 chapterCount = book.chapters.size
             } else {
-                val chapters = try {
-                    parseTxt(source.readBytes())
+                val index = try {
+                    // 走路径索引（T28）：只在 Rust 里读一次源文件，不把整本 TXT 读进 Java 堆；顺带把索引留在进程缓存里。
+                    parseTxtIndexFromPath(source.absolutePath)
                 } catch (e: ParseException) {
                     throw IllegalStateException("TXT 解析失败：${e.message ?: "文件为空或无效"}")
                 }
                 title = fileName.substringBeforeLast('.').ifBlank { "未命名" }
                 format = "txt"
-                chapterCount = chapters.size
+                chapterCount = index.chapters.size
             }
             val meta = JSONObject()
                 .put("id", id)
@@ -116,7 +120,15 @@ class LibraryStore(private val context: Context) {
 
     private fun sourceFile(bookId: String): File = File(File(root, bookId), "source.bin")
 
-    fun readChapters(bookId: String): List<Chapter> = parseTxt(sourceFile(bookId).readBytes())
+    /**
+     * TXT 全书索引（T28）：Rust 侧只读一次源文件并缓存规范化全文，返回每章标题/正文字符数/字节范围。
+     * 不产出段落文本，10MB 大书也只返回几百条记录。
+     */
+    fun readTxtIndex(bookId: String): TxtIndex = parseTxtIndexFromPath(sourceFile(bookId).absolutePath)
+
+    /** 解析 TXT 索引里的单章（0 起）：命中 Rust 进程内缓存时只在内存里切片，不读盘。 */
+    fun readTxtChapter(bookId: String, index: Int): Chapter =
+        parseTxtChapterFromPath(sourceFile(bookId).absolutePath, index.toUInt())
 
     /** 基于文件路径解析 EPUB：只读 zip 目录与章节 XHTML，大图不整包读入内存。 */
     fun readEpubBook(bookId: String): EpubBook = parseEpubFromPath(sourceFile(bookId).absolutePath)
@@ -124,6 +136,7 @@ class LibraryStore(private val context: Context) {
     /**
      * 只读统计：全书章节数 + 首章正文字符数（与阅读页分页 startOffset 同口径），不写 meta.json。
      * 书架给「无章节结构（单章/未切章）」的书算百分比、以及识别旧书的章节数时用；解析失败返回 null。
+     * TXT 走索引（不产出段落）；EPUB 仍需解析全书（章节标题在 XHTML 里）。
      */
     fun readBookStats(bookId: String): BookStats? = runCatching {
         val source = sourceFile(bookId)
@@ -131,8 +144,8 @@ class LibraryStore(private val context: Context) {
             val chapters = parseEpubFromPath(source.absolutePath).chapters
             BookStats(chapters.size, chapters.firstOrNull()?.charCount() ?: 0)
         } else {
-            val chapters = parseTxt(source.readBytes())
-            BookStats(chapters.size, chapters.firstOrNull()?.charCount() ?: 0)
+            val chapters = parseTxtIndexFromPath(source.absolutePath).chapters
+            BookStats(chapters.size, chapters.firstOrNull()?.charCount ?: 0)
         }
     }.getOrNull()
 
@@ -143,10 +156,23 @@ class LibraryStore(private val context: Context) {
 
     /** 图片原始像素尺寸（不解码整图），用于排版等比缩放。 */
     fun epubImageSize(bookId: String, href: String): Pair<Int, Int>? {
+        // T28 P0-2：先只读图片头（JPEG SOF / PNG IHDR 都在前几十字节内），不再为量宽高解压整张图；
+        // 头部解不出宽高（少见格式/头部异常）时退回整图解码，保证行为与旧实现一致。
+        val path = sourceFile(bookId).absolutePath
+        val head = runCatching { readEpubImageHeadFromPath(path, href, IMAGE_HEAD_BYTES.toUInt()) }.getOrNull()
+        if (head != null) {
+            val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeByteArray(head, 0, head.size, opts)
+            if (opts.outWidth > 0 && opts.outHeight > 0) return opts.outWidth to opts.outHeight
+        }
         val data = readEpubImage(bookId, href) ?: return null
         val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(data, 0, data.size, opts)
         return if (opts.outWidth > 0 && opts.outHeight > 0) opts.outWidth to opts.outHeight else null
+    }
+
+    private companion object {
+        const val IMAGE_HEAD_BYTES = 64 * 1024
     }
 
     private fun epubErrorMessage(e: ParseException): String = when (e) {
@@ -154,6 +180,7 @@ class LibraryStore(private val context: Context) {
         is ParseException.InvalidEpub -> "EPUB 文件无效或已损坏"
         is ParseException.ResourceNotFound -> "EPUB 资源缺失"
         is ParseException.Empty -> "文件为空"
+        is ParseException.Io -> "无法读取文件"
     }
 
     private fun displayName(uri: Uri): String? {

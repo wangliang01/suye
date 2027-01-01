@@ -80,6 +80,67 @@ pub fn read_epub_image_from_path(path: String, href: String) -> Result<Vec<u8>, 
         .map_err(|_| ParseError::ResourceNotFound)
 }
 
+/// 只读 EPUB 内图片的前 `max_bytes` 字节（T28 P0-2）：排版只需要宽高，JPEG 的 SOF / PNG 的 IHDR
+/// 都在文件头几十字节内，Kotlin 用 `BitmapFactory.inJustDecodeBounds` 解这段就够，不必解压整张 1.5MB 的图。
+/// 用限长 writer：rbook 的 `copy_resource` 写满后返回 Err 中止，已写入的字节保留。
+/// 图片本身不超过 `max_bytes` 时返回完整字节。
+#[uniffi::export]
+pub fn read_epub_image_head_from_path(
+    path: String,
+    href: String,
+    max_bytes: u32,
+) -> Result<Vec<u8>, ParseError> {
+    if path.trim().is_empty() {
+        return Err(ParseError::Empty);
+    }
+    let epub = Epub::open(&path).map_err(|_| ParseError::InvalidEpub)?;
+    let mut head = HeadWriter::new(max_bytes as usize);
+    let _ = epub.copy_resource(href.as_str(), &mut head);
+    let bytes = head.into_bytes();
+    if bytes.is_empty() {
+        return Err(ParseError::ResourceNotFound);
+    }
+    Ok(bytes)
+}
+
+/// 限长写入器：最多收 `limit` 字节，超出后返回 io::Error 让 `copy_resource` 停下。
+struct HeadWriter {
+    buf: Vec<u8>,
+    limit: usize,
+}
+
+impl HeadWriter {
+    fn new(limit: usize) -> Self {
+        HeadWriter {
+            buf: Vec::with_capacity(limit.min(64 * 1024)),
+            limit,
+        }
+    }
+
+    fn into_bytes(self) -> Vec<u8> {
+        self.buf
+    }
+}
+
+impl std::io::Write for HeadWriter {
+    fn write(&mut self, data: &[u8]) -> std::io::Result<usize> {
+        let room = self.limit.saturating_sub(self.buf.len());
+        if room == 0 {
+            return Err(std::io::Error::new(std::io::ErrorKind::Other, "head limit reached"));
+        }
+        let take = room.min(data.len());
+        self.buf.extend_from_slice(&data[..take]);
+        if take < data.len() {
+            return Err(std::io::Error::new(std::io::ErrorKind::Other, "head limit reached"));
+        }
+        Ok(take)
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
 fn parse_epub_instance(epub: &Epub) -> Result<EpubBook, ParseError> {
     if is_fixed_layout(epub) {
         return Err(ParseError::UnsupportedFixedLayout);

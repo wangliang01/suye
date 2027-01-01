@@ -1,0 +1,83 @@
+T28 TXT 索引 + 懒解析（P0-1）+ EPUB 图片尺寸只读文件头（P0-2）—— 验证记录（2027-01-01）
+环境：emulator-5554（AVD suye_api33，1080×2400，420dpi，x86_64，swiftshader），release 包 top.wlv587.suye
+      （versionCode 16 / versionName 0.1.15，非 debuggable），宿主 Windows 11
+APK：app/build/outputs/apk/release/app-release.apk，17,025,674 bytes，
+     sha256 188e3c5e69c00de27c9d6ae392b548dbfd5c6614e88df8003cc078421e2019f7（未发版，未改 versionCode）
+基准：verification/evidence/benchmarks/run-014/（同一模拟器 A/B：旧 v0.1.15 vs 本次）
+
+## 1. 改法
+
+P0-1 TXT 索引 + 懒解析
+- Rust suye-core/src/lib.rs
+  - 新类型 `TxtChapterIndex { title, char_count, start, end }`、`TxtIndex { chapters }`；`ParseError` 增 `Io`。
+  - 新导出：`parse_txt_index(bytes)`、`parse_txt_index_from_path(path)`、
+    `parse_txt_chapter_from_path(path, index)`、`parse_txt_chapter(normalized, title, start, end)`。
+  - 进程内缓存 `TXT_CACHE`：只留最近一本（path + 文件大小 + mtime 校验），存规范化全文 + 版面模式 + 章节索引；
+    `parse_txt_chapter_from_path` 命中缓存时只在内存里切片，不读盘、不重新扫描全书。
+  - `parse_txt` 保留 = `scan_txt` + 逐章 `parse_chapter_text`，输出与旧实现逐章逐段一致（测试对照）。
+  - `scan_txt` 单遍扫描：每章 `char_count` 用 `encode_utf16().count()` 累计（含续行中英文交界补的空格），
+    与 Kotlin `String.length` / 分页 `startOffset` 同口径。
+- Kotlin LibraryStore
+  - `importBook` 的 TXT 分支改 `parseTxtIndexFromPath(source.absolutePath)`（不再 `readBytes()` 把整本读进 Java 堆）。
+  - 删 `readChapters`；新增 `readTxtIndex(bookId)` / `readTxtChapter(bookId, index)`；`readBookStats` 的 TXT 分支走索引。
+- Kotlin MainActivity
+  - `ReaderScreen` 的 `chapters` 改为 `LazyChapters`（`titles` + `charCounts` + 按章 loader + `HashMap` 缓存）；
+    分页时 `chapters.resolve(from, to)` 才解析对应章；目录 / 工具栏 / 书签 / 页脚只用 `titles` / `charCounts`。
+  - EPUB 仍整本解析（章节标题在 XHTML 里），loader 直接返回内存里的章节。
+
+P0-2 EPUB 图片尺寸只读文件头
+- Rust suye-core/src/epub.rs：`read_epub_image_head_from_path(path, href, max_bytes)`——rbook `copy_resource`
+  写进限长 writer（`HeadWriter`，写满即返回 Err 让解压停下，已写字节保留）；`lib.rs` 导出。
+- Kotlin LibraryStore.epubImageSize：先读 64KB 头用 `BitmapFactory.inJustDecodeBounds` 量宽高；
+  量不出（少见格式 / 头部异常）时退回整图，行为与旧实现一致。
+
+## 2. 测试
+
+- `scripts/build-rust.sh`（cargo test）：unittests 3 passed、epub_parse 6 passed、txt_parse 12 passed。
+  - txt_parse 新增：懒索引 vs 全量 `parse_txt` 在 sample / GBK / GB18030 / 硬换行缩进 / 前言 / 无标题 / CRLF 上
+    逐章 title、char_count、内容一致；空输入报 Empty；路径索引 + 单章读取 + 越界 Empty + 文件改写后重建。
+  - epub_parse 新增 `reads_image_head_from_path_capped_and_matches_full_bytes`：256 字节头 == 整图前 256 字节、
+    上限大于图片时 == 整图、资源不存在 → ResourceNotFound、空路径 → Empty。
+- Gradle 单测（BookProgressTest + ShelfProgressTest）：16/16（本次未改这两个测试，跑一遍确认未回归）。
+
+## 3. 设备回归（release 包，模拟器）
+
+| 项 | 结果 | 证据 |
+| --- | --- | --- |
+| sample.txt 逐字 | 6 页 `reader_page` 拼接去空白 948 字 == fixture 正文 948 字（`equal: True`）；页码 `1/3 · 21.8%` → `2/3 · 51.4%` → `3/3 · 57.0%` → `1/2 · 79.2%` → `2/2 · 89.6%` → `1/1 · 100.0%`，与 run-017 一致 | `sample-text/`（6 页 XML + result.txt） |
+| 10MB 大书冷开 | parse 44–47ms、first-page 206–216ms（5 次）；进度落在第 201 章 `5/42 · 53.5%`（`26-final-large-open`） | `26-final-large-open.png/.xml`；`benchmarks/run-014/raw/clean-large-after.txt` |
+| 10MB 大书重启恢复 | 强杀重启后 `1/40 · 0.3%` 第 2 章（与重启前一致；当时进度停在第 2 章第 1 页） | `16-large-after-restart.png/.xml` |
+| 10MB 大书翻页 | 下一页 ×2 → `2/40` → `3/40`，上一页 ×2 → `2/40` → `1/40` | 见 `13-large-open.xml` |
+| 工具栏 / 目录 / 搜索 | 工具栏 `toolbar_progress_text = 0.3%`；目录「共 372 章」、可见 `toc_item_1..10`；搜「180」只剩 `toc_item_179` | `17-large-toolbar`、`18-large-toc`、`19-large-toc-search` |
+| 设置面板 / 改字号重排 | 字号 22 → 24：`5/42 · 53.5%` → `5/49 · 53.5%`（窗口重排）；24 → 22：回到 `5/42 · 53.5%` | `20-large-settings`、`20b-large-settings-size-inc`、`21-large-after-size-inc`、`21-large-after-size-restore` |
+| 滑块跨章跳转 | 拖到约 53.5%：`第201章 大文件章节201`，`5/42 · 53.5%` | `22-large-after-slider` |
+| 书签 | 工具栏 `toolbar_bookmark_toggle` 添加 → 书签 Tab 显示「进度 53.5%」→ 翻一页后点书签条目回到 `5/42 · 53.5%` | `23-large-bookmarks-tab`、`25-large-after-bookmark-jump` |
+| 彩绘 EPUB 封面页（SVG `<image>`） | `reader_image` [375,510][704,1917] 与 run-019 完全一致；截图与 run-019 逐像素比较只差时钟区域（diff bbox (878,2325)-(942,2351)），图像像素一致 | `12-jiangmo-chapter1-first.png/.xml` |
+| 彩绘 EPUB 插图页 | `reader_image` [375,273][704,1772]，与 run-018/run-019 一致；插图正常显示 | `10-jiangmo-image-page.png/.xml` |
+| 导入 TXT（新索引路径） | 文件选择器导入 `single-chapter.txt` → Toast「已导入：single-chapter」；书架 5 本，标签「已读 0%」；打开 `1/4 · 26.4%` 有正文 | `14-shelf-after-import`、`15-single-chapter-open` |
+
+## 4. 首屏耗时分布（一次性插桩，已撤掉）
+
+最终包临时在 `paginateBatch` 里加 `SuyeBench: paginate` 打点（插桩构建，采完已还原，`git diff` 无该日志）：
+
+```
+click 31387298
+parse 31387298 45ms chapters=372
+paginate 199..202 resolve=1ms measure=118ms pages=126 total=171ms
+first-page 31387298 206ms
+```
+
+即 10MB 大书冷开 206ms = Rust 索引 45ms + 按需切片 1ms + Compose TextMeasurer 对窗口 3 章（126 页）分页 118ms
++ 首帧组合约 35ms。旧版同一时刻是：Rust 全量解析 125ms + Kotlin 全量转 `ReaderChapter`（372 章 / 5.8 万段 →
+`AnnotatedString`）+ 同样 118ms 分页 + 35ms 组合 = 351ms。剩余大头是窗口分页（不在 P0-1 范围）。
+
+## 5. 说明与遗留
+
+- 中途用过的中间包与最终包差异只在 `importBook` 的 TXT 分支：先 `parseTxtIndex(source.readBytes())`（会把整本读进
+  Java 堆），后改 `parseTxtIndexFromPath`。10–16 号截图来自中间包，17–26 号与 benchmarks/run-014 的 `*-after` 来自最终包；
+  阅读路径两者完全相同。
+- `TXT_CACHE` 只留最近一本：同时只缓存一本大书；返回书架时若其他旧书（`chapterCount=0`）触发 `readBookStats` 会换出当前书
+  （旧书回填是一次性的，新书导入时已写 `chapterCount`，不会再触发）。
+- `reader_image` 在 UI 树里的 bounds 宽度（329px）小于实际绘制宽度（约 984px）是 T28 之前就存在的现象
+  （run-018 / run-019 相同），本次未改。
+- 图片头读取：彩绘 302 张图全部在前 64KB 内能解析出宽高（JPEG SOF 最大偏移 158 字节）。

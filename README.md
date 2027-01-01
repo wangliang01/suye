@@ -76,7 +76,7 @@
 - **TXT**：自动识别 UTF-8 / UTF-16（含 BOM）/ GBK / GB18030；按「第X章 / 回 / 节 / 卷」切章；公版书固定宽度硬换行自动识别并合并续行。
 - **EPUB**：章节、粗体 / 斜体 / 下划线、ruby 注音（Compose 无原生 ruby，用上标降级）、插图；固定版式 EPUB 导入时明确提示不支持。
 - **大 EPUB 按需读取**：导入流式落盘，解析与插图都从磁盘按需读取，373MB 图集 EPUB（302 张彩绘）也不整本进内存；插图缓存按 32MB 上限淘汰。
-- **大书不卡**：10MB / 372 章，只分当前章 ± 1 章，不再后台分页全书；首屏 0.4–0.6s（debug 实测，release 待复测）。
+- **大书不卡**：10MB / 372 章，只分当前章 ± 1 章，不再后台分页全书；TXT 只建索引、按章懒解析（不再整本解析后整本传给 Kotlin），release 实测首屏 206–216ms（T28，未发版）。
 
 ## 架构
 
@@ -100,7 +100,7 @@
 
 TXT 与 EPUB 共用同一套页模型（文本块 / 插图块），所以分页、翻页、主题、进度逻辑只有一份。
 
-设计取舍记录在 [docs/adr/](docs/adr/)：EPUB 解析与渲染、翻页动画、大书分批分页、段首缩进与硬换行合并、连续跟手翻页、单手势覆盖翻页、双态顶栏与底部三段式工具栏、视窗懒分页、EPUB 流式按需读取。
+设计取舍记录在 [docs/adr/](docs/adr/)：EPUB 解析与渲染、翻页动画、大书分批分页、段首缩进与硬换行合并、连续跟手翻页、单手势覆盖翻页、双态顶栏与底部三段式工具栏、视窗懒分页、EPUB 流式按需读取、TXT 索引与懒解析 / 图片头量尺寸。
 
 ## 性能
 
@@ -121,9 +121,10 @@ release 构建，模拟器 `suye_api33`（Android 13 / x86_64 / 1080×2400 / swi
 - 翻页帧率同理：模拟器 Janky 历史波动 8%–29%，只作趋势参考，真机复测才算数。
 - 10MB 大书只分「当前章 ± 1 章」，不再为全书建页表，后台全书分页 6.9s 归零（[证据](verification/evidence/benchmarks/run-011/)）。
 - 373MB 彩绘 EPUB：导入流式落盘、解析/读图按路径直读、插图缓存 32MB 上限、SVG `<image>` 封面可解析（[证据](verification/evidence/reader/run-018/)、[run-019](verification/evidence/reader/run-019/)）。
+- **待发版（T28，未改 versionCode）**：10MB TXT 改走索引 + 按章懒解析、EPUB 图片尺寸只读 64KB 头后，同机 release A/B：`parse` 125→45ms、首屏 351→213ms（206–216ms）、Java 堆 16–24→8.0MB、PSS 97–100→87MB；sample / EPUB 持平；302 张图取尺寸 4.67→1.26ms/张（[证据](verification/evidence/benchmarks/run-014/)）。冷启动、翻页帧率、APK 体积待发版时统一复测。
 - v0.1.14 发布说明里的基准数字实为 debug 包采集（见 `run-012` 更正），已由本表（`run-013`，release 包复测）取代。
 
-原始数据与测量方法：[`verification/evidence/benchmarks/run-013/`](verification/evidence/benchmarks/run-013/)，历史数据见 `run-001` … `run-012`。
+原始数据与测量方法：[`verification/evidence/benchmarks/run-013/`](verification/evidence/benchmarks/run-013/)，历史数据见 `run-001` … `run-012`；T28 未发版 A/B 见 [`run-014`](verification/evidence/benchmarks/run-014/)。
 
 ## 下载
 

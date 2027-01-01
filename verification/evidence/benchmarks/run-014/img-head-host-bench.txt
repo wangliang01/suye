@@ -1,0 +1,4 @@
+images: 302
+full: 1.4115137s total (391430003 bytes, avg 4.67ms/img)
+head: 380.4296ms total (19791872 bytes, avg 1.26ms/img)
+speedup: 3.7x

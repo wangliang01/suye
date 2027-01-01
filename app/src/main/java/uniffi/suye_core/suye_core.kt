@@ -734,6 +734,14 @@ internal object IntegrityCheckingUniffiLib {
     internal fun ensureInitialized() = Unit
     external fun uniffi_suye_core_checksum_func_parse_txt(
     ): Int
+    external fun uniffi_suye_core_checksum_func_parse_txt_chapter(
+    ): Int
+    external fun uniffi_suye_core_checksum_func_parse_txt_chapter_from_path(
+    ): Int
+    external fun uniffi_suye_core_checksum_func_parse_txt_index(
+    ): Int
+    external fun uniffi_suye_core_checksum_func_parse_txt_index_from_path(
+    ): Int
     external fun uniffi_suye_core_checksum_func_parse_epub(
     ): Int
     external fun uniffi_suye_core_checksum_func_parse_epub_from_path(
@@ -741,6 +749,8 @@ internal object IntegrityCheckingUniffiLib {
     external fun uniffi_suye_core_checksum_func_read_epub_image(
     ): Int
     external fun uniffi_suye_core_checksum_func_read_epub_image_from_path(
+    ): Int
+    external fun uniffi_suye_core_checksum_func_read_epub_image_head_from_path(
     ): Int
     external fun ffi_suye_core_uniffi_contract_version(
     ): Int
@@ -760,6 +770,14 @@ internal object UniffiLib {
     internal fun ensureInitialized() = Unit
     external fun uniffi_suye_core_fn_func_parse_txt(`bytes`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
+    external fun uniffi_suye_core_fn_func_parse_txt_chapter(`normalized`: RustBuffer.ByValue,`title`: RustBuffer.ByValue,`start`: Long,`end`: Long,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_suye_core_fn_func_parse_txt_chapter_from_path(`path`: RustBuffer.ByValue,`index`: Int,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_suye_core_fn_func_parse_txt_index(`bytes`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_suye_core_fn_func_parse_txt_index_from_path(`path`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
     external fun uniffi_suye_core_fn_func_parse_epub(`bytes`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_suye_core_fn_func_parse_epub_from_path(`path`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
@@ -767,6 +785,8 @@ internal object UniffiLib {
     external fun uniffi_suye_core_fn_func_read_epub_image(`bytes`: RustBuffer.ByValue,`href`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_suye_core_fn_func_read_epub_image_from_path(`path`: RustBuffer.ByValue,`href`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_suye_core_fn_func_read_epub_image_head_from_path(`path`: RustBuffer.ByValue,`href`: RustBuffer.ByValue,`maxBytes`: Int,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun ffi_suye_core_rustbuffer_alloc(`size`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
@@ -890,6 +910,18 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_suye_core_checksum_func_parse_txt() and 0xFFFF) != 23358) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if ((lib.uniffi_suye_core_checksum_func_parse_txt_chapter() and 0xFFFF) != 6269) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_suye_core_checksum_func_parse_txt_chapter_from_path() and 0xFFFF) != 43419) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_suye_core_checksum_func_parse_txt_index() and 0xFFFF) != 47397) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_suye_core_checksum_func_parse_txt_index_from_path() and 0xFFFF) != 58538) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_suye_core_checksum_func_parse_epub() and 0xFFFF) != 45655) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -900,6 +932,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_suye_core_checksum_func_read_epub_image_from_path() and 0xFFFF) != 11636) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_suye_core_checksum_func_read_epub_image_head_from_path() and 0xFFFF) != 18687) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
 }
@@ -994,6 +1029,75 @@ object UniffiWithHandle
  * @suppress
  * */
 object NoHandle
+
+/**
+ * @suppress
+ */
+public object FfiConverterUInt: FfiConverter<UInt, Int> {
+    override fun lift(value: Int): UInt {
+        return value.toUInt()
+    }
+
+    override fun read(buf: ByteBuffer): UInt {
+        return lift(buf.getInt())
+    }
+
+    override fun lower(value: UInt): Int {
+        return value.toInt()
+    }
+
+    override fun allocationSize(value: UInt) = 4UL
+
+    override fun write(value: UInt, buf: ByteBuffer) {
+        buf.putInt(value.toInt())
+    }
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterInt: FfiConverter<Int, Int> {
+    override fun lift(value: Int): Int {
+        return value
+    }
+
+    override fun read(buf: ByteBuffer): Int {
+        return buf.getInt()
+    }
+
+    override fun lower(value: Int): Int {
+        return value
+    }
+
+    override fun allocationSize(value: Int) = 4UL
+
+    override fun write(value: Int, buf: ByteBuffer) {
+        buf.putInt(value)
+    }
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterULong: FfiConverter<ULong, Long> {
+    override fun lift(value: Long): ULong {
+        return value.toULong()
+    }
+
+    override fun read(buf: ByteBuffer): ULong {
+        return lift(buf.getLong())
+    }
+
+    override fun lower(value: ULong): Long {
+        return value.toLong()
+    }
+
+    override fun allocationSize(value: ULong) = 8UL
+
+    override fun write(value: ULong, buf: ByteBuffer) {
+        buf.putLong(value.toLong())
+    }
+}
 
 /**
  * @suppress
@@ -1299,6 +1403,99 @@ public object FfiConverterTypeParagraph: FfiConverterRustBuffer<Paragraph> {
 
 
 
+/**
+ * TXT 章节索引（T28 懒解析）：只记章节位置与正文字符数，不产出段落文本。
+ */
+data class TxtChapterIndex (
+    var `title`: kotlin.String
+    , 
+    /**
+     * 本章正文字符数（段落文本长度之和，与分页 startOffset 同口径）。
+     */
+    var `charCount`: kotlin.Int
+    , 
+    /**
+     * 本章在规范化文本里的字节范围（半开区间）。
+     */
+    var `start`: kotlin.ULong
+    , 
+    var `end`: kotlin.ULong
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeTxtChapterIndex: FfiConverterRustBuffer<TxtChapterIndex> {
+    override fun read(buf: ByteBuffer): TxtChapterIndex {
+        return TxtChapterIndex(
+            FfiConverterString.read(buf),
+            FfiConverterInt.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: TxtChapterIndex) = (
+            FfiConverterString.allocationSize(value.`title`) +
+            FfiConverterInt.allocationSize(value.`charCount`) +
+            FfiConverterULong.allocationSize(value.`start`) +
+            FfiConverterULong.allocationSize(value.`end`)
+    )
+
+    override fun write(value: TxtChapterIndex, buf: ByteBuffer) {
+            FfiConverterString.write(value.`title`, buf)
+            FfiConverterInt.write(value.`charCount`, buf)
+            FfiConverterULong.write(value.`start`, buf)
+            FfiConverterULong.write(value.`end`, buf)
+    }
+}
+
+
+
+/**
+ * TXT 全书索引：章节标题、正文字符数、字节范围。不含正文，跨 FFI 只有几 KB。
+ */
+data class TxtIndex (
+    var `chapters`: List<TxtChapterIndex>
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeTxtIndex: FfiConverterRustBuffer<TxtIndex> {
+    override fun read(buf: ByteBuffer): TxtIndex {
+        return TxtIndex(
+            FfiConverterSequenceTypeTxtChapterIndex.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: TxtIndex) = (
+            FfiConverterSequenceTypeTxtChapterIndex.allocationSize(value.`chapters`)
+    )
+
+    override fun write(value: TxtIndex, buf: ByteBuffer) {
+            FfiConverterSequenceTypeTxtChapterIndex.write(value.`chapters`, buf)
+    }
+}
+
+
+
 sealed class EpubBlock {
     
     /**
@@ -1420,6 +1617,12 @@ sealed class ParseException: kotlin.Exception() {
             get() = ""
     }
     
+    class Io(
+        ) : ParseException() {
+        override val message
+            get() = ""
+    }
+    
 
     
 
@@ -1443,6 +1646,7 @@ public object FfiConverterTypeParseError : FfiConverterRustBuffer<ParseException
             2 -> ParseException.InvalidEpub()
             3 -> ParseException.UnsupportedFixedLayout()
             4 -> ParseException.ResourceNotFound()
+            5 -> ParseException.Io()
             else -> throw RuntimeException("invalid error enum value, something is very wrong!!")
         }
     }
@@ -1465,6 +1669,10 @@ public object FfiConverterTypeParseError : FfiConverterRustBuffer<ParseException
                 // Add the size for the Int that specifies the variant plus the size needed for all fields
                 4UL
             )
+            is ParseException.Io -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+            )
         }
     }
 
@@ -1484,6 +1692,10 @@ public object FfiConverterTypeParseError : FfiConverterRustBuffer<ParseException
             }
             is ParseException.ResourceNotFound -> {
                 buf.putInt(4)
+                Unit
+            }
+            is ParseException.Io -> {
+                buf.putInt(5)
                 Unit
             }
         }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
@@ -1641,6 +1853,34 @@ public object FfiConverterSequenceTypeParagraph: FfiConverterRustBuffer<List<Par
 /**
  * @suppress
  */
+public object FfiConverterSequenceTypeTxtChapterIndex: FfiConverterRustBuffer<List<TxtChapterIndex>> {
+    override fun read(buf: ByteBuffer): List<TxtChapterIndex> {
+        val len = buf.getInt()
+        return List<TxtChapterIndex>(len) {
+            FfiConverterTypeTxtChapterIndex.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<TxtChapterIndex>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeTxtChapterIndex.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<TxtChapterIndex>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeTxtChapterIndex.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterSequenceTypeEpubBlock: FfiConverterRustBuffer<List<EpubBlock>> {
     override fun read(buf: ByteBuffer): List<EpubBlock> {
         val len = buf.getInt()
@@ -1679,6 +1919,71 @@ public object FfiConverterSequenceTypeEpubBlock: FfiConverterRustBuffer<List<Epu
     
         
         FfiConverterByteArray.lower(`bytes`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * 解析内存里的规范化文本与章节范围（测试与旧调用方用；每次调用都会重新判断版面模式）。
+         */
+    @Throws(ParseException::class) fun `parseTxtChapter`(`normalized`: kotlin.String, `title`: kotlin.String, `start`: kotlin.ULong, `end`: kotlin.ULong): Chapter {
+            return FfiConverterTypeChapter.lift(
+    uniffiRustCallWithError(ParseException) { _status ->
+    UniffiLib.uniffi_suye_core_fn_func_parse_txt_chapter(
+    
+        
+        FfiConverterString.lower(`normalized`),
+        FfiConverterString.lower(`title`),
+        FfiConverterULong.lower(`start`),
+        FfiConverterULong.lower(`end`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * 解析索引里的第 `index` 章（0 起）：缓存命中时只在规范化文本上切片，不读盘、不重新扫描全书。
+         */
+    @Throws(ParseException::class) fun `parseTxtChapterFromPath`(`path`: kotlin.String, `index`: kotlin.UInt): Chapter {
+            return FfiConverterTypeChapter.lift(
+    uniffiRustCallWithError(ParseException) { _status ->
+    UniffiLib.uniffi_suye_core_fn_func_parse_txt_chapter_from_path(
+    
+        
+        FfiConverterString.lower(`path`),
+        FfiConverterUInt.lower(`index`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * 只建索引（内存字节）：解码 + 规范化换行 + 章节扫描，不产出段落文本。
+         */
+    @Throws(ParseException::class) fun `parseTxtIndex`(`bytes`: kotlin.ByteArray): TxtIndex {
+            return FfiConverterTypeTxtIndex.lift(
+    uniffiRustCallWithError(ParseException) { _status ->
+    UniffiLib.uniffi_suye_core_fn_func_parse_txt_index(
+    
+        
+        FfiConverterByteArray.lower(`bytes`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * 基于文件路径建索引（T28）：只读一次源文件，解码与扫描结果留在进程内缓存里，
+         * 之后 `parse_txt_chapter_from_path` 按章切片解析、不再读盘。源文件变了（路径/大小/修改时间任一不同）会重建。
+         */
+    @Throws(ParseException::class) fun `parseTxtIndexFromPath`(`path`: kotlin.String): TxtIndex {
+            return FfiConverterTypeTxtIndex.lift(
+    uniffiRustCallWithError(ParseException) { _status ->
+    UniffiLib.uniffi_suye_core_fn_func_parse_txt_index_from_path(
+    
+        
+        FfiConverterString.lower(`path`),_status)
 }
     )
     }
@@ -1742,6 +2047,26 @@ public object FfiConverterSequenceTypeEpubBlock: FfiConverterRustBuffer<List<Epu
         
         FfiConverterString.lower(`path`),
         FfiConverterString.lower(`href`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * 只读 EPUB 内图片的前 `max_bytes` 字节（T28 P0-2）：排版只需要宽高，JPEG 的 SOF / PNG 的 IHDR
+         * 都在文件头几十字节内，Kotlin 用 `BitmapFactory.inJustDecodeBounds` 解这段就够，不必解压整张 1.5MB 的图。
+         * 用限长 writer：rbook 的 `copy_resource` 写满后返回 Err 中止，已写入的字节保留。
+         * 图片本身不超过 `max_bytes` 时返回完整字节。
+         */
+    @Throws(ParseException::class) fun `readEpubImageHeadFromPath`(`path`: kotlin.String, `href`: kotlin.String, `maxBytes`: kotlin.UInt): kotlin.ByteArray {
+            return FfiConverterByteArray.lift(
+    uniffiRustCallWithError(ParseException) { _status ->
+    UniffiLib.uniffi_suye_core_fn_func_read_epub_image_head_from_path(
+    
+        
+        FfiConverterString.lower(`path`),
+        FfiConverterString.lower(`href`),
+        FfiConverterUInt.lower(`maxBytes`),_status)
 }
     )
     }

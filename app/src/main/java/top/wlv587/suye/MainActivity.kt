@@ -462,6 +462,26 @@ private fun coverTitleSize(title: String, availableDp: Float): Float {
 private fun displayTitle(title: String): String =
     title.substringBefore("【").trim().ifEmpty { title }
 
+/**
+ * 懒加载的章节列表（T28）：只持有章节标题与正文字符数，正文按章解析并按需缓存。
+ * 阅读页/目录/工具栏只用标题与字符数（不触发解析），分页时才取章节正文。
+ * EPUB 在打开时已整本解析并转好（loader 直接返回内存里的章节），TXT 的 loader 走 Rust 进程内缓存切片。
+ */
+private class LazyChapters(
+    val titles: List<String>,
+    val charCounts: IntArray,
+    private val loader: (Int) -> ReaderChapter,
+) {
+    val size: Int get() = titles.size
+    val lastIndex: Int get() = titles.lastIndex
+    fun isEmpty(): Boolean = titles.isEmpty()
+    fun titleOrNull(index: Int): String? = titles.getOrNull(index)
+    private val cache = HashMap<Int, ReaderChapter>()
+    fun get(index: Int): ReaderChapter = cache.getOrPut(index) { loader(index) }
+    /** 取 [from, to) 这一段章节的正文（只解析这一段）。 */
+    fun resolve(from: Int, to: Int): List<ReaderChapter> = (from until to).map { get(it) }
+}
+
 private enum class ReaderPanel { NONE, TOOLBAR, SETTINGS, TOC }
 private enum class SettingsSubPage { MAIN, SPACING, CUSTOM_BG, MORE }
 private enum class MainBarTab { NONE, TOC, SETTINGS }
@@ -503,22 +523,31 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
     var turnTarget by remember { mutableIntStateOf(-1) } // 正在动画到的页；-1 表示空闲
     var animJob by remember { mutableStateOf<Job?>(null) }
     val imageCache = remember(book.id) { EpubImageCache() }
-    val chapters: List<ReaderChapter> = remember(book.id, format, settings.fontSizeSp) {
+    // T28 懒解析：TXT 只建索引（章节标题/正文字符数/字节范围），正文按章解析并按章缓存（Rust 进程内缓存
+    // 规范化全文，切片不读盘）；EPUB 仍整本解析（标题在 XHTML 里），同样走按章缓存。
+    // 打开书时只有锚点章 ± 1 章会被真正解析，10MB 大书不再在主线程解析 5.8 万个段落。
+    val chapters: LazyChapters = remember(book.id, format, settings.fontSizeSp) {
         val result = when (format) {
-            "epub" -> runCatching { store.readEpubBook(book.id) }.getOrNull()
-                ?.chapters
-                ?.map { it.toReaderChapter(rubyFontSizeSp = settings.fontSizeSp * 0.55f) }
-                ?: emptyList()
-            else -> runCatching { store.readChapters(book.id) }.getOrNull()
-                ?.map { it.toReaderChapter() }
-                ?: emptyList()
+            "epub" -> runCatching { store.readEpubBook(book.id) }.getOrNull()?.let { epub ->
+                val converted = epub.chapters.map { it.toReaderChapter(rubyFontSizeSp = settings.fontSizeSp * 0.55f) }
+                LazyChapters(
+                    titles = converted.map { it.title },
+                    charCounts = converted.map { it.charCount() }.toIntArray(),
+                ) { converted[it] }
+            } ?: LazyChapters(emptyList(), IntArray(0)) { error("empty") }
+            else -> runCatching { store.readTxtIndex(book.id) }.getOrNull()?.let { index ->
+                LazyChapters(
+                    titles = index.chapters.map { it.title },
+                    charCounts = index.chapters.map { it.charCount }.toIntArray(),
+                ) { store.readTxtChapter(book.id, it).toReaderChapter() }
+            } ?: LazyChapters(emptyList(), IntArray(0)) { error("empty") }
         }
         Log.i("SuyeBench", "parse ${book.id.take(8)} ${(System.nanoTime() - benchStart) / 1_000_000}ms chapters=${result.size}")
         result
     }
     // 旧版本导入的书没有章节总数：解析完成后补写 meta.json，返回书架后即可显示「N章/总章数章」。
     LaunchedEffect(book.id, chapters.size) {
-        if (chapters.isNotEmpty() && chapters.size != book.chapterCount) {
+        if (!chapters.isEmpty() && chapters.size != book.chapterCount) {
             store.updateChapterCount(book.id, chapters.size)
         }
     }
@@ -599,7 +628,7 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
             // 打开时同步分窗口（锚点章 + 前后邻章，最多 3 章）；翻到邻章 / 跳转时才平移窗口，
             // 旧窗口里仍在窗口内的章整章复用，最多补分 1 个新章（10MB 大书约 17ms/章）。
             fun paginateBatch(from: Int, to: Int): List<ReaderPage> = paginateChapters(
-                chapters = chapters.subList(from, to),
+                chapters = chapters.resolve(from, to),
                 measurer = measurer,
                 widthPx = widthPx,
                 heightPx = heightPx,
@@ -653,7 +682,7 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
                 }
             }
             // 全书进度口径（页尾百分比）：每章正文字符数 → 章起点前缀和；窗口内每页算一个 0..100 的百分比。
-            val chapterCharCounts = remember(chapters) { IntArray(chapters.size) { chapters[it].charCount() } }
+            val chapterCharCounts = remember(chapters) { chapters.charCounts }
             val chapterOffsets = remember(chapterCharCounts) { chapterOffsetsOf(chapterCharCounts) }
             val pagePercents = remember(pages, chapterOffsets, chapterCharCounts) {
                 val ends = pageEndOffsets(pages, chapterCharCounts)
@@ -847,7 +876,7 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
                                 pageNumber = chapterPageNumber(index + 1),
                                 pageCount = chapterPageCount(index + 1),
                                 bookPercent = pagePercents.getOrElse(index + 1) { 0f },
-                                chapterTitle = chapters.getOrNull(nextPage.chapterIndex)?.title ?: displayTitle(book.title),
+                                chapterTitle = chapters.titleOrNull(nextPage.chapterIndex) ?: displayTitle(book.title),
                                 book = book,
                                 store = store,
                                 bodyStyle = bodyStyle,
@@ -880,7 +909,7 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
                             pageNumber = chapterPageNumber(index),
                             pageCount = chapterPageCount(index),
                             bookPercent = pagePercents.getOrElse(index) { 0f },
-                            chapterTitle = chapters.getOrNull(page.chapterIndex)?.title ?: displayTitle(book.title),
+                            chapterTitle = chapters.titleOrNull(page.chapterIndex) ?: displayTitle(book.title),
                             book = book,
                             store = store,
                             bodyStyle = bodyStyle,
@@ -927,7 +956,7 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
                                 pageNumber = chapterPageNumber(index - 1),
                                 pageCount = chapterPageCount(index - 1),
                                 bookPercent = pagePercents.getOrElse(index - 1) { 0f },
-                                chapterTitle = chapters.getOrNull(prevPage.chapterIndex)?.title ?: displayTitle(book.title),
+                                chapterTitle = chapters.titleOrNull(prevPage.chapterIndex) ?: displayTitle(book.title),
                                 book = book,
                                 store = store,
                                 bodyStyle = bodyStyle,
@@ -1389,7 +1418,7 @@ private fun ReaderBottomMainBar(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ReaderToolbar(
-    chapters: List<ReaderChapter>,
+    chapters: LazyChapters,
     chapterOffsets: IntArray,
     currentChapter: Int,
     currentPercent: Float,
@@ -1412,7 +1441,7 @@ private fun ReaderToolbar(
     val curFraction = (currentPercent / 100f).coerceIn(0f, 1f)
     val activeFraction = draggingFraction ?: curFraction
     val previewChapter = if (canSeek) locateProgress(chapterOffsets, activeFraction).chapterIndex else currentChapter
-    val previewChapterTitle = chapters.getOrNull(previewChapter)?.title ?: ""
+    val previewChapterTitle = chapters.titleOrNull(previewChapter) ?: ""
     val percent = activeFraction * 100f
     val canPrevChapter = currentChapter > 0
     val canNextChapter = currentChapter >= 0 && currentChapter < chapters.lastIndex
@@ -2537,7 +2566,7 @@ private fun TypographyPreview(
 @Composable
 private fun TocPanel(
     book: BookMeta,
-    chapters: List<ReaderChapter>,
+    chapters: LazyChapters,
     currentChapter: Int,
     bookmarks: List<Bookmark>,
     isCurrentBookmarked: Boolean,
@@ -2567,8 +2596,8 @@ private fun TocPanel(
 
     val indexedChapters = remember(chapters, searchQuery, reversedOrder) {
         val q = searchQuery.trim()
-        val matched = chapters.withIndex().filter { (_, ch) ->
-            q.isEmpty() || ch.title.contains(q, ignoreCase = true)
+        val matched = chapters.titles.withIndex().filter { (_, title) ->
+            q.isEmpty() || title.contains(q, ignoreCase = true)
         }
         if (reversedOrder) matched.reversed() else matched
     }
@@ -2791,7 +2820,7 @@ private fun TocPanel(
             ) {
                 itemsIndexed(indexedChapters, key = { _, item -> item.index }) { _, entry ->
                     val originalIdx = entry.index
-                    val chapter = entry.value
+                    val chapterTitle = entry.value
                     val isCurrent = originalIdx == currentChapter
                     Column(
                         modifier = Modifier
@@ -2812,7 +2841,7 @@ private fun TocPanel(
                                 Spacer(Modifier.width(8.dp))
                             }
                             Text(
-                                text = chapter.title,
+                                text = chapterTitle,
                                 color = if (isCurrent) theme.accent else theme.ink,
                                 fontSize = 15.sp,
                                 fontWeight = if (isCurrent) FontWeight.Medium else FontWeight.Normal,
@@ -2889,7 +2918,7 @@ private fun TocPanel(
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = chapters.getOrNull(mark.chapterIndex)?.title ?: "",
+                                        text = chapters.titleOrNull(mark.chapterIndex) ?: "",
                                         color = theme.ink,
                                         fontSize = 15.sp,
                                         maxLines = 1,
