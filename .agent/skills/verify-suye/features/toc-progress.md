@@ -8,7 +8,7 @@
 - `toc-jump` 点目录条目跳到对应章节首页；T18 起当前章用暖琥珀小靶心图标 + 同色系强调文字（无厚卡片/无 4dp 竖条），未选中为墨色文本 + 0.5dp 细分割线。
 - `toc-search` 本地章名关键词搜索（`toc_search_input`，实时过滤 `chapter.title.contains(q, ignoreCase = true)`，`toc_search_clear` 清空，统计行显示 `匹配 N / 总数 章`）。
 - `toc-sort` 正序/倒序切换（`toc_sort_toggle`，`toc_item_<originalIndex>` 始终用原始章节索引，倒序与搜索结果也保持）。
-- `toc-tabs` 目录面板整合「目录」`toc_tab_chapters` /「书签」`toc_tab_bookmarks` 双 Tab + 缩略纸墨封面头区（书名 + `TXT/EPUB · 共 N 章` + 已读百分比）。
+- `toc-tabs` 目录面板整合「目录」`toc_tab_chapters` /「书签」`toc_tab_bookmarks` 双 Tab + 缩略纸墨封面头区（书名 + `共 N 章` + 已读百分比；T22 起不再显示 TXT/EPUB 格式标签）。
 - `progress-save` 翻页/跳章后进度保存到 SharedPreferences `reader_progress`（每本书 `bookId -> "chapterIndex:offset"`）。
 - `progress-resume` 杀进程重启后重新打开书，回到上次位置（按「章节 + 正文字符偏移」解析到重新分页后的最近一页）。
 
@@ -26,7 +26,7 @@ Preconditions:
 
 Stable handles: `toolbar_toc`（工具栏/底部主栏的目录按钮）、`toolbar_search`（顶栏搜索）、`toolbar_bookmarks`（顶栏书签列表）、`toc_panel`、`toc_search_input`、`toc_search_clear`、`toc_sort_toggle`、`toc_tab_chapters`、`toc_tab_bookmarks`、`toc_item_<originalIndex>`（文本为章节标题，如「第二章 午后」）、`reader_page_indicator`、`reader_heading`。T18 移除了 `toc_button` 与 `toc_close`。
 
-- **打开目录。** `tap-id reader_menu` → `tap-id toolbar_toc`（或顶栏 `toolbar_search` 打开并聚焦 `toc_search_input`，`toolbar_bookmarks` 打开书签 Tab）。期望：`toc_panel` 出现，顶部圆角抓手、搜索框、缩略封面 + 书名 + `TXT · 共 3 章` + 已读百分比、`toc_tab_chapters`/`toc_tab_bookmarks`、`toc_sort_toggle`「倒序」、`toc_item_0/1/2` 文本为「第一章 清晨」「第二章 午后」「第三章 夜晚」；当前章为暖琥珀靶心图标（`#B57C22`，夜间 `#D9A44B`）+ 同色文字，未选中墨色文字，行间 0.5dp 细分割线（`#D3CEBA`），`LazyListState.animateScrollToItem(currentChapter)` 自动把当前章滚到可见首位。
+- **打开目录。** `tap-id reader_menu` → `tap-id toolbar_toc`（或顶栏 `toolbar_search` 打开并聚焦 `toc_search_input`，`toolbar_bookmarks` 打开书签 Tab）。期望：`toc_panel` 出现，顶部圆角抓手、搜索框、缩略封面 + 书名 + `共 3 章`（无 TXT/EPUB 标签）+ 已读百分比、`toc_tab_chapters`/`toc_tab_bookmarks`、`toc_sort_toggle`「倒序」、`toc_item_0/1/2` 文本为「第一章 清晨」「第二章 午后」「第三章 夜晚」；当前章为暖琥珀靶心图标（`#B57C22`，夜间 `#D9A44B`）+ 同色文字，未选中墨色文字，行间 0.5dp 细分割线（`#D3CEBA`），`LazyListState.animateScrollToItem(currentChapter)` 自动把当前章滚到可见首位。
 - **搜索。** `tap-id toc_search_input` → `adb shell input text zzz`（adb shell `input text` 不支持中文）→ `toc_search_input='zzz'`、`匹配 0 / 3 章`、`toc_search_clear`；点 `toc_search_clear` 恢复 `共 3 章`。正例可用 `large-10mb.txt`（章节名含数字）：输入 `372` → `匹配 1 / 372 章`、`toc_item_371`。
 - **正/倒序。** `tap-id toc_sort_toggle` → 文案变「正序」，列表首项变 `toc_item_2`（第三章 夜晚）→ 再点恢复。
 - **大书目录自动定位（T16；T18 复核）。** 导入 `large-10mb.txt`（372 章 15,516 页）→ 打开 → `reader_menu` → 拖 `toolbar_slider` 到 60%（run-013：`9311/15516 · 60.0%`，第 225 章）→ `toolbar_toc`：UI 树里是 `toc_item_224..233`，`toc_item_0` 不在树中，当前章 `toc_item_224`（第225章）位于列表首位 `[53,916]`。证据 `verification/evidence/toc-progress/run-002/` 与 `verification/evidence/reader/run-013/35-toc-large-autoscroll.xml`。

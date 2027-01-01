@@ -1182,7 +1182,6 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
             ) {
                 TocPanel(
                     book = book,
-                    format = format,
                     chapters = chapters,
                     pages = pages,
                     pageIndex = index,
@@ -2508,7 +2507,6 @@ private fun TypographyPreview(
 @Composable
 private fun TocPanel(
     book: BookMeta,
-    format: String,
     chapters: List<ReaderChapter>,
     pages: List<ReaderPage>,
     pageIndex: Int,
@@ -2641,7 +2639,7 @@ private fun TocPanel(
 
         Spacer(Modifier.height(14.dp))
 
-        // 书籍头区：缩略封面 + 书名 + 本地格式与章数 + 阅读进度
+        // 书籍头区：缩略封面 + 书名 + 章数 + 阅读进度（T22 去掉文件格式标签：读者不关心 TXT/EPUB）
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -2665,7 +2663,7 @@ private fun TocPanel(
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "${format.uppercase()} · 共 ${chapters.size} 章",
+                    text = "共 ${chapters.size} 章",
                     color = theme.muted,
                     fontSize = 12.sp,
                 )

@@ -1,0 +1,40 @@
+# toc-progress / run-003 — 目录面板书头去掉 TXT/EPUB 格式标签（T22）
+
+日期：2027-01-01
+构建：debug（./gradlew :app:assembleDebug，versionName 0.1.12 + 本任务改动；未发布）
+设备：emulator-5554（suye_api33，1080×2400，420dpi）
+
+## 背景
+
+用户 2027-01-01 反馈（截图）：目录面板书籍头区仍在显示文件格式，读者不关心 TXT/EPUB，没有必要。
+书架已在 T20 去掉格式标签，目录面板漏了。
+
+## 改动
+
+- `MainActivity.kt` 的 `TocPanel`：删除 `format: String` 参数，书头副文案 `"${format.uppercase()} · 共 ${chapters.size} 章"` → `"共 ${chapters.size} 章"`。
+- 调用点同步去掉 `format = format` 实参；`ReaderScreen` 里的 `val format = remember(book.id) { store.bookFormat(book.id) }` 保留，它仍用于 TXT/EPUB 解析分派。
+- 无业务逻辑/解析/存储改动。
+
+## 验证（debug）
+
+01-toc-no-format.png/.xml（sample.txt，3 章，读到 16.7%）
+  书头文本：`sample` / `共 3 章` / `已读 16.7%`
+  全部 text 值：sample, sample, 共 3 章, 已读 16.7%, 目录, 书签, 共 3 章, 倒序, 第一章 清晨, 第二章 午后, 第三章 夜晚, 目录, 夜间, 设置
+  以 TXT/EPUB 开头的节点：[] （无格式标签）
+02-toc-bookmarks-tab.png/.xml —— 书签 Tab 切换正常，书头同样无格式标签
+03-toc-epub-no-format.png/.xml（素页样例 EPUB，2 章，读到 50.0%）
+  书头文本：`素页样例 EPUB` / `共 2 章` / `已读 50.0%`；格式标签 []
+  EPUB 书同样生效（旧文案会是 `EPUB · 共 2 章`）。
+
+## 备注
+
+- 底部的「共 3 章」是目录列表工具栏的统计（`共 N 章` / 搜索时 `匹配 K / N 章`），与书头章数不是重复错误：一个是书籍信息，一个是当前 Tab 的列表统计；T18 骨架如此，本次未动。
+- 「素页样例 EPUB」书名本身含 EPUB 字样（OPF dc:title），不能当作格式标签误判。
+
+## 跳章与回归
+
+04-jump-chapter2.png —— 在素页样例 EPUB 的目录里点「第二章 夜读」，阅读页 `reader_header_title` = `第二章 夜读`，
+书头变 `已读 100.0%`：目录点击→跳章链路正常（删 `format` 参数未影响）。
+05-search-night.xml —— 再次打开目录时单张截图：书头 `素页样例 EPUB / 共 2 章 / 已读 100.0%`，目录列表两章均在，
+格式标签 []。中文搜索词未能注入（`adb shell input text 夜` 报 NullPointerException，adb 不支持中文 IME 输入），
+搜索过滤本身上次已验证（toc-progress/run-002，372 章大书 `372→匹配 1/372`），本次未改搜索代码。
