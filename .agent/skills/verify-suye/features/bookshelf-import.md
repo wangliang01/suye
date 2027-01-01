@@ -6,7 +6,7 @@
 
 - `shelf-empty` 空书架显示空态文案「书架空空如也」和提示「导入一本 TXT 或 EPUB 开始阅读」，上方有线描书页图标，副标题为「书架」。
 - `shelf-import-entry` 点右上角墨色「导入」按钮（resource-id `import_fab`）打开系统文件选择器。
-- `shelf-import` 导入本地 TXT / EPUB 文件：解析成功后出现在书架（TXT 已实现 T1；EPUB 已实现 T7）。按文件名扩展名分派：`.epub` 走 EPUB 解析（书名取 OPF 元数据 `dc:title`，为空才退回文件名），其余走 TXT（书名 = 文件名去扩展名）。导入时把解析出的章节总数写入 `meta.json` 的 `chapterCount`。
+- `shelf-import` 导入本地 TXT / EPUB 文件：解析成功后出现在书架（TXT 已实现 T1；EPUB 已实现 T7）。按文件名扩展名分派：`.epub` 走 EPUB 解析（书名取 OPF 元数据 `dc:title`，为空才退回文件名），其余走 TXT（书名 = 文件名去扩展名）。导入时把解析出的章节总数写入 `meta.json` 的 `chapterCount`。T26 起导入是流式落盘（`copyTo` 到 `filesDir/library/<id>/source.bin`，不整包读进 Java 堆），EPUB 解析/读图都按 `source.bin` 路径直读——373MB 的《降魔修心：彩绘西游记》可正常导入（见 `reader.md` T26）。
 - `shelf-import-reject` 解析失败时 Toast 报错且不入库：固定版式 EPUB → 「导入失败：不支持固定版式 EPUB」；损坏/非法 EPUB → 「导入失败：EPUB 文件无效或已损坏」；空文件 → 「导入失败：文件为空」。
 - `shelf-list` 3 列封面网格（`GridCells.Fixed(3)`，列距 12dp / 行距 20dp / 左右边距 20dp，封面圆角 4dp）：`book_list` 下每项 `book_item_<uuid>` 含封面、书名（≤ 2 行省略）与进度 `N章/M章` 或 `已读 X%`；**不再显示 TXT/EPUB 格式标签**（T20）。整卡可点，底部进度文案即继续阅读入口。
 - `shelf-progress` 分流规则见 `library/ShelfProgress.kt` 的 `shelfProgressLabel(chapterCount, totalChars, progress)`（T20d）：

@@ -83,7 +83,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -503,7 +502,7 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
     var offset by remember { mutableFloatStateOf(0f) }
     var turnTarget by remember { mutableIntStateOf(-1) } // 正在动画到的页；-1 表示空闲
     var animJob by remember { mutableStateOf<Job?>(null) }
-    val imageCache = remember(book.id) { mutableStateMapOf<String, ImageBitmap>() }
+    val imageCache = remember(book.id) { EpubImageCache() }
     val chapters: List<ReaderChapter> = remember(book.id, format, settings.fontSizeSp) {
         val result = when (format) {
             "epub" -> runCatching { store.readEpubBook(book.id) }.getOrNull()
@@ -3108,7 +3107,7 @@ private fun PageSurface(
     theme: ReaderTheme,
     paperColor: Color,
     bambooTexture: Boolean,
-    imageCache: SnapshotStateMap<String, ImageBitmap>,
+    imageCache: EpubImageCache,
     sideInset: Dp,
     contentTop: Dp,
     contentBottom: Dp,
@@ -3231,7 +3230,7 @@ private fun PageContent(
     paragraphGap: Dp,
     theme: ReaderTheme,
     paperColor: Color,
-    imageCache: SnapshotStateMap<String, ImageBitmap>,
+    imageCache: EpubImageCache,
     modifier: Modifier = Modifier,
 ) {
     // 透明于纸面纹理，但仍靠外层 PageSurface 的不透明 paperColor 遮住下层页；纯文字不重叠。
@@ -3294,6 +3293,31 @@ private fun PageItem.Text.justifiedText(): AnnotatedString {
     return builder.toAnnotatedString()
 }
 
+/**
+ * EPUB 插图内存缓存：按解码后总字节上限（默认 32MB）淘汰最久未用的位图。
+ * 彩绘大书单张 1080×1644 插图解码后约 6.8MB，整本 302 张若无限缓存会累积到 GB 级、翻几十页就吃光内存。
+ */
+private class EpubImageCache(private val maxBytes: Int = 32 * 1024 * 1024) {
+    private val bitmaps = mutableStateMapOf<String, ImageBitmap>()
+    private val order = ArrayDeque<String>()
+
+    operator fun get(src: String): ImageBitmap? = bitmaps[src]?.also {
+        order.remove(src)
+        order.addLast(src)
+    }
+
+    fun put(src: String, bitmap: ImageBitmap) {
+        bitmaps[src] = bitmap
+        order.remove(src)
+        order.addLast(src)
+        var total = order.sumOf { bitmaps[it]?.let { b -> b.width.toLong() * b.height * 4 } ?: 0L }
+        while (total > maxBytes && order.size > 1) {
+            val oldest = order.removeFirst()
+            total -= bitmaps.remove(oldest)?.let { b -> b.width.toLong() * b.height * 4 } ?: 0L
+        }
+    }
+}
+
 /** EPUB 插图：按排版算好的显示尺寸渲染；解码走 IO 线程并按 src 缓存位图。 */
 @Composable
 private fun EpubImage(
@@ -3305,7 +3329,7 @@ private fun EpubImage(
     heightPx: Int,
     background: Color,
     contentColor: Color,
-    cache: SnapshotStateMap<String, ImageBitmap>,
+    cache: EpubImageCache,
     modifier: Modifier = Modifier,
 ) {
     val density = LocalDensity.current
@@ -3337,7 +3361,7 @@ private fun EpubImage(
             LaunchedEffect(src) {
                 val data = withContext(Dispatchers.IO) { store.readEpubImage(book.id, src) }
                 val bmp = data?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }?.asImageBitmap()
-                if (bmp != null) cache[src] = bmp
+                if (bmp != null) cache.put(src, bmp)
             }
         }
     }

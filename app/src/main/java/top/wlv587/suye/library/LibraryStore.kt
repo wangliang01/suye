@@ -9,9 +9,9 @@ import top.wlv587.suye.reader.charCount
 import uniffi.suye_core.Chapter
 import uniffi.suye_core.EpubBook
 import uniffi.suye_core.ParseException
-import uniffi.suye_core.parseEpub
+import uniffi.suye_core.parseEpubFromPath
 import uniffi.suye_core.parseTxt
-import uniffi.suye_core.readEpubImage
+import uniffi.suye_core.readEpubImageFromPath
 import java.io.File
 import java.util.UUID
 
@@ -52,43 +52,50 @@ class LibraryStore(private val context: Context) {
     /** 按扩展名分派：`.epub` → EPUB（Rust 解析），其余 → TXT。解析失败抛异常，导入中止。 */
     fun importBook(uri: Uri): BookMeta {
         val fileName = displayName(uri) ?: "book"
-        val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-            ?: throw IllegalStateException("无法读取文件")
         val isEpub = fileName.endsWith(".epub", ignoreCase = true)
-        val title: String
-        val format: String
-        val chapterCount: Int
-        if (isEpub) {
-            val book = try {
-                parseEpub(bytes)
-            } catch (e: ParseException) {
-                throw IllegalStateException(epubErrorMessage(e))
-            }
-            val fallback = fileName.substringBeforeLast('.').ifBlank { "未命名" }
-            title = book.title.ifBlank { fallback }
-            format = "epub"
-            chapterCount = book.chapters.size
-        } else {
-            val chapters = try {
-                parseTxt(bytes)
-            } catch (e: ParseException) {
-                throw IllegalStateException("TXT 解析失败：${e.message ?: "文件为空或无效"}")
-            }
-            title = fileName.substringBeforeLast('.').ifBlank { "未命名" }
-            format = "txt"
-            chapterCount = chapters.size
-        }
         val id = UUID.randomUUID().toString()
         val dir = File(root, id).apply { mkdirs() }
-        File(dir, "source.bin").writeBytes(bytes)
-        val meta = JSONObject()
-            .put("id", id)
-            .put("title", title)
-            .put("fileName", fileName)
-            .put("format", format)
-            .put("chapterCount", chapterCount)
-        File(dir, "meta.json").writeText(meta.toString())
-        return BookMeta(id, title, fileName, format, chapterCount)
+        val source = File(dir, "source.bin")
+        try {
+            // 流式落盘（8KB 缓冲），避免 readBytes() 把几百 MB 的 EPUB 整包读进 Java 堆导致 OOM。
+            context.contentResolver.openInputStream(uri)?.use { input ->
+                source.outputStream().use { output -> input.copyTo(output) }
+            } ?: throw IllegalStateException("无法读取文件")
+            val title: String
+            val format: String
+            val chapterCount: Int
+            if (isEpub) {
+                val book = try {
+                    parseEpubFromPath(source.absolutePath)
+                } catch (e: ParseException) {
+                    throw IllegalStateException(epubErrorMessage(e))
+                }
+                val fallback = fileName.substringBeforeLast('.').ifBlank { "未命名" }
+                title = book.title.ifBlank { fallback }
+                format = "epub"
+                chapterCount = book.chapters.size
+            } else {
+                val chapters = try {
+                    parseTxt(source.readBytes())
+                } catch (e: ParseException) {
+                    throw IllegalStateException("TXT 解析失败：${e.message ?: "文件为空或无效"}")
+                }
+                title = fileName.substringBeforeLast('.').ifBlank { "未命名" }
+                format = "txt"
+                chapterCount = chapters.size
+            }
+            val meta = JSONObject()
+                .put("id", id)
+                .put("title", title)
+                .put("fileName", fileName)
+                .put("format", format)
+                .put("chapterCount", chapterCount)
+            File(dir, "meta.json").writeText(meta.toString())
+            return BookMeta(id, title, fileName, format, chapterCount)
+        } catch (e: Throwable) {
+            dir.deleteRecursively()
+            throw e
+        }
     }
 
     /** 旧版本导入的书没有 chapterCount：打开后把解析出的章节数补写回 meta.json。 */
@@ -107,35 +114,31 @@ class LibraryStore(private val context: Context) {
         JSONObject(File(File(root, bookId), "meta.json").readText()).getString("format")
     }.getOrDefault("txt")
 
-    fun readChapters(bookId: String): List<Chapter> {
-        val bytes = File(File(root, bookId), "source.bin").readBytes()
-        return parseTxt(bytes)
-    }
+    private fun sourceFile(bookId: String): File = File(File(root, bookId), "source.bin")
 
-    fun readEpubBook(bookId: String): EpubBook {
-        val bytes = File(File(root, bookId), "source.bin").readBytes()
-        return parseEpub(bytes)
-    }
+    fun readChapters(bookId: String): List<Chapter> = parseTxt(sourceFile(bookId).readBytes())
+
+    /** 基于文件路径解析 EPUB：只读 zip 目录与章节 XHTML，大图不整包读入内存。 */
+    fun readEpubBook(bookId: String): EpubBook = parseEpubFromPath(sourceFile(bookId).absolutePath)
 
     /**
      * 只读统计：全书章节数 + 首章正文字符数（与阅读页分页 startOffset 同口径），不写 meta.json。
      * 书架给「无章节结构（单章/未切章）」的书算百分比、以及识别旧书的章节数时用；解析失败返回 null。
      */
     fun readBookStats(bookId: String): BookStats? = runCatching {
-        val bytes = File(File(root, bookId), "source.bin").readBytes()
+        val source = sourceFile(bookId)
         if (bookFormat(bookId) == "epub") {
-            val chapters = parseEpub(bytes).chapters
+            val chapters = parseEpubFromPath(source.absolutePath).chapters
             BookStats(chapters.size, chapters.firstOrNull()?.charCount() ?: 0)
         } else {
-            val chapters = parseTxt(bytes)
+            val chapters = parseTxt(source.readBytes())
             BookStats(chapters.size, chapters.firstOrNull()?.charCount() ?: 0)
         }
     }.getOrNull()
 
-    /** 读取 EPUB 内的图片字节（href 为 parseEpub 输出的 src）。 */
+    /** 读取 EPUB 内的图片字节（href 为 parseEpub 输出的 src）。按路径按需解压单张，不整包读入内存。 */
     fun readEpubImage(bookId: String, href: String): ByteArray? = runCatching {
-        val bytes = File(File(root, bookId), "source.bin").readBytes()
-        readEpubImage(bytes, href)
+        readEpubImageFromPath(sourceFile(bookId).absolutePath, href)
     }.getOrNull()
 
     /** 图片原始像素尺寸（不解码整图），用于排版等比缩放。 */

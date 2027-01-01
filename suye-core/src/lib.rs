@@ -2,7 +2,10 @@ uniffi::setup_scaffolding!();
 
 mod epub;
 
-pub use epub::{parse_epub, read_epub_image, EpubBlock, EpubBook, EpubChapter, InlineRun};
+pub use epub::{
+    parse_epub, parse_epub_from_path, read_epub_image, read_epub_image_from_path, EpubBlock,
+    EpubBook, EpubChapter, InlineRun,
+};
 
 #[derive(Debug, uniffi::Record)]
 pub struct Paragraph {

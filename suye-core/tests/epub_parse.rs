@@ -1,4 +1,7 @@
-use suye_core::{parse_epub, read_epub_image, EpubBlock, InlineRun, ParseError};
+use suye_core::{
+    parse_epub, parse_epub_from_path, read_epub_image, read_epub_image_from_path, EpubBlock,
+    InlineRun, ParseError,
+};
 
 const SAMPLE: &[u8] = include_bytes!("../../verification/fixtures/sample.epub");
 const FIXED_LAYOUT: &[u8] = include_bytes!("../../verification/fixtures/fixed-layout.epub");
@@ -109,4 +112,30 @@ fn rejects_empty_and_invalid_epub() {
         parse_epub(b"not an epub".to_vec()),
         Err(ParseError::InvalidEpub)
     ));
+    assert!(matches!(
+        parse_epub_from_path(String::new()),
+        Err(ParseError::Empty)
+    ));
+    assert!(matches!(
+        parse_epub_from_path("non-existent-path.epub".to_string()),
+        Err(ParseError::InvalidEpub)
+    ));
+}
+
+#[test]
+fn parses_epub_from_file_path() {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../verification/fixtures/sample.epub");
+    let book = parse_epub_from_path(path.to_string()).unwrap();
+    assert_eq!(book.title, "素页样例 EPUB");
+    assert_eq!(book.chapters.len(), 2);
+    let src = book.chapters[0]
+        .blocks
+        .iter()
+        .find_map(|b| match b {
+            EpubBlock::Image { src, .. } => Some(src.clone()),
+            _ => None,
+        })
+        .unwrap();
+    let bytes = read_epub_image_from_path(path.to_string(), src).unwrap();
+    assert!(bytes.starts_with(b"\x89PNG"));
 }

@@ -1,0 +1,109 @@
+# run-018 — 大 EPUB 流式按需读取（T26）+ 插图缓存上限
+
+日期：2027-01-01  设备：emulator-5554（AVD suye_api33，1080×2400，420dpi，x86_64，swiftshader）
+构建：debug（`./gradlew :app:assembleDebug`，含 T25 + T26 未发版改动）
+
+## 问题
+
+- T25 实测：373MB 的《降魔修心：彩绘西游记》（jiangmo.epub，612 entries，302 张 JPEG 共 373.30MB）
+  在 `LibraryStore.importBook` 的 `readBytes()` 处 OOM：
+  `Failed to allocate a 390899383 byte allocation ... growth limit 201326592`（超出模拟器 192MB heap growth limit）。
+- 根因：导入把整本 EPUB 读进 Java 堆（`parseEpub(bytes: Vec<u8>)` 再拷贝一份到 Rust），
+  读图 `readEpubImage(bytes, href)` 又要整包传入 → 与「懒分页」无关，是导入/存储层的整包读写瓶颈。
+
+## 改法
+
+1. Rust `suye-core/src/epub.rs`：新增 `parse_epub_from_path(path)` / `read_epub_image_from_path(path, href)`，
+   经 `rbook::Epub::open(path)` 打开磁盘文件（zip 目录 + 需要的 entry 按需解压），不整包读入内存；
+   原 `parse_epub` / `read_epub_image` 保留（仍被单测与生成绑定使用），两者去掉多余的 `bytes.clone()`，主体抽到 `parse_epub_instance(&Epub)`。
+2. `LibraryStore.importBook`：`contentResolver.openInputStream(uri).copyTo(output)` 流式落盘到 `filesDir/library/<id>/source.bin`
+   （8KB 缓冲），EPUB 解析改走 `parseEpubFromPath(source.absolutePath)`。
+   `readEpubBook` / `readBookStats` / `readEpubImage` 全部改走 `*FromPath`；TXT 仍走 `readBytes()`（10MB 级，不变）。
+3. `MainActivity.kt`：`imageCache` 由无上限 `mutableStateMapOf<String, ImageBitmap>()` 改为 `EpubImageCache`：
+   解码后总字节上限 32MB（`width * height * 4` 估算），`ArrayDeque` 记访问顺序，`get` 命中移到队尾（LRU），
+   `put` 超限时从队头淘汰最旧位图（至少保留 1 张）；底层仍是 `mutableStateMapOf`，Compose 可观察。
+4. 测试：`suye-core/tests/epub_parse.rs` 新增 `parses_epub_from_file_path`（路径解析 sample.epub + 路径读图校验 PNG 头），
+   `rejects_empty_and_invalid_epub` 补 空路径 → Empty、不存在路径 → InvalidEpub。
+   结果：unittests 2 passed；epub_parse 5 passed；txt_parse 9 passed（`scripts/build-rust.sh`）。
+
+## 验证（按时间顺序，数值来自本次模拟器实测）
+
+### A. 导入 + 打开 373MB《降魔修心：彩绘西游记》（流式改动后、缓存上限前）
+
+- 导入：`py build/import_helper.py jiangmo.epub` → Toast 已导入；书架出现「降魔修心：彩绘西游记 0章/304章」；
+  `source.bin` 390,899,371 bytes；logcat `OutOfMemory` 0 次；导入后 Java Heap 7,076KB / TOTAL PSS 86,821KB。
+- 打开：`click → parse 44ms chapters=304 → first-page 218ms`；首屏 `1/1 · 0.0%`「第1节」（XML `01-jiangmo-open.xml`）。
+  注：cover_page.xhtml 是 `<svg><image ...>`，解析器只认 `<img>`，此页空白——既有解析限制，非本次回归。
+- 翻页：`1/4 · 0.3%` → `4/4 · 0.8%` → 灵根孕育 `1/2 · 1.1%`（img=1）→ 巧慧明思 `1/3 · 1.4%` → `3/3 · 1.4%` img=1
+  水帘洞彩绘正常显示（`02-jiangmo-image-page.png/.xml`，`reader_image` [375,273][704,1773]）。
+- 工具栏滑块点 (532,2125) → `49.0%` 鱼篮救难 `1/3 · 49.0%`（`03-jiangmo-toolbar-seek.xml`、`04-jiangmo-seek-page.png/.xml`）
+  → `3/3 · 49.0%` img=1（`05-jiangmo-mid-image.png/.xml`）→ 白鼋渡河 `1/3 · 49.3%`。
+- 强杀重启：书架 `149章/304章`；重开 `parse 78ms chapters=304 → first-page 185ms`，恢复 `3/3 · 49.0%` 鱼篮救难 img=1（`06-jiangmo-reopen.xml`）。
+- 插图页内存（`meminfo-jiangmo-image-page.txt`）：Java Heap 12,652KB / Native 34,172KB / TOTAL PSS 124,207KB。
+- 无 OOM / FATAL；gfxinfo 267 帧 41 janky 15.36%。
+
+### B. 回归（同一 debug 包，流式改动后）
+
+- sample.epub 导入 → 「已导入：素页样例 EPUB」→ 打开 `parse 1ms chapters=2 → first-page 60ms`，
+  `1/1 · 69.1%` 第一章 晨光，加粗/斜体/下划线/ruby/插图全部正常（`07-sample-epub-p1.png/.xml`）
+  → next → `1/1 · 100.0%` 第二章 夜读（`08-sample-epub-p2.xml`）→ 返回书架 `2章/2章`。
+- fixed-layout.epub 导入 → Toast「导入失败：不支持固定版式 EPUB」；书架仍 5 本、library 目录数仍 5（失败清理 ✓）。
+- single-chapter.txt 导入 → 「已导入：single-chapter」`已读 0%` → 打开 `parse 1ms chapters=1 → first-page 82ms`，`1/4 · 26.4%` 正文（`09-single-chapter-open.xml`）。
+- 《我就是你啊》打开 `parse 31ms chapters=68 → first-page 95ms`，`1/3 · 0.8%` 序言（`09-wojiushini-open.xml`）。
+- sample.txt `parse 1ms → 47ms`，`1/3 · 21.8%` 第一章 清晨（4 段，`10-sample-txt-open.xml`）。
+- large-10mb.txt `parse 212ms → 428ms`，`35/42 · 49.1%` 第184章（`11-large-txt-open.xml`）。
+
+### C. 新发现：无上限 imageCache 导致内存随翻页线性上涨（缓存上限前）
+
+- 从 49% 连续 `tap-id reader_next` 40 次（约看 13 张图），每 10 次采 meminfo（原始记录见 `meminfo-jiangmo-40flips-before.txt`）：
+
+| 位置 | TOTAL PSS (KB) | TOTAL RSS (KB) |
+|---|---:|---:|
+| 起点（鱼篮救难 3/3 · 49.0% img=1，重开后） | 156,460 | — |
+| flip 10（诸神难伏 1/3 · 50.3%） | 156,991 | — |
+| flip 20（难求泉水 2/3 · 51.4%） | 188,190 | — |
+| flip 30（定计脱困 3/3 · 52.3% img=1） | 207,986 | — |
+| flip 40（神狂诛寇 3/3 · 53.6% img=1） | 237,473 | 318,952 |
+
+- 根因：`imageCache` 无上限，每张 1080×1644 插图解码约 6.8MB，像素在 native（Java Heap 不涨），
+  PSS 每张 +~6.8MB；40 页 +81MB 与 13 张 × 6.8MB 吻合。302 张全看 ≈ 2GB，必然 OOM。
+
+### D. 修复后：EpubImageCache 32MB LRU
+
+- 同一 debug 包换上 `EpubImageCache` 后重装（`suye-verify.sh install`），书架 6 本保留，强杀冷启后打开降魔修心
+  → 恢复 `诸神被难 3/3 · 63.1%` img=1（插图正常，`12-jiangmo-image-after-cache.png/.xml`，`reader_image` [375,273][704,1772]），
+  Java Heap 19,832KB / Native 30,932KB / TOTAL PSS 123,696KB。
+- 从该页继续 `reader_next` 80 次，每 10 次采 meminfo（`meminfo-jiangmo-40flips-after.txt`）：
+
+| 位置 | 所在章节/页 | img | TOTAL PSS (KB) | TOTAL RSS (KB) |
+|---|---|---:|---:|---:|
+| baseline | 神狂诛寇 3/3 · 53.6% | 0 | 112,645 | 192,704 |
+| flip 10 | 二心搅乱 1/3 · 54.9% | 0 | 147,677 | 228,532 |
+| flip 20 | 一调宝扇 3/3 · 55.9% | 1 | 165,027 | 246,436 |
+| flip 30 | 二调宝扇 1/3 · 57.2% | 0 | 159,340 | 241,048 |
+| flip 40 | 饿虎袭獐 1/2 · 58.2% | 0 | 168,531 | 250,560 |
+| flip 50 | 众僧含冤 3/3 · 59.2% | 1 | 161,084 | 243,332 |
+| flip 60 | 群圣诛邪 1/3 · 60.5% | 0 | 164,133 | 246,644 |
+| flip 70 | 棘林吟咏 2/3 · 61.5% | 0 | 173,563 | 256,180 |
+| flip 80 | 铙困大圣 1/3 · 62.8% | 0 | 166,110 | 248,820 |
+
+- 对比修复前 flip 10→40：156,991 → 188,190 → 207,986 → 237,473（单调 +80MB）；
+  修复后 flip 10→80 稳定在 ~147–174MB 区间波动（上限由 32MB 缓存 + 解码瞬时占用决定），不再单调上涨。
+- 全程无 OutOfMemory / FATAL EXCEPTION；logcat `SuyeBench`（`logcat-bench-after-cache.txt`）：
+  本次两次打开 `parse 17ms/first-page 66ms`（同进程）与 `parse 49ms/first-page 202ms`（强杀后冷启）。
+- 插图页仍正常（`12-...png` 为 32MB LRU 生效后、翻 80 页前的插图页）。
+
+### E. 重装/冷启后回归（缓存上限版）
+
+- `suye-verify.sh launch` → 书架 6 本：large-10mb `184章/372章`、sample `1章/3章`、single-chapter `已读 0%`、
+  我就是你啊 `5章/68章`、素页样例 EPUB `1章/2章`、降魔修心 `193章/304章`。
+- sample.epub 打开 → `第二章 夜读 1/1 · 100.0%` → `reader_prev` → `第一章 晨光 1/1 · 69.1%` img=1，
+  加粗/斜体/下划线/ruby/插图正常（`13-sample-epub-after-cache.png`）。
+- sample.txt 打开 → `第一章 清晨 1/3 · 21.8%`（`14-sample-txt-after-cache.xml`）。
+- large-10mb 打开 → `第184章 大文件章节184 35/42 · 49.1%`，`parse 236ms → first-page 405ms`（`15-large-10mb-after-cache.xml`）。
+
+## 已知限制 / 未做
+
+- jiangmo 的 cover_page.xhtml 是 SVG `<image>`（非 `<img>`），解析器未识别 → 首页为空「第1节」。既有解析限制，本次未动。
+- 缓存按 32MB 上限估算（`width * height * 4`），未按屏幕显示尺寸降采样解码（1080 宽插图仍全尺寸解码）；对 373MB 书已足够。
+- 本次为 debug 包实测，release 基准未重跑。

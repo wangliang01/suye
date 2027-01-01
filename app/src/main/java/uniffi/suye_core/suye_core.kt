@@ -736,7 +736,11 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_suye_core_checksum_func_parse_epub(
     ): Int
+    external fun uniffi_suye_core_checksum_func_parse_epub_from_path(
+    ): Int
     external fun uniffi_suye_core_checksum_func_read_epub_image(
+    ): Int
+    external fun uniffi_suye_core_checksum_func_read_epub_image_from_path(
     ): Int
     external fun ffi_suye_core_uniffi_contract_version(
     ): Int
@@ -758,7 +762,11 @@ internal object UniffiLib {
     ): RustBuffer.ByValue
     external fun uniffi_suye_core_fn_func_parse_epub(`bytes`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
+    external fun uniffi_suye_core_fn_func_parse_epub_from_path(`path`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
     external fun uniffi_suye_core_fn_func_read_epub_image(`bytes`: RustBuffer.ByValue,`href`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_suye_core_fn_func_read_epub_image_from_path(`path`: RustBuffer.ByValue,`href`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun ffi_suye_core_rustbuffer_alloc(`size`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
@@ -885,7 +893,13 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_suye_core_checksum_func_parse_epub() and 0xFFFF) != 45655) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if ((lib.uniffi_suye_core_checksum_func_parse_epub_from_path() and 0xFFFF) != 43401) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_suye_core_checksum_func_read_epub_image() and 0xFFFF) != 9523) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_suye_core_checksum_func_read_epub_image_from_path() and 0xFFFF) != 11636) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
 }
@@ -1687,6 +1701,21 @@ public object FfiConverterSequenceTypeEpubBlock: FfiConverterRustBuffer<List<Epu
     
 
         /**
+         * 基于文件路径解析 EPUB：只读取 zip 目录与各章节 XHTML，大图不读入内存。
+         */
+    @Throws(ParseException::class) fun `parseEpubFromPath`(`path`: kotlin.String): EpubBook {
+            return FfiConverterTypeEpubBook.lift(
+    uniffiRustCallWithError(ParseException) { _status ->
+    UniffiLib.uniffi_suye_core_fn_func_parse_epub_from_path(
+    
+        
+        FfiConverterString.lower(`path`),_status)
+}
+    )
+    }
+    
+
+        /**
          * 读取 EPUB 内的一张资源（图片）。`href` 为 `parse_epub` 输出的 `src`（相对 OPF 目录）。
          */
     @Throws(ParseException::class) fun `readEpubImage`(`bytes`: kotlin.ByteArray, `href`: kotlin.String): kotlin.ByteArray {
@@ -1696,6 +1725,22 @@ public object FfiConverterSequenceTypeEpubBlock: FfiConverterRustBuffer<List<Epu
     
         
         FfiConverterByteArray.lower(`bytes`),
+        FfiConverterString.lower(`href`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * 基于文件路径按需读取 EPUB 内的单张图片：只解压指定图片 entry，避免整包读入内存。
+         */
+    @Throws(ParseException::class) fun `readEpubImageFromPath`(`path`: kotlin.String, `href`: kotlin.String): kotlin.ByteArray {
+            return FfiConverterByteArray.lift(
+    uniffiRustCallWithError(ParseException) { _status ->
+    UniffiLib.uniffi_suye_core_fn_func_read_epub_image_from_path(
+    
+        
+        FfiConverterString.lower(`path`),
         FfiConverterString.lower(`href`),_status)
 }
     )

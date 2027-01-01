@@ -116,5 +116,10 @@ Preconditions:
   - `settleTo` 通过页身份 `(chapterIndex, startOffset)` 查找目标，不保存固定整型索引；`commitTurn` 落定到相邻章时才调用 `recenter` 并更新 `pageIndex`。
   - `.pointerInput(widthPx, heightPx, settings)` 不再以 `pages.size` 为 key，防止窗口平移时重置手势识别。
   - `SuyeBench` 打点不再输出 `paged` 行，首屏完成即打完 `click`/`parse`/`first-page`。历史全书后台分页记录见 T9 (`docs/adr/0003-incremental-pagination.md`)。
+- T26（2027-01-01）大 EPUB 流式按需读取 + 插图缓存上限（`docs/adr/0009-streaming-epub-io.md`）：
+  - 导入：`LibraryStore.importBook` 用 `openInputStream(uri).copyTo(output)` 流式落盘 `source.bin`，EPUB 解析走 Rust `parseEpubFromPath(source.absolutePath)`（`Epub::open`，不整包读入内存）；TXT 不变。373MB《降魔修心：彩绘西游记》可导入（无 OOM）、打开 `parse 17–49ms / first-page 66–218ms`、插图正常。
+  - 读图：`LibraryStore.readEpubImage` → `readEpubImageFromPath(path, href)`，每次只解压指定图片 entry。
+  - 插图缓存：`ReaderScreen` 的 `imageCache` 为 `EpubImageCache`（`MainActivity.kt`，`mutableStateMapOf` + `ArrayDeque` 访问序，解码字节上限 `width*height*4` 累计 32MB，`get` 命中移队尾、`put` 超限淘汰最旧、至少留 1 张）；修复前连翻 40 页 PSS 156→237MB 单调上涨，修复后连翻 80 页稳定 147–174MB。
+  - 已知限制：jiangmo `cover_page.xhtml` 用 SVG `<image>`（非 `<img>`），解析器不识别 → 首页空「第1节」。证据 `verification/evidence/reader/run-018/`。
 - 历史参考（T9，已被 T25 取代）：原 `LauncherEffect` 每批 16 章后台分页并输出 `paged` 打点，10MB/372 章约 3.1–6.6s 补齐全书页表；T25 起已彻底移除。
 - logcat `SuyeBench` 打点（release 保留）：`click` / `parse` / `first-page`（T25 前还有 `paged`），基准采集见 `features/benchmarks.md`。

@@ -44,8 +44,44 @@ pub fn parse_epub(bytes: Vec<u8>) -> Result<EpubBook, ParseError> {
     if bytes.is_empty() {
         return Err(ParseError::Empty);
     }
-    let epub = Epub::read(Cursor::new(bytes.clone())).map_err(|_| ParseError::InvalidEpub)?;
-    if is_fixed_layout(&epub) {
+    let epub = Epub::read(Cursor::new(bytes)).map_err(|_| ParseError::InvalidEpub)?;
+    parse_epub_instance(&epub)
+}
+
+/// 基于文件路径解析 EPUB：只读取 zip 目录与各章节 XHTML，大图不读入内存。
+#[uniffi::export]
+pub fn parse_epub_from_path(path: String) -> Result<EpubBook, ParseError> {
+    if path.trim().is_empty() {
+        return Err(ParseError::Empty);
+    }
+    let epub = Epub::open(&path).map_err(|_| ParseError::InvalidEpub)?;
+    parse_epub_instance(&epub)
+}
+
+/// 读取 EPUB 内的一张资源（图片）。`href` 为 `parse_epub` 输出的 `src`（相对 OPF 目录）。
+#[uniffi::export]
+pub fn read_epub_image(bytes: Vec<u8>, href: String) -> Result<Vec<u8>, ParseError> {
+    if bytes.is_empty() {
+        return Err(ParseError::Empty);
+    }
+    let epub = Epub::read(Cursor::new(bytes)).map_err(|_| ParseError::InvalidEpub)?;
+    epub.read_resource_bytes(href.as_str())
+        .map_err(|_| ParseError::ResourceNotFound)
+}
+
+/// 基于文件路径按需读取 EPUB 内的单张图片：只解压指定图片 entry，避免整包读入内存。
+#[uniffi::export]
+pub fn read_epub_image_from_path(path: String, href: String) -> Result<Vec<u8>, ParseError> {
+    if path.trim().is_empty() {
+        return Err(ParseError::Empty);
+    }
+    let epub = Epub::open(&path).map_err(|_| ParseError::InvalidEpub)?;
+    epub.read_resource_bytes(href.as_str())
+        .map_err(|_| ParseError::ResourceNotFound)
+}
+
+fn parse_epub_instance(epub: &Epub) -> Result<EpubBook, ParseError> {
+    if is_fixed_layout(epub) {
         return Err(ParseError::UnsupportedFixedLayout);
     }
     let title = epub
@@ -73,17 +109,6 @@ pub fn parse_epub(bytes: Vec<u8>) -> Result<EpubBook, ParseError> {
         return Err(ParseError::InvalidEpub);
     }
     Ok(EpubBook { title, chapters })
-}
-
-/// 读取 EPUB 内的一张资源（图片）。`href` 为 `parse_epub` 输出的 `src`（相对 OPF 目录）。
-#[uniffi::export]
-pub fn read_epub_image(bytes: Vec<u8>, href: String) -> Result<Vec<u8>, ParseError> {
-    if bytes.is_empty() {
-        return Err(ParseError::Empty);
-    }
-    let epub = Epub::read(Cursor::new(bytes.clone())).map_err(|_| ParseError::InvalidEpub)?;
-    epub.read_resource_bytes(href.as_str())
-        .map_err(|_| ParseError::ResourceNotFound)
 }
 
 fn is_fixed_layout(epub: &Epub) -> bool {
