@@ -1,4 +1,9 @@
-# v0.1.14（T25 视窗懒分页 + T26 大 EPUB 流式按需读取）release 基准 — run-012
+# v0.1.14（T25 视窗懒分页 + T26 大 EPUB 流式按需读取）基准 — run-012
+
+> **更正（2027-01-01 晚）**：本目录数据实际采自 **debug APK**，不是 release。发版时用 `suye-verify.sh install`
+> 装的包是 `app/build/outputs/apk/debug/app-debug.apk`（设备上 `flags=[DEBUGGABLE]`、versionName 0.1.13 可证），
+> `apk.txt` 里的 v0.1.14 release 哈希只对应上传的发布包，不对应本次测量的包。
+> **真正的 release 基准见 `../run-013/`**（v0.1.15，卸载 debug 后全新安装 release APK 复测）。本目录保留作 debug 参考。
 
 - 构建：`build/suye-0.1.14.apk`（`versionCode=15`, `versionName=0.1.14`）
 - 体积：16,918,850 bytes（16.1 MB）

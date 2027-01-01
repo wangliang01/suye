@@ -29,5 +29,6 @@
   - ruby 不是真正的双行注音排版（Compose 文本栈没有 ruby 支持），v1 用上标小字降级；复杂 CSS、表格、竖排、嵌套 ruby 不还原。
   - EPUB 内图片按版心宽缩放，超出整页高度时按整页高缩放（可能变形或变窄）。
   - 封面页等非 HTML spine 项跳过；章节按 spine 顺序，不读 NCX/nav 目录（目录由章节标题生成）。
+  - T27（2027-01-01）起 SVG `<image href / xlink:href>` 与 `<img src>` 同样解析为 `EpubBlock::Image`（部分书的封面页用 `<svg><image>` 包图）；T26 起解析/读图改走 `*_from_path`（见 ADR 0009）。
   - 解析在 `LibraryStore.readEpubBook` 主线程调用（样例书很小）；大 EPUB 需在后续票里移到 IO 线程。
 - 验证：`cargo test` 8 个用例（6 TXT + 4 EPUB 中的 EPUB 4 个）；模拟器证据 `verification/evidence/bookshelf-import/run-003/` 与 `verification/evidence/reader/run-005/`（含 TXT 8 页回归与 T2 证据逐字一致）。

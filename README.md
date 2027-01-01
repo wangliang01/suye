@@ -106,23 +106,24 @@ TXT 与 EPUB 共用同一套页模型（文本块 / 插图块），所以分页�
 
 release 构建，模拟器 `suye_api33`（Android 13 / x86_64 / 1080×2400 / swiftshader 软件渲染）。
 
-| 指标 | 目标 | v0.1.14 实测 |
+| 指标 | 目标 | v0.1.15 实测 |
 | --- | --- | --- |
-| 冷启动 | < 1s | 中位 1,315ms（1,248–1,523ms，8 次） |
-| 阅读页 PSS | < 150MB | sample.txt 105,841KB；10MB 大书 139–143MB；373MB 彩绘 EPUB 插图页 124,752KB |
-| 翻页 | 60fps | 10MB 大书 20 次：310 帧，Janky 13.87%，p50 16ms |
-| APK 体积 | < 20MB | 16,918,850 bytes（16.1MB） |
-| 打开 10MB TXT | < 1s | 首屏 500ms（解析 163ms）；不再后台分页全书 |
-| 打开 373MB 彩绘 EPUB | — | 解析 29ms，首屏 129ms，插图正常 |
+| 冷启动 | < 1s | 中位 801ms（754–856ms，8 次） |
+| 阅读页 PSS | < 150MB | sample.txt 73,077KB；10MB 大书 126,757KB；373MB 彩绘 EPUB 插图页 96,468KB |
+| 翻页 | 60fps | 10MB 大书 20 次：305 帧，Janky 14.75%，p50 17ms；彩绘 EPUB 20 次：329 帧，10.64%，p50 18ms |
+| APK 体积 | < 20MB | 16,919,666 bytes（16.1MB） |
+| 打开 10MB TXT | < 1s | 首屏 289ms（解析 135ms）；不再后台分页全书 |
+| 打开 373MB 彩绘 EPUB | — | 解析 25ms，首屏 70ms，封面与插图正常 |
 
 说明：
 
-- **冷启动这一项没有达标**。同一模拟器在 v0.1.4 测得中位 584ms，v0.1.8 起随宿主内存收紧升到 0.9–1.5s；上表是当日宿主内存偏紧时的诚实读数。软件渲染的模拟器不代表真机。
-- 翻页帧率同理：模拟器 Janky 历史波动 8%–29%，同日对照也会出现 10% 与 29% 的差异，只作趋势参考，真机复测才算数。
-- 10MB 大书首屏从 v0.1.13 的 808ms 降到 500ms、后台全书分页 6.9s 归零：只分「当前章 ± 1 章」，不再为全书建页表（[证据](verification/evidence/benchmarks/run-011/)）。
-- 373MB 彩绘 EPUB：导入流式落盘、解析/读图按路径直读、插图缓存 32MB 上限（[证据](verification/evidence/reader/run-018/)）。
+- 上表为 v0.1.15 release 包实测（模拟器 `suye_api33`，swiftshader 软件渲染）。软件渲染的模拟器不代表真机；冷启动在宿主内存紧张时曾波动到 0.9–1.5s（v0.1.4 最低 584ms）。
+- 翻页帧率同理：模拟器 Janky 历史波动 8%–29%，只作趋势参考，真机复测才算数。
+- 10MB 大书只分「当前章 ± 1 章」，不再为全书建页表，后台全书分页 6.9s 归零（[证据](verification/evidence/benchmarks/run-011/)）。
+- 373MB 彩绘 EPUB：导入流式落盘、解析/读图按路径直读、插图缓存 32MB 上限、SVG `<image>` 封面可解析（[证据](verification/evidence/reader/run-018/)、[run-019](verification/evidence/reader/run-019/)）。
+- v0.1.14 发布说明里的基准数字实为 debug 包采集（见 `run-012` 更正），已由本表（`run-013`，release 包复测）取代。
 
-原始数据与测量方法：[`verification/evidence/benchmarks/run-012/`](verification/evidence/benchmarks/run-012/)，历史数据见 `run-001` … `run-011`。
+原始数据与测量方法：[`verification/evidence/benchmarks/run-013/`](verification/evidence/benchmarks/run-013/)，历史数据见 `run-001` … `run-012`。
 
 ## 下载
 

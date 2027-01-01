@@ -1,0 +1,6 @@
+version=0.1.15 versionCode=16
+file=build/suye-0.1.15.apk
+bytes=16919666
+sha256=bc2a0276262f7ca475242e97202856fa498e1ce2ee3c40eb9acfd84aefca506f
+signer=V2 CN=SuYe, OU=SuYe, O=SuYe, L=Chengdu, ST=Sichuan, C=CN
+note=release 构建（非 debuggable），设备上已卸载旧 debug 包后全新安装
