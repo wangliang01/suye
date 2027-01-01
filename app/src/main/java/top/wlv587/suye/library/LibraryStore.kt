@@ -5,6 +5,7 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import android.provider.OpenableColumns
 import org.json.JSONObject
+import top.wlv587.suye.reader.charCount
 import uniffi.suye_core.Chapter
 import uniffi.suye_core.EpubBook
 import uniffi.suye_core.ParseException
@@ -115,6 +116,21 @@ class LibraryStore(private val context: Context) {
         val bytes = File(File(root, bookId), "source.bin").readBytes()
         return parseEpub(bytes)
     }
+
+    /**
+     * 只读统计：全书章节数 + 首章正文字符数（与阅读页分页 startOffset 同口径），不写 meta.json。
+     * 书架给「无章节结构（单章/未切章）」的书算百分比、以及识别旧书的章节数时用；解析失败返回 null。
+     */
+    fun readBookStats(bookId: String): BookStats? = runCatching {
+        val bytes = File(File(root, bookId), "source.bin").readBytes()
+        if (bookFormat(bookId) == "epub") {
+            val chapters = parseEpub(bytes).chapters
+            BookStats(chapters.size, chapters.firstOrNull()?.charCount() ?: 0)
+        } else {
+            val chapters = parseTxt(bytes)
+            BookStats(chapters.size, chapters.firstOrNull()?.charCount() ?: 0)
+        }
+    }.getOrNull()
 
     /** 读取 EPUB 内的图片字节（href 为 parseEpub 输出的 src）。 */
     fun readEpubImage(bookId: String, href: String): ByteArray? = runCatching {

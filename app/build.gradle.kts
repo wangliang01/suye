@@ -61,4 +61,5 @@ dependencies {
     implementation(libs.androidx.activity.compose)
     implementation(libs.jna) { artifact { type = "aar" } }
     debugImplementation(libs.androidx.compose.ui.tooling.preview)
+    testImplementation(libs.junit)
 }

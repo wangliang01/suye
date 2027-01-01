@@ -1,0 +1,56 @@
+# bookshelf-import / run-007 — 书架进度文案：有章节 `X章/Y章`，无章节（单章/未切章）降级百分比（T20d）
+
+日期：2027-01-01
+构建：debug（./gradlew :app:assembleDebug，versionName 0.1.11 + 本任务改动；未发布）
+设备：emulator-5554（suye_api33，1080×2400，420dpi=2.625px/dp）
+做法：先 uninstall 已装的 release v0.1.11，再 suye-verify.sh install / launch；空书架重新导入 5 本样书。
+
+## 规则（library/ShelfProgress.kt 纯函数 shelfProgressLabel(chapterCount, totalChars, progress)）
+
+- 有章节结构（chapterCount > 1）：`{当前章}章/{总章数}章`，未读 `0章/{总章数}章`；当前章 = chapterIndex + 1，越界夹紧 0..总章数（与 T20 相同）。
+- 无章节结构（chapterCount <= 1，含单章整本 / 未切章 / 旧书未回填）：
+  `已读 {percent}%`，percent = progress.offset * 100 / totalChars（向下取整，夹紧 0..100）。
+  - offset 是阅读页分页的章内起始字符偏移（Pagination.startOffset），totalChars 是首章正文段落文本长度之和（Document.kt 的 Chapter.charCount() / EpubChapter.charCount()，含 EPUB 注音文本、插图不计），与 startOffset 同口径。
+  - 没有进度、或 totalChars <= 0（解析失败 / 空书 / 统计未完成）→ 兜底 `已读 0%`，不除零。
+  - offset <= 0 → 0%；offset >= totalChars → 100%。
+- 不改存储结构：totalChars 不落盘。`LibraryStore.readBookStats(bookId)` 只读解析 source.bin 取（章节数, 首章字符数）；
+  SuyeApp 的 LaunchedEffect 在书架展示时只给两类书后台解析一次并缓存在内存（App 层，进阅读页再返回不丢）：
+  ① 旧书 chapterCount=0（用来识别章节结构，并沿用原 updateChapterCount 回填 meta.json）；
+  ② 单章书（chapterCount=1）且已有阅读进度（未读本来就是 0%，不需要分母）。
+  chapterCount > 1 的书、未读单章书不解析。
+
+## 单测（./gradlew :app:testDebugUnitTest）
+
+ShelfProgressTest：7 个用例全部通过（tests=7 failures=0 errors=0）：
+  chapteredBook_showsChapterFraction        5章/986章；越界 5000→986章/986章；-3→0章/986章
+  chapteredBook_unreadShowsZero             null → 0章/986章
+  singleChapter_showsPercent                20/1000 → 已读 2%；500/1000 → 已读 50%
+  singleChapter_zeroBoundary                null / offset 0 / offset -5 → 已读 0%
+  singleChapter_clampsTo100                 offset 1000 → 已读 100%；offset 2500 → 已读 100%
+  zeroTotalChars_fallsBackToZeroPercent     totalChars 0 / -1（章节数 0 或 1）→ 已读 0%
+  zeroChaptersWithProgress_usesPercent      旧书 chapterCount=0、totalChars=1000、offset 50 → 已读 5%
+
+## 设备实测（5 本书混排）
+
+样书（/sdcard/Download）：
+  sample.txt（3 章）· single-chapter.txt（本次新增 fixture verification/fixtures/single-chapter.txt：7 段 1079 字，无章节标记 → 解析兜底 1 章「正文」，4 页）
+  三国演义.txt（109 章）· sample.epub（素页样例 EPUB，2 章）· 长书名 txt（一个非常非常长的书名…，sample.txt 副本，3 章）
+
+01-five-books-unread.png/.xml  全部未读
+  3 列 x1=53/389/724，列间距 32px，右边距 53px 与左边距对称；列宽 303–304px
+  labels：sample `0章/3章` · single-chapter（第 2 列）`已读 0%` · 长书名 `0章/3章` · 三国演义 `0章/109章` · 素页样例 EPUB `0章/2章`
+  全树无独立 TXT / EPUB 格式标签；进度文案均单行、未挤歪列对齐
+02-single-chapter-reader.png   打开 single-chapter：章名「正文」，1/4 页
+03-single-zero-progress.png/.xml  未翻页直接返回：reader_progress = `0:0` → 书架仍 `已读 0%`（有进度 + offset=0 边界）
+04-single-reader-page3.png     再打开翻 2 页：3/4 页
+05-single-progress.png/.xml    返回书架：reader_progress = `0:596` → 显示 `已读 55%`（596*100/1079 = 55，与 fixture 段落总字数 1079 换算一致）
+06-restart-persist.png/.xml    force-stop 后冷启动：仍 `已读 55%`（totalChars 后台重新解析，不落盘）
+07-legacy-meta-before.txt      去掉 三国演义 / single-chapter 的 meta.json `chapterCount` 字段（模拟 T20 之前导入的旧书）
+08-legacy-shelf.png/.xml       重启后书架：三国演义 `0章/109章`（解析识别 109 章）、single-chapter `已读 55%`（1 章 + 总字数 1079）
+08-legacy-meta-after.txt       两份 meta.json 已回填 `"chapterCount":109` / `"chapterCount":1`
+
+## 备注
+
+- 未做/无法在设备触发：「总字符数 = 0」只由单测覆盖（空文件在导入时就被 Rust 解析拒绝为 Empty，进不了书库）。
+- 「有/无封面混排」：当前版本所有书统一用内置默认封面底图（未解析 EPUB 内嵌封面、无自定义封面能力），5 本书即默认封面 + 长书名（封面内 3 行省略 / 书名列 2 行省略）混排。
+- 旧书回填此前只在打开阅读页时发生（T20）；现在书架展示时后台解析一次也可识别章节数并回填，打开阅读页的回填路径保持不变。

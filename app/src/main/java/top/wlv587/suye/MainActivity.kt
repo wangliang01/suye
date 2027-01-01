@@ -142,7 +142,9 @@ import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.roundToInt
 import top.wlv587.suye.library.BookMeta
+import top.wlv587.suye.library.BookStats
 import top.wlv587.suye.library.LibraryStore
+import top.wlv587.suye.library.shelfProgressLabel
 import top.wlv587.suye.reader.Bookmark
 import top.wlv587.suye.reader.PageItem
 import top.wlv587.suye.reader.ReadingProgress
@@ -189,6 +191,28 @@ fun SuyeApp(store: LibraryStore) {
     var books by remember { mutableStateOf(store.listBooks()) }
     var openBookId by remember { mutableStateOf<String?>(null) }
     val context = LocalContext.current
+    // 书架统计缓存（bookId -> 章节数 + 正文字符数）：无章节结构的书要按字符偏移算百分比，需要全书字符数做分母。
+    // 放在 App 层，进阅读页再返回不丢；只读解析 source.bin，不写书库存储（旧书回填仍走原 meta.json 的 chapterCount）。
+    val bookStats = remember { mutableStateMapOf<String, BookStats>() }
+    LaunchedEffect(books, openBookId) {
+        if (openBookId != null) return@LaunchedEffect
+        var backfilled = false
+        for (book in books) {
+            if (bookStats.containsKey(book.id)) continue
+            // 只给需要的书解析一次：旧书（总章数未知，chapterCount=0）用来识别章节结构并回填；
+            // 单章书只在有进度时解析（未读本来就是 0%，不需要分母）。
+            val needStats = book.chapterCount == 0 ||
+                (book.chapterCount == 1 && loadProgress(context, book.id) != null)
+            if (!needStats) continue
+            val stats = withContext(Dispatchers.IO) { store.readBookStats(book.id) } ?: BookStats(0, 0)
+            bookStats[book.id] = stats
+            if (stats.chapterCount > 0 && stats.chapterCount != book.chapterCount) {
+                store.updateChapterCount(book.id, stats.chapterCount)
+                backfilled = true
+            }
+        }
+        if (backfilled) books = store.listBooks()
+    }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) {
@@ -213,6 +237,7 @@ fun SuyeApp(store: LibraryStore) {
         if (book == null) {
             BookshelfScreen(
                 books = books,
+                stats = bookStats,
                 onImportClick = { picker.launch(arrayOf("*/*")) },
                 onBookClick = {
                     Log.i("SuyeBench", "click ${it.id.take(8)}")
@@ -242,6 +267,7 @@ private val ShelfSeal = Color(0xFFA6402A)
 @Composable
 fun BookshelfScreen(
     books: List<BookMeta>,
+    stats: Map<String, BookStats> = emptyMap(),
     onImportClick: () -> Unit,
     onBookClick: (BookMeta) -> Unit,
 ) {
@@ -306,7 +332,7 @@ fun BookshelfScreen(
             ) {
                 items(books, key = { it.id }) { book ->
                     val progress = remember(book.id) { loadProgress(context, book.id) }
-                    BookTile(book = book, progress = progress, onClick = { onBookClick(book) })
+                    BookTile(book = book, progress = progress, stats = stats[book.id], onClick = { onBookClick(book) })
                 }
             }
         }
@@ -338,7 +364,7 @@ private fun EmptyShelf(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun BookTile(book: BookMeta, progress: ReadingProgress?, onClick: () -> Unit) {
+private fun BookTile(book: BookMeta, progress: ReadingProgress?, stats: BookStats?, onClick: () -> Unit) {
     Column(
         modifier = Modifier
             .testTag("book_item_${book.id}")
@@ -357,25 +383,17 @@ private fun BookTile(book: BookMeta, progress: ReadingProgress?, onClick: () -> 
         Spacer(Modifier.height(2.dp))
         // 底部轻量进度入口：整张卡片可点，点进度文案即继续阅读。
         Text(
-            text = shelfProgressLabel(book, progress),
+            text = shelfProgressLabel(
+                chapterCount = maxOf(book.chapterCount, stats?.chapterCount ?: 0),
+                totalChars = stats?.totalChars ?: 0,
+                progress = progress,
+            ),
             color = ShelfMuted,
             fontSize = 11.sp,
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
-}
-
-/**
- * 书架进度：`{当前章}章/{总章数}章`，未读为 `0章/{总章数}章`。
- * 旧版本导入的书没有章节总数（0）时安全降级为「读到第 N 章 / 未读」。
- */
-private fun shelfProgressLabel(book: BookMeta, progress: ReadingProgress?): String {
-    val total = book.chapterCount
-    if (total > 0) {
-        val current = ((progress?.chapterIndex ?: -1) + 1).coerceIn(0, total)
-        return "${current}章/${total}章"
-    }
-    return progress?.let { "读到第 ${it.chapterIndex + 1} 章" } ?: "未读"
 }
 
 /**

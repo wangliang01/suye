@@ -22,6 +22,20 @@ sealed interface ReaderBlock {
 
 data class ReaderChapter(val title: String, val blocks: List<ReaderBlock>)
 
+/**
+ * 章节正文字符数，与分页的 `charOffset`/`startOffset` 同口径：段落文本长度之和（含 EPUB 注音文本，插图不计）。
+ * 书架给「无章节结构」的书算阅读百分比时做分母。
+ */
+fun Chapter.charCount(): Int = paragraphs.sumOf { it.text.length }
+
+fun EpubChapter.charCount(): Int =
+    blocks.sumOf { block ->
+        when (block) {
+            is EpubBlock.Paragraph -> block.runs.sumOf { it.text.length + (it.ruby?.length ?: 0) }
+            is EpubBlock.Image -> 0
+        }
+    }
+
 /** TXT 章节 → 每个段落一块（段首首行缩进 2 字由分页按块处理）。 */
 fun Chapter.toReaderChapter(): ReaderChapter =
     ReaderChapter(
