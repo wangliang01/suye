@@ -4,6 +4,8 @@ import android.app.Activity
 import android.content.Intent
 import android.content.IntentFilter
 import android.graphics.BitmapFactory
+import android.graphics.Paint
+import android.graphics.Typeface
 import android.net.Uri
 import android.os.BatteryManager
 import android.os.Bundle
@@ -104,6 +106,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
@@ -140,8 +143,12 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.yield
 import kotlin.math.abs
 import kotlin.math.ceil
+import kotlin.math.cos
 import kotlin.math.floor
+import kotlin.math.PI
 import kotlin.math.roundToInt
+import kotlin.math.sin
+import kotlin.random.Random
 import top.wlv587.suye.library.BookMeta
 import top.wlv587.suye.library.LibraryStore
 import top.wlv587.suye.reader.Bookmark
@@ -388,8 +395,9 @@ private fun shelfProgressLabel(book: BookMeta, progress: ReadingProgress?): Stri
 }
 
 /**
- * 排版封面：纸色由书名稳定散列，叠加宣纸/竹影底纹与双细框，宋体书名居中，右下角朱砂「素」印。
- * compact 用于目录头区缩略图。
+ * 排版封面：一张有实体感的「纸书」——对角线渐变纸底（按书名稳定散色，暗部收口让它从书架背景里浮出来）、
+ * 确定性纸纹噪点、角部淡竹影、双线墨框、左缘书脊暗影与折痕高光，宋体书名居中，右下角朱砂「素」印。
+ * compact 用于目录头区缩略图（不画噪点/竹影，只留纸底与细框）。
  */
 @Composable
 private fun BookCover(book: BookMeta, modifier: Modifier = Modifier, compact: Boolean = false) {
@@ -403,19 +411,9 @@ private fun BookCover(book: BookMeta, modifier: Modifier = Modifier, compact: Bo
             .clip(RoundedCornerShape(corner))
             .background(tone)
     ) {
-        // 竹影底纹只画在大封面；缩略图（48dp）保持干净，只留纸色与细框。
-        if (!compact) Canvas(Modifier.matchParentSize()) { drawCoverBamboo() }
-        // 单道细框：像册页裱边，不抢书名。
-        Box(
-            modifier = Modifier
-                .matchParentSize()
-                .padding(if (compact) 2.dp else 7.dp)
-                .border(
-                    width = if (compact) 0.4.dp else 0.7.dp,
-                    color = ShelfInk.copy(alpha = if (compact) 0.2f else 0.16f),
-                    shape = RoundedCornerShape(if (compact) 1.dp else 1.5.dp),
-                )
-        )
+        Canvas(Modifier.matchParentSize()) {
+            drawCoverTexture(tone = tone, seed = book.title.hashCode(), compact = compact)
+        }
         val titleSize = remember(book.title, maxWidth, compact) {
             if (compact) 8.5f else coverTitleSize(book.title, maxWidth.value - 28f)
         }
@@ -448,73 +446,103 @@ private fun BookCover(book: BookMeta, modifier: Modifier = Modifier, compact: Bo
     }
 }
 
-/**
- * 封面默认底纹：宣纸角的淡墨竹影——右上、左下各一截竹枝 + 两丛竹叶。
- * 竹叶是有腹的柳叶形（贝塞尔叶面）而非细线；只占边角、alpha 低，不压书名。
- */
-private fun DrawScope.drawCoverBamboo() {
+/** 封面底纹：纸底明暗 + 纸纹噪点 + 角部竹影 + 双线墨框 + 书脊暗影，全部画进一张 Canvas。 */
+private fun DrawScope.drawCoverTexture(tone: Color, seed: Int, compact: Boolean) {
     val w = size.width
     val h = size.height
-    // 纸角极淡的墨晕：像宣纸吸墨后边角略深一点点。
+    // 1. 纸底：对角线渐变，亮部在书名区，暗部沉进书自身色相的墨色——从书架背景里浮出来但不发脏。
+    val inkDark = Color(0xFF3A322A)
     drawRect(
-        brush = Brush.radialGradient(
-            colors = listOf(Color(0xFF2C2A24).copy(alpha = 0.035f), Color.Transparent),
-            center = Offset(w, 0f),
-            radius = w * 0.5f,
+        brush = Brush.linearGradient(
+            colors = listOf(tone, lerp(tone, inkDark, 0.40f), lerp(tone, inkDark, 0.62f)),
+            start = Offset(0f, 0f),
+            end = Offset(w * 0.95f, h),
         )
     )
-    val ink = Color(0xFF4A5842)
-    val culmColor = ink.copy(alpha = 0.10f)
-    val leafColor = ink.copy(alpha = 0.13f)
-    val culm = (w * 0.007f).coerceAtLeast(0.4f)
-    // 右上：一小截竹枝探入纸角，叶全收在角内，不碰书名。
-    drawLine(culmColor, Offset(w * 1.01f, -h * 0.01f), Offset(w * 0.905f, h * 0.07f), culm, cap = StrokeCap.Round)
-    drawLine(culmColor, Offset(w * 0.905f, h * 0.07f), Offset(w * 0.85f, h * 0.15f), culm * 0.8f, cap = StrokeCap.Round)
-    drawBambooSpray(Offset(w * 0.85f, h * 0.15f), leafLength = w * 0.135f, leafWidth = w * 0.030f, baseAngleDeg = 152f, spreadDeg = 64f, count = 3, color = leafColor)
-    drawBambooSpray(Offset(w * 0.905f, h * 0.07f), leafLength = w * 0.115f, leafWidth = w * 0.026f, baseAngleDeg = 126f, spreadDeg = 48f, count = 2, color = leafColor)
-    // 左下：对角线呼应的对称小丛。
-    drawLine(culmColor, Offset(w * -0.01f, h * 1.01f), Offset(w * 0.095f, h * 0.93f), culm, cap = StrokeCap.Round)
-    drawLine(culmColor, Offset(w * 0.095f, h * 0.93f), Offset(w * 0.15f, h * 0.85f), culm * 0.8f, cap = StrokeCap.Round)
-    drawBambooSpray(Offset(w * 0.15f, h * 0.85f), leafLength = w * 0.125f, leafWidth = w * 0.028f, baseAngleDeg = -32f, spreadDeg = 56f, count = 3, color = leafColor)
+    if (compact) {
+        // 缩略图只要纸底 + 一道细框，噪点/竹影/书脊在小尺寸下是脏点。
+        drawRect(
+            color = ShelfInk.copy(alpha = 0.2f),
+            topLeft = Offset(w * 0.055f, w * 0.055f),
+            size = Size(w - w * 0.11f, h - w * 0.11f),
+            style = Stroke(width = 0.4.dp.toPx()),
+        )
+        return
+    }
+    // 2. 纸纹噪点：确定性随机（同书每帧一致），细微但不抖。
+    drawPaperGrain(seed = seed, alpha = 0.05f)
+    // 3. 角部淡竹影：右上、左下各一丛，收在纸角不碰书名。
+    val bamboo = Color(0xFF3E3A35)
+    drawBambooCluster(Offset(w * 0.90f, h * 0.08f), baseAngleDeg = 135f, scale = w / 300f, color = bamboo.copy(alpha = 0.13f))
+    drawBambooCluster(Offset(w * 0.10f, h * 0.92f), baseAngleDeg = -45f, scale = w / 360f, color = bamboo.copy(alpha = 0.10f))
+    // 4. 双线墨框：外粗内细，像册页裱边。
+    val frame = Color(0xFF3A322A)
+    drawRect(
+        color = frame.copy(alpha = 0.45f),
+        topLeft = Offset(w * 0.055f, w * 0.055f),
+        size = Size(w - w * 0.11f, h - w * 0.11f),
+        style = Stroke(width = 1.2.dp.toPx()),
+    )
+    drawRect(
+        color = frame.copy(alpha = 0.30f),
+        topLeft = Offset(w * 0.072f, w * 0.072f),
+        size = Size(w - w * 0.144f, h - w * 0.144f),
+        style = Stroke(width = 0.7.dp.toPx()),
+    )
+    // 5. 左缘书脊暗影 + 折痕高光：撑出实体封面的厚度。
+    val spineWidth = w * 0.075f
+    drawRect(
+        brush = Brush.horizontalGradient(
+            colors = listOf(Color.Black.copy(alpha = 0.22f), Color.Black.copy(alpha = 0.07f), Color.Transparent),
+            startX = 0f,
+            endX = spineWidth,
+        ),
+        size = Size(spineWidth, h),
+    )
+    drawLine(
+        color = Color.White.copy(alpha = 0.20f),
+        start = Offset(spineWidth * 0.78f, 0f),
+        end = Offset(spineWidth * 0.78f, h),
+        strokeWidth = 0.8.dp.toPx(),
+    )
 }
 
-/** 一组竹叶：从 node 向外扇形展开，中间叶片略长。angle 0° 指向 +x，90° 指向 +y（屏幕向下）。 */
-private fun DrawScope.drawBambooSpray(
-    node: Offset,
-    leafLength: Float,
-    leafWidth: Float,
-    baseAngleDeg: Float,
-    spreadDeg: Float,
-    count: Int,
-    color: Color,
-) {
-    for (i in 0 until count) {
-        val t = if (count == 1) 0.5f else i / (count - 1f)
-        val angle = baseAngleDeg - spreadDeg / 2f + spreadDeg * t
-        val length = leafLength * (0.82f + 0.18f * (1f - abs(t - 0.5f) * 2f))
-        rotate(degrees = angle, pivot = node) {
-            drawBambooLeaf(node, length, leafWidth, color)
+/** 纸纹噪点：确定性随机小点，数量与点径随封面尺寸缩放（参考实现按 360dp 宽设计，小封面等比缩小，避免成霉斑）。 */
+private fun DrawScope.drawPaperGrain(seed: Int, alpha: Float) {
+    val scale = size.width / 360.dp.toPx()
+    val rng = Random(seed)
+    val color = Color(0xFF4A3F35).copy(alpha = alpha)
+    repeat((260 * scale).toInt().coerceIn(40, 260)) {
+        drawCircle(
+            color = color,
+            radius = ((0.6f + rng.nextFloat() * 1.4f) * scale * 0.6f).dp.toPx(),
+            center = Offset(rng.nextFloat() * size.width, rng.nextFloat() * size.height),
+        )
+    }
+}
+
+/** 一丛竹影：一截竹枝 + 四片柳叶（叶沿枝身分布、向外展开），收在纸角。 */
+private fun DrawScope.drawBambooCluster(anchor: Offset, baseAngleDeg: Float, scale: Float, color: Color) {
+    val stemEnd = Offset(
+        anchor.x + cos(baseAngleDeg * PI / 180.0).toFloat() * 90f * scale,
+        anchor.y + sin(baseAngleDeg * PI / 180.0).toFloat() * 90f * scale,
+    )
+    drawLine(color = color, start = anchor, end = stemEnd, strokeWidth = (2.2f * scale).coerceAtLeast(1f), cap = StrokeCap.Round)
+    listOf(-28f, -10f, 12f, 30f).forEachIndexed { idx, delta ->
+        val t = 0.35f + idx * 0.18f
+        val pivot = Offset(anchor.x + (stemEnd.x - anchor.x) * t, anchor.y + (stemEnd.y - anchor.y) * t)
+        rotate(degrees = baseAngleDeg + delta, pivot = pivot) {
+            val len = (46f - idx * 5f) * scale
+            val halfW = 7.5f * scale
+            val leaf = Path().apply {
+                moveTo(pivot.x, pivot.y)
+                quadraticTo(pivot.x + len * 0.45f, pivot.y - halfW, pivot.x + len, pivot.y)
+                quadraticTo(pivot.x + len * 0.45f, pivot.y + halfW, pivot.x, pivot.y)
+                close()
+            }
+            drawPath(leaf, color)
         }
     }
-}
-
-/** 一片竹叶：自叶柄到叶尖，上缘稍弧、下缘有腹，收尖。 */
-private fun DrawScope.drawBambooLeaf(base: Offset, length: Float, width: Float, color: Color) {
-    val path = Path().apply {
-        moveTo(base.x, base.y)
-        cubicTo(
-            base.x + length * 0.22f, base.y - width,
-            base.x + length * 0.70f, base.y - width * 0.62f,
-            base.x + length, base.y - width * 0.05f,
-        )
-        cubicTo(
-            base.x + length * 0.66f, base.y + width * 0.44f,
-            base.x + length * 0.26f, base.y + width * 0.40f,
-            base.x, base.y,
-        )
-        close()
-    }
-    drawPath(path, color)
 }
 
 /**

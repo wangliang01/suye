@@ -69,3 +69,13 @@ UI 树全量 text 22 条（14 的解析输出）：无独立 `TXT` / `EPUB` 格�
 - 本 run 为模拟器 debug 构建的 UI 证据；benchmark 未重跑（T20 未动分页/翻页链路）。
 - 「有进度 + chapterCount=0」降级文案（读到第 N 章）本次未单独造数验证，代码路径与
   「未读」同一分支（shelfProgressLabel 的 else 分支）。
+
+## 封面底纹 v6–v7（用户 2027-01-01 提供参考源码后重做）
+
+  17-cover-v6-three-books.png/.xml   参考源码第一版：对角线渐变 + 260 颗固定点径噪点 + 双线框 + 书脊暗影
+  18-cover-v6-zoom.png               放大：噪点在 115dp 网格封面上密度过高，成「霉斑」；渐变尾部固定灰棕把冷色调拉脏
+  19-cover-v7-three-books.png/.xml   修正版（定稿）：噪点数量/点径随封面宽度等比缩放（约 40 颗），
+                                     渐变暗部改为书自身色相 lerp 到 #3A322A（0.40/0.62），不再发灰
+  20-cover-v7-zoom.png               放大：纸纹隐约、双线框、左缘书脊暗影 + 折痕高光、竹影收角、书名清晰
+  21-release-cover-v7.png/.xml      release v0.1.10 冒烟：卸 release→装 v0.1.10→导入 sample.epub，
+                                    新封面 + 0章/2章 正常（V2 签名 CN=SuYe）
