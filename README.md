@@ -4,7 +4,7 @@
 
 ## 下载
 
-- [GitHub Releases](https://github.com/wangliang01/suye/releases/latest) → `suye-0.1.9.apk`（Android 7.0+，约 15.8MB，release 签名）
+- [GitHub Releases](https://github.com/wangliang01/suye/releases/latest) → `suye-0.1.12.apk`（Android 7.0+，约 15.9MB，release 签名）
 - 应用不申请 `INTERNET` 权限；书库、进度、设置、书签只存在本机。
 
 ## 截图

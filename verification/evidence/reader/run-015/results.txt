@@ -64,3 +64,11 @@
 
 - 页眉（16dp）与页脚（24dp）保留各自的参考线，没有改到 sideInset 18dp：用户反馈的是正文偏左，顶栏/底栏看着正常；页眉/页脚改动会动到 T18 已验收的覆层几何，不属于本工单。
 - 残留 1.1dp 差值来自宋体字框的右侧 side bearing（字形墨迹比字框窄），继续压余量会撑过头、触发重新断行，得不偿失。
+## 7. release v0.1.12 冒烟（已发版）
+
+- 卸 debug、装 `build/suye-0.1.12.apk`（16,687,386 bytes，sha256 `cb4ff9edc315f0be03c139092c8ba8e554da084c08f86dbd4d398ee44b94a6ed`，V2 签名 CN=SuYe），
+  重新导入 sample.txt / single-chapter.txt / sample.epub。
+- `bookshelf-import/run-007/09-release-shelf.png/.xml`：书架 `0章/3章` / `已读 0%` / `0章/2章`，3 列 x1=53/389/724、gap 32。
+- `10-release-justify.png/.xml`：single-chapter 翻到 3/4 页（release）：20 行 / 满行 15，左墨迹 49px、满行右墨迹距右缘 52–54px，差 3px = 1.1dp（与 debug 一致）。
+- `bookshelf-import/run-007/10-release-shelf-progress.png/.xml`：返回书架 single-chapter `已读 55%`（offset 596 / 1079 字）。
+- release 包不可 `run-as`，prefs 断言改在 debug 阶段完成（本节之前的记录）。
