@@ -79,3 +79,9 @@ UI 树全量 text 22 条（14 的解析输出）：无独立 `TXT` / `EPUB` 格�
   20-cover-v7-zoom.png               放大：纸纹隐约、双线框、左缘书脊暗影 + 折痕高光、竹影收角、书名清晰
   21-release-cover-v7.png/.xml      release v0.1.10 冒烟：卸 release→装 v0.1.10→导入 sample.epub，
                                     新封面 + 0章/2章 正常（V2 签名 CN=SuYe）
+  22-cover-image-one-book.png        T20c 底图版单本（cover_default.webp 整图 + 叠书名）
+  23-cover-image-three-books.png/.xml T20c 三本
+  24-cover-image-four-books.png/.xml T20c 四本（含长书名 3 行省略、书名列 2 行省略；3 列 x1=53/389/724、gap 32）
+  25-cover-image-zoom.png            长书名封面放大（底图清晰、书名不压印章）
+  26-cover-image-toc-compact.png     目录面板书头缩略封面（compact 同一张图）
+  27-release-cover-image.png         release v0.1.11 冒烟：卸 debug→装 release→导入 sample.epub → 整图封面 + 0章/2章

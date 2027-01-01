@@ -1,6 +1,6 @@
 # 书架与导入
 
-书架是应用入口页：纸墨风顶栏（大标题「素页」+ 副标题「书架 · N 本」+ 右上角墨色「导入」按钮）；有书时是 3 列封面网格——每本书一张有实体感的「纸书」封面（对角线渐变纸底按书名散色并沉入自身色相的墨色、确定性纸纹噪点、角部淡竹影、双线墨框、左缘书脊暗影与折痕高光、宋体书名居中且按最长单词自适应字号、右下角朱砂「素」印），封面下是书名（最多 2 行省略）与进度「{当前章}章/{总章数}章」；空书架显示线描书页图标和空态文案。点击封面、书名或进度文案打开/继续阅读。
+书架是应用入口页：纸墨风顶栏（大标题「素页」+ 副标题「书架 · N 本」+ 右上角墨色「导入」按钮）；有书时是 3 列封面网格——每本书一张宣纸竹影封面（内置底图 `res/drawable-nodpi/cover_default.webp` 864×1152：宣纸底、右上/左下墨竹、双线框、右下角朱砂「素」印，上面叠宋体书名居中、按最长单词自适应字号），封面下是书名（最多 2 行省略）与进度「{当前章}章/{总章数}章」；空书架显示线描书页图标和空态文案。点击封面、书名或进度文案打开/继续阅读。
 
 ## Sub-features
 
@@ -56,8 +56,7 @@ Preconditions:
 - DocumentsUI 的 Downloads 视图只显示媒体库已索引的文件；刚 push 的 `.epub` 可能不出现，发媒体扫描广播或等待片刻再打开选择器。选择器里条目用 `content-desc="Preview the file <名字>"` 定位，点 `tap-text <名字>` 选中。
 - `toast-text` 必须在点击后约 2 秒内执行；脚本里是 `tap-text <文件> >/dev/null` 后 `sleep 0.3` 再抓。
 - 封面书名自适应字号：最长的一个词放不进内框宽度就按比例缩小（下限 11sp），所以 `large-10mb` 这类英文书名不会被从单词中间断开（`coverTitleSize`）。封面内书名最多 3 行省略；封面下方书名固定 2 行省略（T20）。
-- 默认封面底纹全部画在一张 Canvas 里（`drawCoverTexture`）：对角线渐变（`tone` → lerp 到 `#3A322A` 0.40/0.62，书保持自身色相地沉入暗部）、`drawPaperGrain` 纸纹噪点（数量与点径随封面宽度等比缩放——参考实现按 360dp 宽设计，直接搬上 115dp 网格封面会成「霉斑」）、`drawBambooCluster` 角部竹影（右上/左下竹枝 + 四片柳叶）、双线墨框、左缘书脊暗影 + 折痕高光；朱砂「素」印仍是 Compose `Box`。缩略封面（目录面板 `compact`）只画纸底渐变 + 一道细框，不画噪点/竹影/书脊。EPUB 内嵌封面图未解析，所有书统一走默认底纹。
-- 书名散色的六种纸色（`CoverTones`）在渐变后明度下降明显，靠近看封面比书架背景深不少——这是有意的（参考实现的「与背景拉开明度差」），不要当作回归。
+- 封面是内置整图（T20c，2027-01-01 起）：`res/drawable-nodpi/cover_default.webp`（用户提供的 864×1152 PNG 原图 911KB → WebP q82 70KB），`BookCover` 只做 `Image(ContentScale.Crop)` + 宋体书名叠加；图自带双线框、墨竹、朱砂「素」印（UI 树里因此不再有单独的「素」文本节点，也不能再按「素」节点判断封面）。封面比例 `aspectRatio(0.75f)` 与底图 3:4 一致（原 0.72）。手绘复刻三版（T20 竹影 v1–v5、T20b 渐变/噪点/书脊 `drawCoverTexture`）均已删除，`CoverTones` 散色也不再用；要改封面观感请直接换底图图片。缩略封面（目录面板 `compact`）用同一张图。EPUB 内嵌封面图未解析，所有书统一走默认底图。
 - 品牌资源由 `py scripts/make-logo.py` 从 `docs/branding/logo-source.png`（1024×1024 原图）生成：`drawable/logo_suye.png`（256px 透明底）、各密度 `mipmap-*/ic_launcher.png` + `ic_launcher_foreground.png`、`mipmap-anydpi-v26/ic_launcher.xml`、`values/colors.xml`。改 Logo 只改原图后重跑脚本，不要手改生成物。
 - `shelf_logo` 是 Compose `Image`（`contentDescription = null`，纯装饰），UI 树里节点 `text` 为空，用 `resource-id="shelf_logo"` 判断存在。
 - 模拟器应用抽屉里「素页」图标位于最后一屏底部（需先 `KEYCODE_HOME` 再上滑）；`03-launcher-drawer.png` 为证据。
