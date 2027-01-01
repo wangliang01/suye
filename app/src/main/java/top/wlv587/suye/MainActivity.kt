@@ -116,6 +116,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -3088,8 +3089,8 @@ private fun PageContent(
     modifier: Modifier = Modifier,
 ) {
     // 透明于纸面纹理，但仍靠外层 PageSurface 的不透明 paperColor 遮住下层页；纯文字不重叠。
-    // 两端对齐的字距已由分页按行写进切片 span（Pagination.justifiedSlice）；绘制统一用 Start，
-    // 避免平台再把词间空格拉伸一次（切片最后一行会被当成段尾、平台本就不拉伸）。
+    // 两端对齐的字距由分页算好行区间与 sp（Pagination.justifySpec），在这里只给当前显示的页拼 span；
+    // 绘制统一用 Start，避免平台再把词间空格拉伸一次（切片最后一行会被当成段尾、平台本就不拉伸）。
     val drawStyle = if (bodyStyle.textAlign == TextAlign.Justify) bodyStyle.copy(textAlign = TextAlign.Start) else bodyStyle
     Column(modifier = modifier.fillMaxSize()) {
         page.heading?.let {
@@ -3106,13 +3107,18 @@ private fun PageContent(
             // 与分页的 gap 规则一致：页内已有内容时的段首前加段间距（页顶、标题后的第一段、图片前不加）。
             if (i > 0 && item is PageItem.Text) Spacer(Modifier.height(paragraphGap))
             when (item) {
-                is PageItem.Text -> Text(
-                    text = item.text,
-                    style = if (item.indentFirstLine) drawStyle.copy(textIndent = ReaderParagraphIndent) else drawStyle,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("reader_page")
-                )
+                is PageItem.Text -> {
+                    // 两端对齐的字距在绘制时拼 span：页表里只存行区间与 sp，不存 SpanStyle/Range 对象。
+                    // remember(item)：同一页重组不重建 AnnotatedString，翻页换 item 时一次开销可忽略。
+                    val styled = remember(item) { item.justifiedText() }
+                    Text(
+                        text = styled,
+                        style = if (item.indentFirstLine) drawStyle.copy(textIndent = ReaderParagraphIndent) else drawStyle,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("reader_page")
+                    )
+                }
                 is PageItem.Image -> EpubImage(
                     book = book,
                     store = store,
@@ -3128,6 +3134,18 @@ private fun PageContent(
             }
         }
     }
+}
+
+/** 把分页算好的逐行字距拼成 span（只对当前显示的页生成，避免整本书页表各存一份 span 对象图）。 */
+private fun PageItem.Text.justifiedText(): AnnotatedString {
+    val spec = justify ?: return text
+    val builder = AnnotatedString.Builder(text)
+    for (i in 0 until spec.size) {
+        val start = spec.ranges[i * 2]
+        val end = spec.ranges[i * 2 + 1]
+        if (end > start) builder.addStyle(SpanStyle(letterSpacing = spec.spacings[i].sp), start, end)
+    }
+    return builder.toAnnotatedString()
 }
 
 /** EPUB 插图：按排版算好的显示尺寸渲染；解码走 IO 线程并按 src 缓存位图。 */

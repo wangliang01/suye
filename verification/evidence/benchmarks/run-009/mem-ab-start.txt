@@ -1,0 +1,4 @@
+START | text="1/15516" resource-id="reader_page_indicator"
+           Java Heap:    38776                          50256
+         Native Heap:    36444                          37668
+           TOTAL PSS:   139179            TOTAL RSS:   222832       TOTAL SWAP PSS:      381

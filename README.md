@@ -1,93 +1,197 @@
-# 素页（SuYe）
+<p align="center">
+  <img src="docs/screenshots/00-logo.png" width="96" alt="素页" />
+</p>
 
-免费、无广告、开源的 Android 电子书阅读器。本地导入 TXT / EPUB，原生文本栈自研分页，纯本地、无账号、不联网。
+<h1 align="center">素页 · SuYe</h1>
 
-## 下载
+<p align="center">
+  免费、无广告、开源的 Android 电子书阅读器<br/>
+  <strong>纯本地 · 无账号 · 不申请网络权限</strong>
+</p>
 
-- [GitHub Releases](https://github.com/wangliang01/suye/releases/latest) → `suye-0.1.12.apk`（Android 7.0+，约 15.9MB，release 签名）
-- 应用不申请 `INTERNET` 权限；书库、进度、设置、书签只存在本机。
+<p align="center">
+  <a href="https://github.com/wangliang01/suye/releases/latest"><img src="https://img.shields.io/github/v/release/wangliang01/suye?label=release&color=1f1f1f" alt="Release"></a>
+  <img src="https://img.shields.io/badge/License-AGPL--3.0-2b6cb0.svg" alt="AGPL-3.0">
+  <img src="https://img.shields.io/badge/Android-7.0%2B-3ddc84.svg" alt="Android 7.0+">
+  <img src="https://img.shields.io/badge/Kotlin-2.2.10-7f52ff.svg" alt="Kotlin">
+  <img src="https://img.shields.io/badge/Rust-core-dea584.svg" alt="Rust">
+  <img src="https://img.shields.io/badge/APK-15.9MB-6e6e6e.svg" alt="APK size">
+</p>
+
+> 本地导入 TXT / EPUB，原生文本栈自研分页。不推送、不采集、不联网——只管把书排好。
 
 ## 截图
 
-![素页 Logo](docs/screenshots/00-logo.png)
+<p align="center">
+  <img src="docs/screenshots/01-shelf.png" width="32%" alt="书架" />
+  <img src="docs/screenshots/02-reader.png" width="32%" alt="阅读页" />
+  <img src="docs/screenshots/04-toc.png" width="32%" alt="目录" />
+</p>
+<p align="center">
+  <em>书架 · 阅读页（护眼）· 目录</em>
+</p>
 
-| 书架 | 阅读页（护眼） | 排版设置 | 夜间 |
-|---|---|---|---|
-| ![书架](docs/screenshots/01-shelf.png) | ![阅读页](docs/screenshots/02-reader.png) | ![排版设置](docs/screenshots/03-typography-panel.png) | ![夜间](docs/screenshots/05-night.png) |
+<p align="center">
+  <img src="docs/screenshots/03-typography-panel.png" width="23%" alt="排版设置" />
+  <img src="docs/screenshots/05-night.png" width="23%" alt="夜间" />
+  <img src="docs/screenshots/07-epub-image.png" width="23%" alt="EPUB 图文" />
+  <img src="docs/screenshots/06-bookmarks.png" width="23%" alt="书签" />
+</p>
+<p align="center">
+  <em>排版设置 · 夜间 · EPUB 图文 · 书签</em>
+</p>
 
-| 目录 | 书签 | EPUB 图文 |
-|---|---|---|
-| ![目录](docs/screenshots/04-toc.png) | ![书签](docs/screenshots/06-bookmarks.png) | ![EPUB](docs/screenshots/07-epub-image.png) |
+## 特性
 
-## 功能（v1）
+### 阅读体验
 
-- **书架**：番茄式 3 列封面网格——顶栏左侧是墨色「素」字书页 + 朱砂印章的品牌 Logo，每本书一张宣纸竹影封面（内置底图 `cover_default.webp`：宣纸底、墨竹、双线框、朱砂「素」印，上面叠宋体书名），封面下显示书名（最多 2 行省略）与进度：有章节结构的书显示「{当前章}章/{总章数}章」（旧书自动回填总章数），单章 / 未切章的书降级显示「已读 X%」（按正文字符位置估算，未读为「已读 0%」）；空书架有线描书页与导入引导；桌面图标同为该 Logo（自适应图标，底色米白）
-- **导入**：TXT（UTF-8 / GBK / GB18030 等自动识别编码，按「第X章」等切分章节；公版书固定宽度硬换行会自动合并续行）；EPUB（章节、粗体/斜体/下划线、ruby 注音、插图；固定版式 EPUB 会提示不支持）
-- **阅读页**：番茄式沉浸版面——隐藏系统栏、纸底护眼配色、宋体正文默认 22sp / 行高 1.6 / 边距 16dp、段首首行缩进 2 字 + 段间距 1em、章首标题拆「第一章」+「清晨」两行、底部页码 + 时间 + 电量；双态顶栏——阅读态左上弱化「‹ 当前章节标题」纯文字，菜单态系统状态栏出现、高对比纯返回箭头 + 书签/书签列表图标
-- **工具栏**：点屏幕中间 1/3 呼出底部三段式工具栏——进度行（章名 + 页数 + 百分比）/ 上一章 · 拖动进度滑块跳页 · 下一章 / 目录 · 一键夜间 · 设置（字号、行距、边距、字体、对齐、主题）
-- **翻页**：点击左右 1/3 或左右滑动翻页，可跨章；三页常驻的跟手**覆盖**翻页（左滑当前页滑出露出下一页，右滑上一页从左侧盖入，右缘 16dp 投影，一次手势一屏内，可打断/快滑连点不丢页，tween 230ms 收尾）；整页跟手——每页的页眉（‹ 章名）、正文、页脚（页码/时间/电量）作为一张纸一起位移，跨章时邻页带自己的页眉页脚参与预览，夜间投影加重
-- **排版设置**：对齐番茄骨架的同底色设置面板——亮度（自绘胶囊滑块真实调屏亮 + 护眼模式切换）、字号与字体（A-/A+、宋体/黑体分段胶囊）、颜色（日间/护眼/豆绿/青蓝/夜间 5 色点）、背景风格卡（护眼/暖宣/竹影/素麻 + 自定义纸底调色盘与明暗条）、翻页模式、间距设置（行距/边距/对齐/实时预览，默认两端对齐：中文行按行补字距贴齐版心，左右留白对称）与更多阅读设置（屏幕常亮/恢复默认），即时重排并持久化
-- **主题**：护眼 / 日间 / 豆绿 / 青蓝 / 夜间 5 种，支持浅色自定义纸底与竹影角纹，即时切换并持久化
-- **目录、进度记忆、书签**：目录支持正倒序、章名实时搜索过滤与当前章自动滚动定位；书签并入目录面板 Tab 便捷管理；退出重进回到上次位置
-- **大书渐进分页**：进度锚点章同步分页、其余章节后台前后补齐，10MB TXT 首屏 < 1s 可见；重开直接落在上次读到的页
+- **沉浸版面**：进入阅读页隐藏系统栏，纸底护眼配色，宋体正文默认 22sp / 行高 1.6 / 边距 16dp。
+- **中文排版细节**：段首首行缩进 2 字、段间距 1em、章首标题拆「第一章」+「清晨」两行；默认两端对齐，纯中文行按行补字距贴齐版心，段尾行保留自然留白。
+- **页脚常驻：页码 / 总页数 + 时间 + 电量**，不用下拉状态栏就能看时间。
+- **双态顶栏**：阅读态是弱化的「‹ 章节名」纯文字；呼出菜单后切换为高对比返回箭头 + 搜索 / 书签 / 书签列表，系统状态栏同时出现。
 
-## 技术栈
+### 翻页
 
-- Kotlin + Jetpack Compose（Material3），单 Activity；AGP 9.5.3 / Kotlin 2.2.10 / Compose BOM 2026.12.00 / Gradle 9.9.4 / minSdk 24 / compileSdk 37.2
-- Rust core（`suye-core/`，`rbook` + `scraper`）解析 TXT / EPUB，经 UniFFI 0.33 桥接（JNA 运行时）
-- 分页：Kotlin 侧用 Compose `TextMeasurer` 自研分页（`reader/Pagination.kt`），TXT / EPUB 共用同一套「内容项（文本/插图）」页模型
-- 数据：书库文件存 `filesDir/library/<id>/`，设置 / 进度 / 书签存 SharedPreferences；无数据库、无网络、无账号
+- **跟手覆盖翻页**：三个页面常驻，左滑当前页滑出露出下一页，右滑上一页从左侧盖入；一次手势只翻一页，可中途反向取消。
+- **整页跟手**：页眉、正文、页脚作为一整张纸一起位移，跨章时邻页带自己的页码与章名参与预览，不是「固定框里刷内容」。
+- **快滑不丢页**：动画可打断，手指落下即从当前帧接管，连滑连点不漏。
+- **纸缘投影**：动页右缘 16dp 渐变投影，夜间自动加重。
 
-## 基准（release 构建，模拟器实测）
+### 排版与主题
 
-| 指标 | 目标 | 实测 |
-|---|---|---|
-| 冷启动 | < 1s | v0.1.4 参考基线中位 584ms（518–637ms）；v0.1.7 测时宿主内存偏紧中位 928ms；v0.1.8 中位 967ms（906–1485ms，5 次含 1 次离群） |
-| 阅读页 PSS | < 150MB | v0.1.7 sample 61,299 KB（~60MB）；v0.1.8 EPUB sample 71,593 KB（含插图解码） |
-| 翻页帧率 | 60fps | 20 次翻页（v0.1.8 release）：310 帧 Janky 31（10.00%），p50 17 / p90 25 / p95 32 ms |
-| APK 体积 | < 20MB | 16,617,265 bytes（15.8MB，v0.1.8） |
-| 打开 10MB TXT | < 1s | v0.1.7 实测：点击→首屏冷进程 733ms / 同进程重开 406ms；全书 15,516 页约 4.36–4.79s 后台补齐（v0.1.8 未重测） |
-| 同机同书对比 ReadEra | 记录 | 未测：模拟器 x86_64 装不上（ReadEra 仅 arm64-v8a 原生库），待真机补测 |
+- **5 套主题**：护眼 / 日间 / 豆绿 / 青蓝 / 夜间，即时切换并记住。
+- **自定义纸底**：8 色调色盘 + 竹影角纹 + 明暗滑条。
+- **可调排版**：字号 16–32、行距 1.4–2.4、边距 12–40dp、宋体 / 黑体、左对齐 / 两端对齐；实时预览，改完立即重排并按字符偏移回到原位置。
+- **亮度与常亮**：真实写系统屏幕亮度；可开「阅读时屏幕常亮」。
 
-> 测试环境：模拟器 `suye_api33`（Android 13 / x86_64 / 4 核 / 1080×2400 / swiftshader 软件渲染），**不是中端真机**，数值只代表本模拟器，真机实测后可校准。
-> 以上均为 v0.1.8 实测（[`run-008`](verification/evidence/benchmarks/run-008/README.md)）；历史数据见 `run-007`（v0.1.7）、`run-006`（v0.1.6）、`run-005`（v0.1.5）、`run-004`（v0.1.4）、`run-003`（v0.1.2）、`run-001`（v0.1.0）、`run-002`（v0.1.1）。
-> 方法、原始日志与 ReadEra 安装尝试记录见 [`verification/evidence/benchmarks/run-008/`](verification/evidence/benchmarks/run-008/README.md) 与 `run-001/readera-attempt.txt`。
+### 书库
+
+- **三列封面网格**：每本书一张宣纸竹影封面（内置底图），书名最多 2 行省略。
+- **进度一眼看懂**：有章节的书显示「5章/986章」，单章或未切章的书显示「已读 55%」。
+- **目录**：正 / 倒序、章名实时搜索过滤、当前章自动滚动定位；书签并入目录面板 Tab。
+- **进度记忆**：退出重进回到上次那一页；改字号重排后仍按「章节 + 字符偏移」定位。
+
+### 解析
+
+- **TXT**：自动识别 UTF-8 / UTF-16（含 BOM）/ GBK / GB18030；按「第X章 / 回 / 节 / 卷」切章；公版书固定宽度硬换行自动识别并合并续行。
+- **EPUB**：章节、粗体 / 斜体 / 下划线、ruby 注音（Compose 无原生 ruby，用上标降级）、插图；固定版式 EPUB 导入时明确提示不支持。
+- **大书不卡**：10MB / 372 章 / 15,516 页，首屏 0.8s 可见，其余章节后台分批补齐，已显示的页号不跳。
+
+## 架构
+
+```
+┌─────────────────────────────────────────────────────────┐
+│  Kotlin · Jetpack Compose（单 Activity）                 │
+│  ├─ 书架 / 阅读页 / 覆层 / 排版面板                       │
+│  ├─ reader/Pagination.kt   TextMeasurer 自研分页           │
+│  └─ reader/*   排版 · 主题 · 进度 · 书签                  │
+└──────────────────────────┬──────────────────────────────┘
+                           │ UniFFI 0.33（JNA 运行时）
+┌──────────────────────────▼──────────────────────────────┐
+│  Rust core · suye-core                                    │
+│  ├─ TXT：编码识别 → 章节切分 → 硬换行合并                  │
+│  └─ EPUB：rbook + scraper → 段落 run / ruby / 插图块       │
+└──────────────────────────┬──────────────────────────────┘
+                           │
+        filesDir/library/<id>/（source.bin + meta.json）
+        SharedPreferences（排版 · 主题 · 进度 · 书签）
+```
+
+TXT 与 EPUB 共用同一套页模型（文本块 / 插图块），所以分页、翻页、主题、进度逻辑只有一份。
+
+设计取舍记录在 [docs/adr/](docs/adr/)：EPUB 解析与渲染、翻页动画、大书分批分页、段首缩进与硬换行合并、连续跟手翻页、单手势覆盖翻页、双态顶栏与底部三段式工具栏。
+
+## 性能
+
+release 构建，模拟器 `suye_api33`（Android 13 / x86_64 / 1080×2400 / swiftshader 软件渲染）。
+
+| 指标 | 目标 | v0.1.13 实测 |
+| --- | --- | --- |
+| 冷启动 | < 1s | 中位 1,179ms（1,047–1,430ms，5 次） |
+| 阅读页 PSS | < 150MB | sample 71,122KB；10MB 大书 131,537KB |
+| 翻页 | 60fps | sample 20 次：306 帧，Janky 16.99%，p50 21ms |
+| APK 体积 | < 20MB | 16,687,386 bytes（15.9MB） |
+| 打开 10MB TXT | < 1s | 首屏 808ms（解析 183ms）；全书 15,516 页 6.9s 后台补齐 |
+
+说明：
+
+- **冷启动这一项没有达标**。同一模拟器在 v0.1.4 测得中位 584ms，v0.1.8 起随宿主内存收紧升到 0.9–1.4s；上表是当日宿主可用内存约 4.7GB / 32GB 时的诚实读数。软件渲染的模拟器不代表真机。
+- 翻页帧率同理：模拟器 Janky 历史波动 8%–29%，同日对照也会出现 10% 与 29% 的差异，只作趋势参考，真机复测才算数。
+- 10MB 大书 PSS 从 v0.1.12 的 149,776KB 降到 131,537KB：两端对齐的逐行字距不再在分页时写进 span，改为绘制当前页时才拼（[证据](verification/evidence/benchmarks/run-009/)）。
+
+原始数据与测量方法：[`verification/evidence/benchmarks/run-009/`](verification/evidence/benchmarks/run-009/)，历史数据见 `run-001` … `run-008`。
+
+## 下载
+
+- [GitHub Releases](https://github.com/wangliang01/suye/releases/latest) → 最新 APK（Android 7.0+，约 15.9MB，V2 签名，`CN=SuYe`）
+- 应用不申请 `INTERNET` 权限；书库、进度、排版、书签全部只存在本机。
 
 ## 构建
 
-需要 JDK 17、Android SDK（compileSdk 37.2）、Rust 工具链（Windows 还需 MSVC link.exe + Windows SDK，`scripts/build-rust.sh` 内置默认路径）。
+环境：JDK 17、Android SDK（compileSdk 37.2）、Rust 工具链；Windows 还需 MSVC `link.exe` + Windows SDK（`scripts/build-rust.sh` 内置默认路径）。
 
 ```bash
-# 1. 构建 Rust core（先跑 cargo test，再生成 UniFFI 绑定与 x86_64 / arm64-v8a 的 .so）
+# 1. 构建 Rust core：先跑 cargo test，再生成 UniFFI 绑定与 x86_64 / arm64-v8a 的 .so
 scripts/build-rust.sh
 
 # 2. 构建 APK
-./gradlew :app:assembleDebug        # app/build/outputs/apk/debug/app-debug.apk
-./gradlew :app:assembleRelease      # 需要根目录 keystore.properties（不入库），否则 release 不签名
+./gradlew :app:assembleDebug      # app/build/outputs/apk/debug/app-debug.apk
+./gradlew :app:assembleRelease    # 需根目录 keystore.properties，否则 release 不签名
 ```
 
-`keystore.properties` 字段：`storeFile`、`storePassword`、`keyAlias`、`keyPassword`（`keystore/` 与 `keystore.properties` 已在 `.gitignore`）。
+`keystore.properties` 字段：`storeFile`、`storePassword`、`keyAlias`、`keyPassword`；`keystore/` 与 `keystore.properties` 已在 `.gitignore`，不入库。
 
-样例素材：
+样例素材与测试：
 
 ```bash
-py scripts/make-epub-fixtures.py    # verification/fixtures/sample.epub、fixed-layout.epub
-py scripts/make-large-txt.py        # build/fixtures/large-10mb.txt（372 章、约 12.9MB，基准用）
-cd suye-core && cargo test          # Rust 解析测试（TXT + EPUB）
+py scripts/make-epub-fixtures.py   # verification/fixtures/sample.epub、fixed-layout.epub
+py scripts/make-large-txt.py       # build/fixtures/large-10mb.txt（372 章 / 约 12.9MB）
+cd suye-core && cargo test         # Rust 解析测试（TXT + EPUB）
+./gradlew :app:testDebugUnitTest   # Kotlin 单元测试（书架进度格式化）
+```
+
+## 项目结构
+
+```
+suye/
+├── app/                         Android 应用
+│   └── src/main/java/top/wlv587/suye/
+│       ├── MainActivity.kt      书架、阅读页、覆层与全部 Composable
+│       ├── reader/              分页、排版设置、主题、进度、书签
+│       ├── library/             书库存储与导入、书架进度格式化
+│       └── uniffi/              UniFFI 生成的 Kotlin 绑定
+├── suye-core/                   Rust core（TXT / EPUB 解析）
+├── docs/adr/                    架构决策记录
+├── docs/screenshots/            README 截图源
+├── verification/evidence/       验证证据与基准原始数据（按功能 / run-id）
+├── .agent/skills/verify-suye/   模拟器驱动脚本与功能验证配方
+└── scripts/                     构建 Rust、生成样例与品牌资源
 ```
 
 ## 验证
 
-- 模拟器驱动技能：`.agent/skills/verify-suye/`（`scripts/suye-verify.sh <doctor|emulator-start|build|install|launch|tap-id|tap-text|screenshot|evidence|cleanup>`），功能配方见 `features/`。
-- 证据：`verification/evidence/<feature>/<run-id>/`；基准：`verification/evidence/benchmarks/run-008/`。
-- 决策记录：`docs/adr/`（EPUB 解析与渲染、翻页动画、大书分批分页、段首缩进与硬换行合并、连续跟手翻页与排版面板重做、单手势覆盖式翻页与段间距 1em、双态顶栏与底部三段式工具栏）。
+每个功能都有可复现的模拟器验证路径，证据落在 `verification/evidence/<feature>/<run-id>/`。
+
+```bash
+# 一键驱动（doctor / install / launch / dump-ui / screenshot / tap-id / evidence / cleanup）
+.agent/skills/verify-suye/scripts/suye-verify.sh doctor
+.agent/skills/verify-suye/scripts/suye-verify.sh evidence reader run-016
+```
+
+功能配方在 [`.agent/skills/verify-suye/features/`](.agent/skills/verify-suye/features/)：书架与导入、阅读页、排版、主题、目录与进度、书签、EPUB 图文。稳定句柄统一用 Compose `testTag`（`testTagsAsResourceId = true`）。
+
+## 路线图
+
+- **真机基准校准**：冷启动、PSS、翻页帧率、ReadEra 同机同书对比（模拟器 x86_64 装不上 ReadEra 的 arm64 原生库）。
+- 问题与计划见 [Issues](https://github.com/wangliang01/suye/issues)。
 
 ## 已知限制
 
-- 不支持复杂 CSS 与固定版式 EPUB（导入时拒绝并提示）。
-- v1 不做：标注、搜索、词典、TTS、同步、账号、云同步、后端。
-- 单章 10MB 的 TXT（没有章节标记）仍是整章一次性分页，首屏会慢。
+- 不支持复杂 CSS 与固定版式（`pre-paginated`）EPUB，导入时直接提示。
+- 单章 10MB 且没有章节标记的 TXT 仍是整章一次性分页，首屏会慢。
 - 公版书里没有缩进标记、整篇硬换行的文本（如 Gutenberg《李娃传》）会被合并成一整段；「楔子」「序」这类不叫「第 X 章」的标题不会单独切章。
+- EPUB 内嵌封面图未解析，所有书统一用内置默认封面。
+- v1 不做：标注、词典、TTS、云同步、账号、后端。
 
 ## 许可
 

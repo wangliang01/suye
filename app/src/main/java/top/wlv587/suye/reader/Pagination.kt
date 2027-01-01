@@ -40,11 +40,26 @@ val ReaderHeadingStyle = TextStyle(
 
 /** 一页里的一个内容项：富文本段落 或 插图。 */
 sealed interface PageItem {
-    /** `indentFirstLine` 为 true 时首行缩进 2 字（本项是某段的第一行；从段中续到下一页的不缩进）。 */
-    data class Text(val text: AnnotatedString, val indentFirstLine: Boolean = false) : PageItem
+    /**
+     * `indentFirstLine` 为 true 时首行缩进 2 字（本项是某段的第一行；从段中续到下一页的不缩进）。
+     * `justify` 非空表示两端对齐需按行补字距；字距不预先写进 [text] 的 span，绘制当前页时才拼。
+     */
+    data class Text(
+        val text: AnnotatedString,
+        val indentFirstLine: Boolean = false,
+        val justify: JustifySpec? = null,
+    ) : PageItem
 
     /** `widthPx`/`heightPx` 是按版心宽度等比缩放后的显示尺寸（像素）。 */
     data class Image(val src: String, val alt: String, val widthPx: Int, val heightPx: Int) : PageItem
+}
+
+/**
+ * 两端对齐的逐行字距：[ranges] 每两个一组（start, end，相对本切片），[spacings] 与之一一对应（sp）。
+ * 用原始数组存，每行 16 字节；替代「每行一个 SpanStyle + Range」的对象图。
+ */
+class JustifySpec(val ranges: IntArray, val spacings: FloatArray) {
+    val size: Int get() = spacings.size
 }
 
 /** 一页：来自哪一章 + 本页内容项（含在章节正文中的起始字符偏移，用于进度记忆）；章首页额外带章节标题。 */
@@ -178,24 +193,26 @@ fun paginateChapters(
                 }
                 val consumed = layout.getLineEnd(end - 1) - layout.getLineStart(line)
                 val sliceStart = layout.getLineStart(line)
-                val rawSlice = text.subSequence(sliceStart, layout.getLineEnd(end - 1))
-                val slice = if (justify) {
-                    justifiedSlice(
+                val slice = text.subSequence(sliceStart, layout.getLineEnd(end - 1)).trimEndNewlines()
+                // 两端对齐的逐行字距只记 (start, end) + sp，不把 span 写进切片：
+                // 15,000 页的大书按行存 SpanStyle/Range 会多占约 34MB Java 堆（T23）。
+                val justifySpec = if (justify) {
+                    justifySpec(
                         source = text,
                         layout = layout,
                         firstLine = line,
                         lastLineExclusive = end,
                         sliceStart = sliceStart,
-                        rawSlice = rawSlice,
+                        raw = slice,
                         widthPx = textWidthPx,
                         density = density,
                         fontSizePx = fontSizePx,
                     )
                 } else {
-                    rawSlice.trimEndNewlines()
+                    null
                 }
                 if (slice.isNotEmpty()) {
-                    items += PageItem.Text(slice, indentFirstLine = line == 0)
+                    items += PageItem.Text(slice, indentFirstLine = line == 0, justify = justifySpec)
                     usedHeight += gap + (layout.getLineBottom(end - 1) - top).toInt()
                     gap = 0
                 }
@@ -238,27 +255,29 @@ fun paginateChapters(
 
 /**
  * Justify 模式：把段内非末行的右侧余量均摊成字距（最多 0.25em），让纯中文行也贴齐版心。
- * 平台把每个切片的最后一行当段尾、不在词间空格上拉伸，所以字距在分页侧写成 span，
- * 绘制侧按 Start 渲染（见 MainActivity 的 PageContent），避免平台再按空格拉伸一次。
+ * 平台把每个切片的最后一行当段尾、不在词间空格上拉伸，所以字距由这里算、绘制侧拼 span
+ * （见 MainActivity 的 PageContent），避免平台再按空格拉伸一次。
  * 余量只留 2px：绘制与测量用同一个 widthPx（同一 sideInset 换算），取整误差是 1px 级；
  * 原来留 8px 会让每个满行的墨迹右缘比版心再缩进约 3dp，叠加字的右侧留白后
  * 视觉上仍是「正文偏左、右边空一大截」（T21）。
+ *
+ * 只返回 (start, end, sp) 三组原始数据，不在这里建 AnnotatedString.Builder：
+ * 整本书每页都存一份 span 对象图（SpanStyle + Range）实测多占约 34MB Java 堆（T23）。
  */
-private fun justifiedSlice(
+private fun justifySpec(
     source: AnnotatedString,
     layout: TextLayoutResult,
     firstLine: Int,
     lastLineExclusive: Int,
     sliceStart: Int,
-    rawSlice: AnnotatedString,
+    raw: AnnotatedString,
     widthPx: Int,
     density: Density,
     fontSizePx: Float,
-): AnnotatedString {
-    val raw = rawSlice.trimEndNewlines()
-    if (fontSizePx <= 0f) return raw
-    val builder = AnnotatedString.Builder(raw)
-    var styled = false
+): JustifySpec? {
+    if (fontSizePx <= 0f) return null
+    val ranges = ArrayList<Int>()
+    val spacings = ArrayList<Float>()
     for (l in firstLine until lastLineExclusive) {
         // 整段最后一行是段尾行，保持左对齐；页尾切开的中途行仍算满行，需要拉伸。
         if (l >= layout.lineCount - 1) continue
@@ -274,10 +293,12 @@ private fun justifiedSlice(
         val start = (lineStart - sliceStart).coerceIn(0, raw.length)
         val end = (contentEnd - sliceStart).coerceIn(start, raw.length)
         if (end - start <= 1) continue
-        builder.addStyle(SpanStyle(letterSpacing = with(density) { spacingPx.toSp() }), start, end)
-        styled = true
+        ranges.add(start)
+        ranges.add(end)
+        spacings.add(with(density) { spacingPx.toSp().value })
     }
-    return if (styled) builder.toAnnotatedString() else raw
+    if (spacings.isEmpty()) return null
+    return JustifySpec(ranges.toIntArray(), spacings.toFloatArray())
 }
 
 private fun AnnotatedString.trimEndNewlines(): AnnotatedString {

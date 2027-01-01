@@ -1,0 +1,5 @@
+version=0.1.13 versionCode=14
+file=build/suye-0.1.13.apk
+bytes=16687386
+sha256=7f9f428c258566e86f5ed032d80481dff830fd75e4b4ba94c5e7cbe46f784844
+signer=V2 CN=SuYe, OU=SuYe, O=SuYe, L=Chengdu, ST=Sichuan, C=CN
