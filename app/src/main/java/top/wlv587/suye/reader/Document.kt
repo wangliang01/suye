@@ -36,6 +36,15 @@ fun EpubChapter.charCount(): Int =
         }
     }
 
+/** 已解析章节（TXT/EPUB 统一形态）的正文字符数，口径同 [Chapter.charCount]：段落文本长度之和，插图不计。 */
+fun ReaderChapter.charCount(): Int =
+    blocks.sumOf { block ->
+        when (block) {
+            is ReaderBlock.Paragraph -> block.text.length
+            is ReaderBlock.Image -> 0
+        }
+    }
+
 /** TXT 章节 → 每个段落一块（段首首行缩进 2 字由分页按块处理）。 */
 fun Chapter.toReaderChapter(): ReaderChapter =
     ReaderChapter(

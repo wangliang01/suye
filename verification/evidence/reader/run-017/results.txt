@@ -1,0 +1,70 @@
+T25 视窗懒分页（第一版）—— 验证记录（2027-01-01）
+环境：emulator-5554（AVD suye_api33，1080×2400，420dpi），debug 包 top.wlv587.suye，宿主 Windows 11
+
+## 1. 目标与改法
+
+对照 run-010 探索数据（10MB 大书后台全书分页 6.4–6.6s、页表占 11.2MB Java Heap / 20–27MB PSS），
+实施「视窗懒分页」第一版：只保留「当前章 ± 1 章」窗口页表，彻底砍掉后台全书分页循环。
+
+改动清单：
+1. `reader/Document.kt`：新增 `ReaderChapter.charCount()`（段落文本长度之和，插图不计，与 `Chapter.charCount` 同口径）。
+2. `reader/Progress.kt`：新增全书字符进度纯函数
+   - `chapterOffsetsOf(chapterCharCounts)`：前缀和（长度 = 章节数 + 1，末项为全书总字符）
+   - `bookPercentAt(...)`：按页尾字符位置计算全书百分比（0f..100f）
+   - `pageEndOffsets(pages, chapterCharCounts)`：同章下一页 `startOffset`，章末页取该章字符数
+   - `chapterSpan(pages, index)`：窗口内同章连续页索引范围
+   - `locateProgress(chapterOffsets, fraction)`：滑块位置 0..1 按全书字符数二分定位到 `(chapterIndex, offset)`
+3. `app/src/test/java/top/wlv587/suye/reader/BookProgressTest.kt`：9 个单测；
+   `./gradlew :app:testDebugUnitTest --tests ...BookProgressTest --tests ...ShelfProgressTest` 16/16 通过。
+4. `MainActivity.kt`：
+   - 分页状态改为 `windowCenter` + `pages`（仅 `windowCenter ± 1` 章），移除后台分页协程循环与 `pagesComplete`。
+   - 翻页目标用「页身份 `(chapterIndex, startOffset)`」追踪；跨章落定调用 `recenter` 平移窗口并整章复用仍在窗口内的章。
+   - 页脚与工具栏改为「章内页码/章内总页数 · 全书百分比」（如 `1/3 · 21.8%`），书签列表显示「进度 xx.x%」，书签归属比较章内 `startOffset`。
+   - 手势层 `.pointerInput(widthPx, heightPx, settings)` 去掉 `pages.size` key，避免窗口平移重排导致手势中断。
+
+## 2. sample.txt 功能与逐字回归
+
+章结构：第 1 章 3 页 / 第 2 章 2 页 / 第 3 章 1 页（共 6 页，正文 948 字）。
+
+- 正向翻页（`xml/sample-p1.xml` → `sample-step5.xml`）：
+  - `1/3 · 21.8%`（第一章 清晨）→ `2/3 · 51.4%` → `3/3 · 57.0%` → 跨章 `1/2 · 79.2%`（第二章 午后）→ `2/2 · 89.6%` → 跨章 `1/1 · 100.0%`（第三章 夜晚），末页再点 `reader_next` 不变。
+- 反向回翻（`xml/sample-back1.xml` → `sample-back5.xml`）：
+  - `2/2 · 89.6%` → `1/2 · 79.2%` → 跨章 `3/3 · 57.0%`（第一章）→ `2/3 · 51.4%` → `1/3 · 21.8%`，首页再点 `reader_prev` 停在 `1/3`。
+- 进度重启恢复（`xml/sample-before-restart.xml` → `sample-after-restart.xml`）：
+  - 停在第二章 `2/2 · 89.6%`，`am force-stop` 重启重开仍为 `2/2 · 89.6%` 第二章 午后。
+- 工具栏与目录（`02-toolbar.png/.xml`、`03-toc.png/.xml`、`xml/after-tocjump.xml`）：
+  - 工具栏 `toolbar_progress_text = 21.8%`；目录书头「共 3 章」「已读 21.8%」；点 `toc_item_2` 跳到 `1/1 · 100.0%` 第三章 夜晚。
+- 进度滑块（`xml/after-slider.xml`、`after-slider-closed.xml`）：
+  - 拖动到约 25% 字符位，松手后 `toolbar_progress_text = 51.4%`，关闭面板落在第 1 章 `2/3 · 51.4%`。
+- 书签（`04-sample-bookmark-tab.png/.xml`、`xml/after-bookmark-jump.xml`）：
+  - 第 1 章第 1 页添加书签（prefs `0:207`），书签 Tab 显示「第一章 清晨 / 进度 21.8%」；先翻页再点书签条目准确回到该页（落位 `2/3 · 51.4%`）。
+- 排版重排（`xml/after-size24.xml`、`after-restore22b.xml`）：
+  - 字号 22 → 24，保留第 1 章，页码/进度实时重排（`2/3 · 45.1%`）；改回 22 → `2/3 · 51.4%`。
+- 逐字一致性（`text_check.py` + `xml/text-page01..06.xml`）：
+  - 6 页 `reader_page` 块数 `[4, 5, 1, 4, 2, 3]`，拼接正文 948 字与 `sample.txt` 正文 948 字逐字一致（`equal: True`）。
+
+## 3. 10MB 大书（372 章，large-10mb.txt）
+
+- 首屏与打点（详见 `benchmarks/run-011/README.md`）：
+  - 冷启动打开第 184 章：`click → parse 256ms chapters=372 → first-page 610ms`；热开：`parse 209ms → first-page 427ms`。
+  - **无 `paged` 日志行**——后台全书分页已彻底移除。
+- 窗口平移与边界（`xml/large-p1.xml`、`large-cross2.xml`、`large-seek2.xml`、`large-183.xml`、`large-reopen.xml`、`07-large-ch184.png/.xml`）：
+  - 第 1 章首屏 `2/40 · 0.0%`；连续跨章到第 2 章 `17/40 · 0.4%` 后同章前/后翻稳定。
+  - 滑块点击中段轨道跳第 183 章 `27/42 · 48.7%`，强杀重开仍恢复 `27/42 · 48.7%`。
+  - 继续翻入第 184 章（`5/42 · 48.9%` → `35/42 · 49.1%`），书架进度显示 `184章/372章`（`06-shelf.png/.xml`）。
+
+## 4. 真实电子书测试
+
+测试样本已入 `verification/fixtures/local-books/`（已加入 `.gitignore`，不入公开仓库）。
+
+1. **《我就是你啊》（`wojiushini.epub`，764KB / 68 章 / 10 图）**：
+   - 导入成功，书架 `0章/68章` → 翻页后 `2章/68章`（`06-shelf.png`）。
+   - 打开：`click → parse 36ms chapters=68 → first-page 156ms`。
+   - 首屏 `1/1 · 0.0%`「第1节」，跨章到「目录」`1/6 .. 6/6 · 0.5%`，继续跨章到「序言」`1/3 · 0.8%`（`08-epub-ch3.png/.xml`、`xml/real-epub-*.xml`）。
+2. **《降魔修心：彩绘西游记》（`jiangmo.epub`，373MB / 304 spine / 302 图 JPEG 共 391MB）**：
+   - **导入阶段即 OOM 失败**，未进入阅读页。
+   - 原因（非 T25 引入，系既有架构限制）：`LibraryStore.importBook` 使用 `readBytes()` 整包读入内存再 `parseEpub(bytes)`，
+     单次需要分配 `390,899,383 bytes`（约 373MB），超过模拟器 `dalvik.vm.heapgrowthlimit`（192MB）。
+   - OOM 被 `runCatching` 捕获并 Toast「导入失败：…」，应用未崩溃，书架原有 3 本书完好（`xml/after-oom.xml`、
+     `oom-and-bench-logcat.txt` 中记录 `Throwing OutOfMemoryError "Failed to allocate a 390899383 byte allocation ... growth limit 201326592"`）。
+   - 要支持数百 MB 级图集 EPUB，需后续「流式/随机访问导入 + 懒解压单章节与单图」（破局 4）。

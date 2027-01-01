@@ -143,11 +143,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.yield
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
-import kotlin.math.roundToInt
 import top.wlv587.suye.library.BookMeta
 import top.wlv587.suye.library.BookStats
 import top.wlv587.suye.library.LibraryStore
@@ -164,10 +162,16 @@ import top.wlv587.suye.reader.ReaderFont
 import top.wlv587.suye.reader.ReaderTheme
 import top.wlv587.suye.reader.TypographySettings
 import top.wlv587.suye.reader.bodyStyle
+import top.wlv587.suye.reader.bookPercentAt
+import top.wlv587.suye.reader.chapterOffsetsOf
+import top.wlv587.suye.reader.chapterSpan
+import top.wlv587.suye.reader.charCount
 import top.wlv587.suye.reader.headingStyle
 import top.wlv587.suye.reader.loadBookmarks
 import top.wlv587.suye.reader.loadProgress
 import top.wlv587.suye.reader.loadTypography
+import top.wlv587.suye.reader.locateProgress
+import top.wlv587.suye.reader.pageEndOffsets
 import top.wlv587.suye.reader.paginateChapters
 import top.wlv587.suye.reader.resolvePageIndex
 import top.wlv587.suye.reader.saveBookmarks
@@ -468,7 +472,7 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
     val context = LocalContext.current
     val measurer = rememberTextMeasurer()
     val format = remember(book.id) { store.bookFormat(book.id) }
-    // 基准打点（SuyeBench）：打开书 → 首屏可见 → 全书分页完成的耗时，供 verification/evidence/benchmarks 采集。
+    // 基准打点（SuyeBench）：打开书 → 首屏可见的耗时，供 verification/evidence/benchmarks 采集（T25 起无全书分页）。
     val benchStart = remember(book.id) { System.nanoTime() }
     var pageIndex by remember(book.id) { mutableIntStateOf(-1) }
     val savedProgress = remember(book.id) { loadProgress(context, book.id) }
@@ -592,8 +596,9 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
             val imageSize: (String) -> Pair<Int, Int>? = { src ->
                 dimCache[src] ?: store.epubImageSize(book.id, src)?.also { dimCache[src] = it }
             }
-            // 分批分页：打开时同步分「锚点所在章」（首屏就是上次读到的页，不再先闪第 1 页），其余章节每批 16 章、批间 yield。
-            // 10MB / 372 章的书：首屏在锚点章分完时可见，约 1.3 万页后台补齐（页表只追加，已显示的页号不变）。
+            // 视窗懒分页（T25）：不再为全书建页表，只保留「当前章 ± 1 章」窗口的页。
+            // 打开时同步分窗口（锚点章 + 前后邻章，最多 3 章）；翻到邻章 / 跳转时才平移窗口，
+            // 旧窗口里仍在窗口内的章整章复用，最多补分 1 个新章（10MB 大书约 17ms/章）。
             fun paginateBatch(from: Int, to: Int): List<ReaderPage> = paginateChapters(
                 chapters = chapters.subList(from, to),
                 measurer = measurer,
@@ -608,49 +613,30 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
                 paragraphGapPx = paragraphGapPx,
                 density = density,
             )
+            fun windowBounds(center: Int): IntRange {
+                val lo = (center - 1).coerceAtLeast(0)
+                val hi = (center + 1).coerceAtMost(chapters.lastIndex)
+                return if (lo <= hi) lo..hi else IntRange.EMPTY
+            }
+            fun buildWindowPages(center: Int, reuse: List<ReaderPage>): List<ReaderPage> {
+                if (chapters.isEmpty()) return emptyList()
+                val bounds = windowBounds(center)
+                val byChapter = reuse.groupBy { it.chapterIndex }
+                return bounds.flatMap { ch -> byChapter[ch] ?: paginateBatch(ch, ch + 1) }
+            }
             val startChapter = anchor?.chapterIndex?.coerceIn(0, (chapters.size - 1).coerceAtLeast(0)) ?: 0
-            val firstPages = remember(chapters, widthPx, heightPx, settings) {
-                if (chapters.isEmpty()) emptyList() else paginateBatch(startChapter, startChapter + 1)
+            val initialPages = remember(chapters, widthPx, heightPx, settings) {
+                if (chapters.isEmpty()) emptyList()
+                else windowBounds(startChapter).let { bounds -> paginateBatch(bounds.first, bounds.last + 1) }
             }
-            var pages by remember(chapters, widthPx, heightPx, settings) { mutableStateOf(firstPages) }
-            var pagesComplete by remember(chapters, widthPx, heightPx, settings) {
-                mutableStateOf(chapters.size <= 1)
-            }
+            var windowCenter by remember(chapters, widthPx, heightPx, settings) { mutableIntStateOf(startChapter) }
+            var pages by remember(chapters, widthPx, heightPx, settings) { mutableStateOf(initialPages) }
             LaunchedEffect(chapters, widthPx, heightPx, settings) {
-                pageIndex = -1 // 重新分页后按 anchor（当前阅读位置）定位
-                if (chapters.size > 1) {
-                    // 锚点章两侧交替补齐（先后面再前面），读完当前位置后相邻章节最先可用。
-                    var acc = firstPages.toMutableList()
-                    var lo = startChapter
-                    var hi = startChapter
-                    var complete = false
-                    while (!complete) {
-                        val nextHi = minOf(hi + 16, chapters.size)
-                        if (nextHi > hi) {
-                            acc += paginateBatch(hi + 1, nextHi)
-                            hi = nextHi - 1
-                        }
-                        val nextLo = maxOf(lo - 16, 0)
-                        if (nextLo < lo) {
-                            val front = paginateBatch(nextLo, lo)
-                            acc = (front + acc).toMutableList()
-                            lo = nextLo
-                            // 向前补页会整体后移页号：把已翻到的绝对页号右移，否则当前页会突然变成前面章节的内容。
-                            // 动画直接放弃（取消并停在当前页），避免半路指向旧页号。
-                            if (front.isNotEmpty()) {
-                                if (pageIndex >= 0) pageIndex += front.size
-                                animJob?.cancel()
-                                turnTarget = -1
-                                offset = 0f
-                            }
-                        }
-                        pages = acc.toList()
-                        complete = hi >= chapters.size - 1 && lo <= 0
-                        if (complete) pagesComplete = true
-                        yield()
-                    }
-                }
-                Log.i("SuyeBench", "paged ${book.id.take(8)} ${(System.nanoTime() - benchStart) / 1_000_000}ms pages=${pages.size}")
+                // 重新分页（改字号/行距/边距等）后窗口已按 anchor 章重建，按页身份重新定位
+                pageIndex = -1
+                animJob?.cancel()
+                turnTarget = -1
+                offset = 0f
             }
             LaunchedEffect(pages.isNotEmpty()) {
                 if (pages.isNotEmpty()) {
@@ -662,10 +648,18 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
                 raw.coerceIn(0, pages.lastIndex)
             }
             LaunchedEffect(pages, index) {
-                // 分页未完成时只用锚点定位、不写回进度，避免部分页表把已保存进度覆盖成第 1 页
-                if (pages.isNotEmpty() && (pagesComplete || pageIndex >= 0)) {
+                if (pages.isNotEmpty()) {
                     val page = pages[index]
                     saveProgress(context, book.id, ReadingProgress(page.chapterIndex, page.startOffset))
+                }
+            }
+            // 全书进度口径（页尾百分比）：每章正文字符数 → 章起点前缀和；窗口内每页算一个 0..100 的百分比。
+            val chapterCharCounts = remember(chapters) { IntArray(chapters.size) { chapters[it].charCount() } }
+            val chapterOffsets = remember(chapterCharCounts) { chapterOffsetsOf(chapterCharCounts) }
+            val pagePercents = remember(pages, chapterOffsets, chapterCharCounts) {
+                val ends = pageEndOffsets(pages, chapterCharCounts)
+                FloatArray(pages.size) { i ->
+                    bookPercentAt(chapterOffsets, chapterCharCounts, pages[i].chapterIndex, ends[i])
                 }
             }
             val turnWidthPx = constraints.maxWidth
@@ -683,19 +677,41 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
             // offset 是这一页的过渡进度（单位「页」，一次手势只在 [-1, 1] 内）：
             // 向左滑为负：当前页向左滑出去，下一页原地不动露出来；
             // 向右滑为正：上一页从左侧滑进来，盖在当前页上。
-            fun commitTurn(target: Int) {
-                pageIndex = target
-                anchor = ReadingProgress(pages[target].chapterIndex, pages[target].startOffset)
-                offset = 0f
+            // 窗口内按页身份（章 + 页起始偏移）找页：跨章时窗口平移、index 重排，页身份不变。
+            fun findPage(id: ReadingProgress): Int =
+                pages.indexOfFirst { it.chapterIndex == id.chapterIndex && it.startOffset == id.offset }
+
+            // 窗口平移（T25）：当前页进入邻章后把窗口重新居中到该章；旧窗口里仍在窗口内的章整章复用。
+            // turnTarget 按旧窗口的页身份映射到新窗口的 index，动画被打断后点击续翻仍指向同一页。
+            fun recenter(center: Int, keep: ReadingProgress): Int {
+                val oldTarget = if (turnTarget >= 0) pages.getOrNull(turnTarget) else null
+                val next = buildWindowPages(center, pages)
+                pages = next
+                windowCenter = center
+                turnTarget = oldTarget?.let { p ->
+                    next.indexOfFirst { it.chapterIndex == p.chapterIndex && it.startOffset == p.startOffset }
+                } ?: -1
+                return resolvePageIndex(next, keep)
             }
-            // 翻到 targetPage：一页一腿的 tween（230ms），到站才提交页码（连点/被打断后接着翻就是一腿接一腿）。
-            // 目标就是当前页时只把 offset 弹回 0。
+            fun commitTurn(target: Int) {
+                val page = pages.getOrNull(target) ?: return
+                val id = ReadingProgress(page.chapterIndex, page.startOffset)
+                anchor = id
+                offset = 0f
+                pageIndex = if (page.chapterIndex != windowCenter) recenter(page.chapterIndex, id) else target
+            }
+            // 翻到 targetPage（当前窗口内 index）：一页一腿的 tween（230ms），到站才提交页码（连点/被打断后接着翻就是一腿接一腿）。
+            // 目标按页身份跟踪：跨章时窗口平移、index 重排，页身份不变；目标就是当前页时只把 offset 弹回 0。
             fun settleTo(targetPage: Int) {
-                val clamped = targetPage.coerceIn(0, pages.lastIndex)
-                val start = curIndex()
-                turnTarget = if (clamped == start) -1 else clamped
+                if (pages.isEmpty()) return
+                val target = pages.getOrNull(targetPage.coerceIn(0, pages.lastIndex)) ?: return
+                val targetId = ReadingProgress(target.chapterIndex, target.startOffset)
+                val startPage = pages.getOrNull(curIndex())
+                val atTarget = startPage != null &&
+                    startPage.chapterIndex == targetId.chapterIndex && startPage.startOffset == targetId.offset
+                turnTarget = if (atTarget) -1 else targetPage.coerceIn(0, pages.lastIndex)
                 animJob?.cancel()
-                if (clamped == start) {
+                if (atTarget) {
                     val from = offset
                     if (from == 0f) return
                     animJob = scope.launch {
@@ -706,16 +722,20 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
                     return
                 }
                 animJob = scope.launch {
-                    var cur = start
-                    while (cur != clamped) {
-                        val dir = if (clamped > cur) -1f else 1f
+                    while (true) {
+                        val cur = curIndex()
+                        val curPage = pages.getOrNull(cur) ?: break
+                        if (curPage.chapterIndex == targetId.chapterIndex && curPage.startOffset == targetId.offset) break
+                        val targetIdx = findPage(targetId)
+                        if (targetIdx < 0) break
+                        val dir = if (targetIdx > cur) -1f else 1f
                         // 拖动半途松手 / 动画被打断后接着翻：同方向就从当前 offset 续滑，否则从 0 起步。
                         val from = if (offset * dir > 0f) offset.coerceIn(-1f, 1f) else 0f
                         if (offset != from) offset = from
                         val ms = (turnDurationMs * abs(dir - from)).toInt().coerceAtLeast(80)
                         animate(from, dir, animationSpec = tween(durationMillis = ms, easing = FastOutSlowInEasing)) { value, _ -> offset = value }
-                        cur += if (dir < 0f) 1 else -1
-                        commitTurn(cur)
+                        commitTurn(cur + if (dir < 0f) 1 else -1)
+                        turnTarget = findPage(targetId)
                     }
                     offset = 0f
                     turnTarget = -1
@@ -758,14 +778,19 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
             }
 
             val currentChapter = if (pages.isEmpty()) -1 else pages[index].chapterIndex
-            val isCurrentBookmarked = pages.isNotEmpty() && bookmarks.any {
-                resolvePageIndex(pages, ReadingProgress(it.chapterIndex, it.offset)) == index
+            // 书签按章内 offset 归属页：书签落在「同章 startOffset <= offset 的最后一页」（重新分页后仍归属该页）。
+            fun bookmarkHitsPage(mark: Bookmark, page: ReaderPage): Boolean {
+                if (mark.chapterIndex != page.chapterIndex) return false
+                var hit: ReaderPage? = null
+                for (p in pages) {
+                    if (p.chapterIndex == page.chapterIndex && p.startOffset <= mark.offset) hit = p
+                }
+                return hit?.startOffset == page.startOffset
             }
+            val isCurrentBookmarked = pages.isNotEmpty() && bookmarks.any { bookmarkHitsPage(it, pages[index]) }
             fun toggleCurrentBookmark() {
                 val page = pages.getOrNull(index) ?: return
-                val existing = bookmarks.indexOfFirst {
-                    resolvePageIndex(pages, ReadingProgress(it.chapterIndex, it.offset)) == index
-                }
+                val existing = bookmarks.indexOfFirst { bookmarkHitsPage(it, page) }
                 val updated = if (existing >= 0) {
                     bookmarks.filterIndexed { i, _ -> i != existing }
                 } else {
@@ -775,30 +800,29 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
                 bookmarks = updated
                 saveBookmarks(context, book.id, updated)
             }
-            fun jumpToPage(targetPage: Int) {
-                if (pages.isEmpty()) return
-                val target = targetPage.coerceIn(0, pages.lastIndex)
+            // 跳转到任意阅读位置（目录跳章 / 书签 / 工具栏滑块）：必要时平移窗口，再在窗口内按偏移定位。
+            fun jumpTo(target: ReadingProgress) {
+                if (chapters.isEmpty()) return
+                val ch = target.chapterIndex.coerceIn(0, chapters.lastIndex)
+                val wanted = ReadingProgress(ch, target.offset.coerceAtLeast(0))
                 animJob?.cancel()
                 turnTarget = -1
                 offset = 0f
-                pageIndex = target
-                anchor = ReadingProgress(pages[target].chapterIndex, pages[target].startOffset)
+                if (ch != windowCenter) {
+                    pages = buildWindowPages(ch, pages)
+                    windowCenter = ch
+                }
+                anchor = wanted
+                pageIndex = resolvePageIndex(pages, wanted)
             }
             fun jumpToChapter(chapterIdx: Int) {
                 if (chapters.isEmpty()) return
-                val clamped = chapterIdx.coerceIn(0, chapters.lastIndex)
-                val target = pages.indexOfFirst { it.chapterIndex == clamped }
-                if (target >= 0) {
-                    jumpToPage(target)
-                } else {
-                    // 分页还没补到这一章：记下锚点，补到后自动定位过去
-                    animJob?.cancel()
-                    turnTarget = -1
-                    offset = 0f
-                    pageIndex = -1
-                    anchor = ReadingProgress(clamped, 0)
-                }
+                jumpTo(ReadingProgress(chapterIdx.coerceIn(0, chapters.lastIndex), 0))
             }
+
+            // 章内页码：窗口含整章，chapterSpan 的首尾就是该章全部页。
+            fun chapterPageNumber(i: Int): Int = i - chapterSpan(pages, i).first + 1
+            fun chapterPageCount(i: Int): Int = chapterSpan(pages, i).let { it.last - it.first + 1 }
 
             val clockState = rememberClockState()
             val batteryState = rememberBatteryState()
@@ -821,8 +845,9 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
                         ) {
                             PageSurface(
                                 page = nextPage,
-                                pageNumber = index + 2,
-                                pageCount = pages.size,
+                                pageNumber = chapterPageNumber(index + 1),
+                                pageCount = chapterPageCount(index + 1),
+                                bookPercent = pagePercents.getOrElse(index + 1) { 0f },
                                 chapterTitle = chapters.getOrNull(nextPage.chapterIndex)?.title ?: displayTitle(book.title),
                                 book = book,
                                 store = store,
@@ -853,8 +878,9 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
                     ) {
                         PageSurface(
                             page = page,
-                            pageNumber = index + 1,
-                            pageCount = pages.size,
+                            pageNumber = chapterPageNumber(index),
+                            pageCount = chapterPageCount(index),
+                            bookPercent = pagePercents.getOrElse(index) { 0f },
                             chapterTitle = chapters.getOrNull(page.chapterIndex)?.title ?: displayTitle(book.title),
                             book = book,
                             store = store,
@@ -899,8 +925,9 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
                         ) {
                             PageSurface(
                                 page = prevPage,
-                                pageNumber = index,
-                                pageCount = pages.size,
+                                pageNumber = chapterPageNumber(index - 1),
+                                pageCount = chapterPageCount(index - 1),
+                                bookPercent = pagePercents.getOrElse(index - 1) { 0f },
                                 chapterTitle = chapters.getOrNull(prevPage.chapterIndex)?.title ?: displayTitle(book.title),
                                 book = book,
                                 store = store,
@@ -942,7 +969,7 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
                     .fillMaxSize()
                     .padding(start = sideInset, end = sideInset, top = contentTopOffset, bottom = contentBottom)
                     .testTag("reader_content")
-                    .pointerInput(pages.size, widthPx, heightPx, settings) {
+                    .pointerInput(widthPx, heightPx, settings) {
                         detectHorizontalDragGestures(
                             onDragStart = {
                                 animJob?.cancel()
@@ -1068,16 +1095,16 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
             ) {
                 ReaderToolbar(
                     chapters = chapters,
-                    pages = pages,
-                    pageIndex = index,
+                    chapterOffsets = chapterOffsets,
                     currentChapter = currentChapter,
+                    currentPercent = if (pages.isNotEmpty()) pagePercents[index] else 0f,
                     theme = theme,
                     paperColor = paperColor,
                     pillColor = pillColor,
                     lastLightTheme = lastLightTheme,
                     onPrevChapter = { jumpToChapter(currentChapter - 1) },
                     onNextChapter = { jumpToChapter(currentChapter + 1) },
-                    onJumpPage = { jumpToPage(it) },
+                    onJumpTo = { jumpTo(it) },
                     onOpenToc = {
                         tocTab = 0
                         tocRequestSearchFocus = false
@@ -1190,10 +1217,11 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
                 TocPanel(
                     book = book,
                     chapters = chapters,
-                    pages = pages,
-                    pageIndex = index,
                     currentChapter = currentChapter,
                     bookmarks = bookmarks,
+                    isCurrentBookmarked = isCurrentBookmarked,
+                    progressPercent = if (pages.isNotEmpty()) pagePercents[index] else 0f,
+                    chapterOffsets = chapterOffsets,
                     activeTab = tocTab,
                     requestSearchFocus = tocRequestSearchFocus,
                     theme = theme,
@@ -1209,11 +1237,7 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
                     },
                     onToggleCurrentBookmark = { toggleCurrentBookmark() },
                     onSelectBookmark = { mark ->
-                        animJob?.cancel()
-                        turnTarget = -1
-                        offset = 0f
-                        pageIndex = -1
-                        anchor = ReadingProgress(mark.chapterIndex, mark.offset)
+                        jumpTo(ReadingProgress(mark.chapterIndex, mark.offset))
                         panel = ReaderPanel.NONE
                     },
                     onDeleteBookmark = { i ->
@@ -1367,28 +1391,30 @@ private fun ReaderBottomMainBar(
 @Composable
 private fun ReaderToolbar(
     chapters: List<ReaderChapter>,
-    pages: List<ReaderPage>,
-    pageIndex: Int,
+    chapterOffsets: IntArray,
     currentChapter: Int,
+    currentPercent: Float,
     theme: ReaderTheme,
     paperColor: Color,
     pillColor: Color,
     lastLightTheme: ReaderTheme,
     onPrevChapter: () -> Unit,
     onNextChapter: () -> Unit,
-    onJumpPage: (Int) -> Unit,
+    onJumpTo: (ReadingProgress) -> Unit,
     onOpenToc: () -> Unit,
     onToggleNight: () -> Unit,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var draggingFraction by remember { mutableStateOf<Float?>(null) }
-    val curFraction = if (pages.size <= 1) 0f else pageIndex.toFloat() / pages.lastIndex
+    // T25 起没有全书页号：滑块表示全书字符进度（0..1），松手时按字符位置定位到章节 + 章内偏移。
+    val totalChars = chapterOffsets.lastOrNull() ?: 0
+    val canSeek = totalChars > 0
+    val curFraction = (currentPercent / 100f).coerceIn(0f, 1f)
     val activeFraction = draggingFraction ?: curFraction
-    val previewPage = if (pages.isEmpty()) 0 else (activeFraction * pages.lastIndex).roundToInt().coerceIn(0, pages.lastIndex)
-    val previewChapter = pages.getOrNull(previewPage)?.chapterIndex ?: currentChapter
+    val previewChapter = if (canSeek) locateProgress(chapterOffsets, activeFraction).chapterIndex else currentChapter
     val previewChapterTitle = chapters.getOrNull(previewChapter)?.title ?: ""
-    val percent = if (pages.isEmpty()) 0f else (previewPage + 1) * 100f / pages.size
+    val percent = activeFraction * 100f
     val canPrevChapter = currentChapter > 0
     val canNextChapter = currentChapter >= 0 && currentChapter < chapters.lastIndex
 
@@ -1415,7 +1441,7 @@ private fun ReaderToolbar(
                 )
                 Spacer(Modifier.width(12.dp))
                 Text(
-                    text = if (pages.isEmpty()) "0/0 · 0.0%" else "${previewPage + 1}/${pages.size} · ${String.format(Locale.US, "%.1f%%", percent)}",
+                    text = if (!canSeek) "0.0%" else String.format(Locale.US, "%.1f%%", percent),
                     color = theme.muted,
                     fontSize = 12.sp,
                     modifier = Modifier.testTag("toolbar_progress_text"),
@@ -1441,7 +1467,7 @@ private fun ReaderToolbar(
                         .padding(end = 10.dp, top = 10.dp, bottom = 10.dp)
                         .testTag("toolbar_prev_chapter"),
                 )
-                val sliderState = remember(pages.size) {
+                val sliderState = remember(totalChars) {
                     SliderState(value = activeFraction.coerceIn(0f, 1f))
                 }
                 LaunchedEffect(activeFraction) {
@@ -1455,13 +1481,11 @@ private fun ReaderToolbar(
                     },
                     onValueChangeFinished = {
                         draggingFraction?.let { frac ->
-                            if (pages.size > 1) {
-                                onJumpPage((frac * pages.lastIndex).roundToInt())
-                            }
+                            if (canSeek) onJumpTo(locateProgress(chapterOffsets, frac))
                         }
                         draggingFraction = null
                     },
-                    enabled = pages.size > 1,
+                    enabled = canSeek,
                     colors = SliderDefaults.colors(
                         thumbColor = theme.ink,
                         activeTrackColor = theme.ink,
@@ -1475,7 +1499,7 @@ private fun ReaderToolbar(
                             modifier = Modifier
                                 .size(16.dp)
                                 .clip(CircleShape)
-                                .background(if (pages.size > 1) theme.ink else theme.muted.copy(alpha = 0.4f))
+                                .background(if (canSeek) theme.ink else theme.muted.copy(alpha = 0.4f))
                         )
                     },
                     track = { state ->
@@ -1492,7 +1516,7 @@ private fun ReaderToolbar(
                                 modifier = Modifier
                                     .fillMaxWidth(frac)
                                     .fillMaxHeight()
-                                    .background(if (pages.size > 1) theme.ink else theme.muted.copy(alpha = 0.25f))
+                                    .background(if (canSeek) theme.ink else theme.muted.copy(alpha = 0.25f))
                             )
                         }
                     },
@@ -2515,10 +2539,11 @@ private fun TypographyPreview(
 private fun TocPanel(
     book: BookMeta,
     chapters: List<ReaderChapter>,
-    pages: List<ReaderPage>,
-    pageIndex: Int,
     currentChapter: Int,
     bookmarks: List<Bookmark>,
+    isCurrentBookmarked: Boolean,
+    progressPercent: Float,
+    chapterOffsets: IntArray,
     activeTab: Int,
     requestSearchFocus: Boolean,
     theme: ReaderTheme,
@@ -2564,10 +2589,15 @@ private fun TocPanel(
         }
     }
 
-    val marked = bookmarks.any {
-        resolvePageIndex(pages, ReadingProgress(it.chapterIndex, it.offset)) == pageIndex
+    val marked = isCurrentBookmarked
+    val progressPct = progressPercent
+    // 书签位置（T25 起没有全书页号）：章起点字符 + 书签在章内的偏移 → 全书百分比。
+    val totalChars = chapterOffsets.lastOrNull() ?: 0
+    fun bookmarkPercent(mark: Bookmark): Float {
+        if (totalChars <= 0) return 0f
+        val before = chapterOffsets.getOrElse(mark.chapterIndex) { totalChars }
+        return ((before + mark.offset.coerceAtLeast(0)).toFloat() * 100f / totalChars).coerceIn(0f, 100f)
     }
-    val progressPct = if (pages.isEmpty()) 0f else (pageIndex + 1) * 100f / pages.size
 
     Column(
         modifier = modifier
@@ -2846,7 +2876,6 @@ private fun TocPanel(
                         .padding(horizontal = 20.dp),
                 ) {
                     itemsIndexed(bookmarks) { i, mark ->
-                        val target = resolvePageIndex(pages, ReadingProgress(mark.chapterIndex, mark.offset))
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -2869,7 +2898,7 @@ private fun TocPanel(
                                     )
                                     Spacer(Modifier.height(2.dp))
                                     Text(
-                                        text = "第 ${target + 1} 页",
+                                        text = "进度 ${String.format(Locale.US, "%.1f%%", bookmarkPercent(mark))}",
                                         color = theme.muted,
                                         fontSize = 12.sp,
                                     )
@@ -3068,6 +3097,7 @@ private fun PageSurface(
     page: ReaderPage,
     pageNumber: Int,
     pageCount: Int,
+    bookPercent: Float,
     chapterTitle: String,
     book: BookMeta,
     store: LibraryStore,
@@ -3144,11 +3174,12 @@ private fun PageSurface(
                 imageCache = imageCache,
             )
         }
-        // 底部页脚：本页页码 + 当前时间 + 电量；随本页一起滑走/滑入（跨章时邻页带自己的页码）。
+        // 底部页脚：本页「章内页码 + 全书百分比」+ 当前时间 + 电量；随本页一起滑走/滑入（跨章时邻页带自己的页码）。
         // 时间/电量在 PageFooter 内部才读 State：分钟跳变/电量变化只重组这一行，不牵涉正文与分页。
         PageFooter(
             pageNumber = pageNumber,
             pageCount = pageCount,
+            bookPercent = bookPercent,
             clockState = clockState,
             batteryState = batteryState,
             theme = theme,
@@ -3157,11 +3188,12 @@ private fun PageSurface(
     }
 }
 
-/** 页脚：页码 + 时间 + 电量。读 State 的位置下沉到这里，三页共享同一份实时状态。 */
+/** 页脚：章内页码 + 全书百分比 + 时间 + 电量。读 State 的位置下沉到这里，三页共享同一份实时状态。 */
 @Composable
 private fun PageFooter(
     pageNumber: Int,
     pageCount: Int,
+    bookPercent: Float,
     clockState: State<String>,
     batteryState: State<BatteryStatus>,
     theme: ReaderTheme,
@@ -3176,7 +3208,7 @@ private fun PageFooter(
     ) {
         val mutedStyle = ReaderMutedStyle.copy(color = theme.muted)
         Text(
-            text = "$pageNumber/$pageCount",
+            text = "$pageNumber/$pageCount · ${String.format(Locale.US, "%.1f%%", bookPercent)}",
             style = mutedStyle,
             modifier = Modifier.testTag("reader_page_indicator")
         )

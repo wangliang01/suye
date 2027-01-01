@@ -42,3 +42,73 @@ fun resolvePageIndex(pages: List<ReaderPage>, progress: ReadingProgress?): Int {
         else -> 0
     }
 }
+
+/** 每章正文字符数 → 章起点前缀和（长度 = counts.size + 1，末项 = 全书总字符数）。 */
+fun chapterOffsetsOf(chapterCharCounts: IntArray): IntArray {
+    val offsets = IntArray(chapterCharCounts.size + 1)
+    for (i in chapterCharCounts.indices) offsets[i + 1] = offsets[i] + chapterCharCounts[i]
+    return offsets
+}
+
+/**
+ * 全书阅读百分比（0..100，页尾口径）：(本章之前字符 + 章内页尾偏移) / 全书总字符 * 100。
+ * 翻到全书最后一页的页尾恰为 100%；总字符 <= 0 或章号越界兜底 0。
+ */
+fun bookPercentAt(
+    chapterOffsets: IntArray,
+    chapterCharCounts: IntArray,
+    chapterIndex: Int,
+    endOffsetInChapter: Int,
+): Float {
+    val total = chapterOffsets.lastOrNull() ?: 0
+    if (total <= 0) return 0f
+    if (chapterIndex !in chapterCharCounts.indices || chapterIndex + 1 >= chapterOffsets.size) return 0f
+    val end = endOffsetInChapter.coerceIn(0, chapterCharCounts[chapterIndex])
+    return ((chapterOffsets[chapterIndex].toLong() + end) * 100f / total).coerceIn(0f, 100f)
+}
+
+/**
+ * 窗口内每一页的章内页尾偏移：同章下一页的 startOffset（分页 charOffset 连续）；
+ * 本章最后一页取该章总字符数。窗口含整章时即各页在章内的结束位置。
+ */
+fun pageEndOffsets(pages: List<ReaderPage>, chapterCharCounts: IntArray): IntArray {
+    val ends = IntArray(pages.size)
+    for (i in pages.indices) {
+        val page = pages[i]
+        val next = pages.getOrNull(i + 1)
+        ends[i] = if (next != null && next.chapterIndex == page.chapterIndex) next.startOffset
+        else chapterCharCounts.getOrElse(page.chapterIndex) { 0 }
+    }
+    return ends
+}
+
+/** 窗口内第 index 页所在章在窗口里的页范围；窗口含整章时即该章全部页（章内页码 = index - first + 1）。 */
+fun chapterSpan(pages: List<ReaderPage>, index: Int): IntRange {
+    if (index !in pages.indices) return IntRange.EMPTY
+    val chapter = pages[index].chapterIndex
+    var first = index
+    while (first > 0 && pages[first - 1].chapterIndex == chapter) first--
+    var last = index
+    while (last < pages.lastIndex && pages[last + 1].chapterIndex == chapter) last++
+    return first..last
+}
+
+/**
+ * 全书进度比例（0..1）→ 对应的章节与章内字符偏移（工具栏滑块松手跳转用）。
+ * 落在某章内（跳过 0 字符的空章）；比例 1 落在最后一页附近；总字符 <= 0 回 (0, 0)。
+ */
+fun locateProgress(chapterOffsets: IntArray, fraction: Float): ReadingProgress {
+    val chapterCount = chapterOffsets.size - 1
+    if (chapterCount <= 0) return ReadingProgress(0, 0)
+    val total = chapterOffsets.last()
+    if (total <= 0) return ReadingProgress(0, 0)
+    val clamped = if (fraction.isNaN()) 0f else fraction.coerceIn(0f, 1f)
+    val target = (clamped * total).toInt().coerceIn(0, total - 1)
+    var lo = 0
+    var hi = chapterCount - 1
+    while (lo < hi) {
+        val mid = (lo + hi + 1) / 2
+        if (chapterOffsets[mid] <= target) lo = mid else hi = mid - 1
+    }
+    return ReadingProgress(lo, target - chapterOffsets[lo])
+}
