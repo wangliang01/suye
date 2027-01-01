@@ -1,6 +1,8 @@
 package top.wlv587.suye
 
 import android.app.Activity
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.graphics.BitmapFactory
@@ -70,13 +72,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -129,9 +131,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.LifecycleOwner
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -794,8 +800,8 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
                 }
             }
 
-            val clockText = rememberClockText()
-            val batteryLevel = rememberBatteryLevel()
+            val clockState = rememberClockState()
+            val batteryState = rememberBatteryState()
             val contentTopOffset = topHeaderHeight + contentTop
 
             if (pages.isNotEmpty()) {
@@ -831,8 +837,8 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
                                 sideInset = sideInset,
                                 contentTop = contentTopOffset,
                                 contentBottom = contentBottom,
-                                clockText = clockText,
-                                batteryLevel = batteryLevel,
+                                clockState = clockState,
+                                batteryState = batteryState,
                                 onBack = onBack,
                             )
                         }
@@ -863,8 +869,8 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
                             sideInset = sideInset,
                             contentTop = contentTopOffset,
                             contentBottom = contentBottom,
-                            clockText = clockText,
-                            batteryLevel = batteryLevel,
+                            clockState = clockState,
+                            batteryState = batteryState,
                             onBack = onBack,
                         )
                         // 右缘投影：向左滑出时投在下层下一页上（贴边黑 16% → 外侧透明）；覆盖整页高度。
@@ -909,8 +915,8 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
                                 sideInset = sideInset,
                                 contentTop = contentTopOffset,
                                 contentBottom = contentBottom,
-                                clockText = clockText,
-                                batteryLevel = batteryLevel,
+                                clockState = clockState,
+                                batteryState = batteryState,
                                 onBack = onBack,
                             )
                             // 右缘投影：盖入时投在当前页上。
@@ -2915,31 +2921,101 @@ private fun PanelValue(value: String, tag: String, theme: ReaderTheme) {
     )
 }
 
+/** 页脚电量：百分比 + 是否充电。 */
+private data class BatteryStatus(val level: Int, val charging: Boolean)
+
+private fun batteryStatusOf(intent: Intent?): BatteryStatus {
+    if (intent == null) return BatteryStatus(100, false)
+    val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+    val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, 100)
+    val percent = if (level < 0 || scale <= 0) 100 else level * 100 / scale
+    // 和系统状态栏同口径：看「有没有插电」而不是 status —— 插着电但未充（NOT_CHARGING）
+    // 或模拟器 mock 只改 powered 不改 status 时，status 会漏判。
+    val charging = intent.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0
+    return BatteryStatus(percent, charging)
+}
+
+/**
+ * 页脚时间：TIME_TICK 每分钟整分触发一次，改时间/改时区立即刷新，ON_RESUME 兑底
+ * （后台被冻结时广播可能滞后，切回前台补一次）。
+ * 返回 State 而不是字符串：三页页脚读同一个 State，翻页中滑出的邻页也拿到同一份时间。
+ */
 @Composable
-private fun rememberClockText(): String {
-    val format = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
-    val text by produceState(initialValue = format.format(Date())) {
-        while (true) {
-            value = format.format(Date())
-            delay(20_000)
+private fun rememberClockState(): State<String> {
+    val context = LocalContext.current
+    val formatter = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
+    val state = remember { mutableStateOf(formatter.format(Date())) }
+    DisposableEffect(context) {
+        fun refresh() {
+            state.value = formatter.format(Date())
+        }
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(c: Context?, intent: Intent?) {
+                refresh()
+            }
+        }
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_TIME_TICK)
+            addAction(Intent.ACTION_TIME_CHANGED)
+            addAction(Intent.ACTION_TIMEZONE_CHANGED)
+        }
+        // TIME_TICK / TIME_CHANGED / TIMEZONE_CHANGED 是系统（uid=-1）发的受保护广播：
+        // 用 RECEIVER_NOT_EXPORTED 会被 BroadcastQueue 以 Exported Denial 拦掉，必须 EXPORTED。
+        ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_EXPORTED)
+        val owner = context as? LifecycleOwner
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) refresh()
+        }
+        owner?.lifecycle?.addObserver(observer)
+        onDispose {
+            context.unregisterReceiver(receiver)
+            owner?.lifecycle?.removeObserver(observer)
         }
     }
-    return text
+    return state
 }
 
+/**
+ * 页脚电量：动态接收 ACTION_BATTERY_CHANGED（电量/充电状态变化时系统都会发），
+ * 不再只在首次组合时读一次粘性广播快照；onDispose 反注册，退出阅读页即释放。
+ * ACTION_BATTERY_CHANGED 是系统（uid=-1）发的受保护广播：RECEIVER_NOT_EXPORTED
+ * 会被 BroadcastQueue 以 Exported Denial 拦掉，必须 RECEIVER_EXPORTED（只有系统能发这个 action，安全）。
+ */
 @Composable
-private fun rememberBatteryLevel(): Int {
+private fun rememberBatteryState(): State<BatteryStatus> {
     val context = LocalContext.current
-    return remember {
-        val intent = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
-        val level = intent?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
-        val scale = intent?.getIntExtra(BatteryManager.EXTRA_SCALE, 100) ?: 100
-        if (level < 0 || scale <= 0) 100 else level * 100 / scale
+    val state = remember {
+        mutableStateOf(
+            batteryStatusOf(
+                ContextCompat.registerReceiver(
+                    context,
+                    null,
+                    IntentFilter(Intent.ACTION_BATTERY_CHANGED),
+                    ContextCompat.RECEIVER_EXPORTED,
+                )
+            )
+        )
     }
+    DisposableEffect(context) {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(c: Context?, intent: Intent?) {
+                if (intent != null) state.value = batteryStatusOf(intent)
+            }
+        }
+        ContextCompat.registerReceiver(
+            context,
+            receiver,
+            IntentFilter(Intent.ACTION_BATTERY_CHANGED),
+            ContextCompat.RECEIVER_EXPORTED,
+        )
+        onDispose { context.unregisterReceiver(receiver) }
+    }
+    return state
 }
 
+/** 页脚电量图标；充电时填充条变淡并在体内叠一道闪电。 */
 @Composable
-private fun BatteryIcon(level: Int, color: Color) {
+private fun BatteryIcon(status: BatteryStatus, color: Color) {
     Canvas(modifier = Modifier.size(width = 22.dp, height = 11.dp)) {
         val stroke = 1.dp.toPx()
         val capWidth = 2.dp.toPx()
@@ -2957,12 +3033,30 @@ private fun BatteryIcon(level: Int, color: Color) {
             size = Size(capWidth, size.height * 0.4f)
         )
         val inset = stroke * 1.8f
-        val fillWidth = (bodyWidth - inset * 2) * (level.coerceIn(0, 100) / 100f)
+        val fillWidth = (bodyWidth - inset * 2) * (status.level.coerceIn(0, 100) / 100f)
         if (fillWidth > 0f) {
             drawRect(
-                color = color,
+                color = if (status.charging) color.copy(alpha = 0.35f) else color,
                 topLeft = Offset(inset, inset),
                 size = Size(fillWidth, size.height - inset * 2)
+            )
+        }
+        if (status.charging) {
+            // 闪电用实色压在淡填充上：低电量时也不会和纸底糊在一起。
+            val cx = bodyWidth / 2
+            val top = inset * 1.4f
+            val bottom = size.height - inset * 1.4f
+            val mid = (top + bottom) / 2
+            val half = 1.5.dp.toPx()
+            drawPath(
+                path = Path().apply {
+                    moveTo(cx + half, top)
+                    lineTo(cx - half, mid)
+                    lineTo(cx + half * 0.2f, mid)
+                    lineTo(cx - half, bottom)
+                },
+                color = color,
+                style = Stroke(width = 1.2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
             )
         }
     }
@@ -2988,8 +3082,8 @@ private fun PageSurface(
     sideInset: Dp,
     contentTop: Dp,
     contentBottom: Dp,
-    clockText: String,
-    batteryLevel: Int,
+    clockState: State<String>,
+    batteryState: State<BatteryStatus>,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -3051,25 +3145,45 @@ private fun PageSurface(
             )
         }
         // 底部页脚：本页页码 + 当前时间 + 电量；随本页一起滑走/滑入（跨章时邻页带自己的页码）。
-        Row(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .padding(start = 24.dp, end = 24.dp, bottom = 16.dp)
-                .testTag("reader_footer"),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            val mutedStyle = ReaderMutedStyle.copy(color = theme.muted)
-            Text(
-                text = "$pageNumber/$pageCount",
-                style = mutedStyle,
-                modifier = Modifier.testTag("reader_page_indicator")
-            )
-            Spacer(Modifier.weight(1f))
-            Text(text = clockText, style = mutedStyle)
-            Spacer(Modifier.width(6.dp))
-            BatteryIcon(level = batteryLevel, color = theme.muted)
-        }
+        // 时间/电量在 PageFooter 内部才读 State：分钟跳变/电量变化只重组这一行，不牵涉正文与分页。
+        PageFooter(
+            pageNumber = pageNumber,
+            pageCount = pageCount,
+            clockState = clockState,
+            batteryState = batteryState,
+            theme = theme,
+            modifier = Modifier.align(Alignment.BottomCenter),
+        )
+    }
+}
+
+/** 页脚：页码 + 时间 + 电量。读 State 的位置下沉到这里，三页共享同一份实时状态。 */
+@Composable
+private fun PageFooter(
+    pageNumber: Int,
+    pageCount: Int,
+    clockState: State<String>,
+    batteryState: State<BatteryStatus>,
+    theme: ReaderTheme,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(start = 24.dp, end = 24.dp, bottom = 16.dp)
+            .testTag("reader_footer"),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        val mutedStyle = ReaderMutedStyle.copy(color = theme.muted)
+        Text(
+            text = "$pageNumber/$pageCount",
+            style = mutedStyle,
+            modifier = Modifier.testTag("reader_page_indicator")
+        )
+        Spacer(Modifier.weight(1f))
+        Text(text = clockState.value, style = mutedStyle)
+        Spacer(Modifier.width(6.dp))
+        BatteryIcon(status = batteryState.value, color = theme.muted)
     }
 }
 

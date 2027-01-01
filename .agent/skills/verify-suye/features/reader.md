@@ -80,8 +80,17 @@ Preconditions:
   - 公版书：`21-qingbian-p1.png/xml`（情变.txt 缩进标记硬换行合并）。
   - 用户反馈三本 before/after：`run-007/before-long-title.png`、`after-long-title.png`、`before-sanguo-txt.png`、`after-sanguo-txt.png`、`after-sanguo-txt-heading.xml`、`before-hlm-epub.png`、`after-hlm-epub.png`。
 
+- **页脚时间/电量实时刷新（T24）。** 证据 `verification/evidence/reader/run-016/`（进 sample 阅读页后不必重启）：
+  - 电量：`dumpsys battery unplug` + `dumpsys battery set level 42` → 等 1.5s 截图，页脚电池图标填充条变短；逐像素对比整屏只应有页脚区域变化（本次 462 px，正文 0）。
+  - 插拔电：`dumpsys battery set ac 1` → 图标出现闪电（淡填充）；`set ac 0` → 闪电消失。
+  - 时间：等跨分钟（或 `settings put global auto_time 0` + `date 010106402027.00` 改系统时间），页脚时间立即变（05:19 → 05:20 → 06:40）。
+  - 回前台：HOME → 改时间 → `am start -n top.wlv587.suye/.MainActivity`，页脚即最新（ON_RESUME 兑底）。
+  - 不重分页：`logcat -c` 后改电量/时间，`logcat -d | grep SuyeBench` 应为 0 行，`reader_page_indicator` 页码不变。
+  - 收尾：`dumpsys battery reset`、`settings put global auto_time 1`。
+
 ## Gotchas
 
+- T24（2027-01-01）页脚时间/电量：`PageSurface` 不再收 `clockText: String`/`batteryLevel: Int`，改收 `rememberClockState(): State<String>` 与 `rememberBatteryState(): State<BatteryStatus>`，**在 `PageFooter` 内部才 `.value`**（分钟/电量变化只重组页脚，不牵涉正文与分页；三页缓冲共享同一份 State，翻页中滑出的邻页拿到同一时间）。两个播送必须用 `ContextCompat.RECEIVER_EXPORTED`：`ACTION_BATTERY_CHANGED` / `ACTION_TIME_TICK` / `TIME_CHANGED` / `TIMEZONE_CHANGED` 都是系统（from null, uid=-1）发的受保护广播，用 `RECEIVER_NOT_EXPORTED` 会被 BroadcastQueue 以 `Exported Denial` 拦掉（`logcat | grep 'Exported Denial'`，时间完全不更新、电量只在首次组合的粘性快照里）。充电判定用 `EXTRA_PLUGGED != 0` 而非 `EXTRA_STATUS`：插电未充、以及模拟器 `dumpsys battery unplug` 只改 powered 不改 status 时，status 会漏判。反注册在 `DisposableEffect` 的 `onDispose`（连同 `LifecycleEventObserver` 的 removeObserver）。
 - T2（2026-12-30）版面重做为番茄式沉浸阅读页（依据用户提供的番茄截图实测）：`reader/Pagination.kt` 定义配色与样式（纸底 `#E8E3CF`、墨色 `#17140D`、暖灰 `#8C8774`；标题粗体宋体）；`ReaderScreen` 隐藏系统栏并绘制顶部返回标签、底部「页码 + HH:mm + 电量」。
 - T17（2026-12-31）整页跟手：`PageSurface`（页眉安全区 + `PageContent` + 页脚安全区 + 不透明纸底 `paperColor`）放进三页缓冲各自的 `Box(fillMaxSize)`，由 `graphicsLayer.translationX` 整页位移；`clockText`/`batteryLevel` 在根节点取一次传给三页。**手势层（`reader_content` + 三个 1/3 热区）必须放在纸张层之后（z 序在上）**：放到纸张层下面时 ui.xml 里 `reader_content`/`reader_menu`/`reader_prev`/`reader_next` 的 bounds 会被裁到首个正文段底部（y=559 而非 273），tap 坐标也随之偏移；页眉/页脚在手势层 padding 之外仍可直接点。投影色：浅色 `Color.Black 16%`、夜间 `Color.Black 45%`（夜间纸底 `#141312` 上 16% 只压暗 1 级、几乎不可见）。滑动中帧的无障碍树会同时列出两页各自的 `reader_header_title`/`reader_footer`（下一帧静止页 + 当前页被平移），断言稳态单页时用静止后的 XML。
 - T18（2026-12-31）番茄截图对齐：三张番茄参考图（阅读/目录/设置）驱动的覆层重构，**零 Scrim 渐变、零 1dp `seamColor` 描线、零面板阴影**；`typo_scrim` 只在面板打开时作为透明空白点击区入树（无背景色）；`paperColor = theme.effectivePaper(customPaperArgb)` 统一用于正文、顶栏、底栏、目录、设置；自定义纸色仅在浅色主题生效（夜间锁定深色纸底 #141312）；`bambooTexture && !theme.isDark` 才在 `PageSurface` 右上/左下画 3 笔轻量竹叶角纹；`settingsSubPage` 子页在 `panel == NONE` 时复位 MAIN；`brightness` 用 `window.attributes.screenBrightness`（-1 为系统默认，`DisposableEffect` 退出时复位），`keepScreenOn` 用 `FLAG_KEEP_SCREEN_ON`（退出清除）；`BackHandler` 在设置子页先回 MAIN 再关面板。三主题截图与像素采样见 `verification/evidence/reader/run-013/results.txt`。

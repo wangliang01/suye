@@ -1,0 +1,110 @@
+T24 阅读页页脚时间/电量实时刷新 —— 验证记录（2026-01-01）
+环境：emulator-5554（AVD suye_api33，1080×2400，420dpi），debug 包 top.wlv587.suye，宿主 Windows 11
+
+## 1. 问题与根因
+
+用户反馈：翻页时页脚不显示当前电量、时间也不是实时的，必须重进应用才拿到最新数据。
+
+根因（app/src/main/java/top/wlv587/suye/MainActivity.kt）：
+- rememberBatteryLevel()：`remember { context.registerReceiver(null, ACTION_BATTERY_CHANGED) }`
+  只在首次组合时读一次「粘性广播快照」，之后永不更新 —— 页脚电量是照片，不是仪表。
+- rememberClockText()：produceState + `delay(20_000)` 轮询，跨分钟最多滞后 20s；
+  切后台被冻结时协程暂停，回前台不会立即补一次。
+
+## 2. 改法
+
+只动状态采集与页脚绑定，未改 Rust 解析、分页引擎、翻页动画与纯本地边界。
+
+1. `rememberClockState(): State<String>`
+   - 动态注册 ACTION_TIME_TICK（系统每分钟整分发一次）/ ACTION_TIME_CHANGED / ACTION_TIMEZONE_CHANGED；
+   - LifecycleEventObserver 监听 ON_RESUME 兜底刷新（后台冻结时广播可能滞后）；
+   - onDispose 里 unregisterReceiver + removeObserver。
+2. `rememberBatteryState(): State<BatteryStatus>`
+   - BatteryStatus(level: Int, charging: Boolean)；
+   - 动态注册 ACTION_BATTERY_CHANGED（电量变化、插拔电系统都会重发），onDispose 反注册；
+   - charging 判定用 `EXTRA_PLUGGED != 0`（与系统状态栏同口径），不用 EXTRA_STATUS：
+     插着电但 NOT_CHARGING 时 status 会漏判，模拟器 `dumpsys battery unplug` 也只改 powered 不改 status。
+3. `PageFooter` 下沉：三页缓冲（index+1 / index / index-1）的 PageSurface 不再收 `clockText: String` /
+   `batteryLevel: Int`，改收同一份 `State<String>` / `State<BatteryStatus>`，在 PageFooter 内部才 `.value`；
+   分钟跳变/电量变化只重组页脚这一行，正文与分页不参与。
+4. `BatteryIcon(status, color)`：充电时填充条 alpha 0.35 + 体内叠一道实色闪电。
+
+关键坑：两个广播都是系统（from null, uid=-1）发的受保护广播，用 `ContextCompat.RECEIVER_NOT_EXPORTED`
+会被 BroadcastQueue 拦掉（见 §7），必须 `RECEIVER_EXPORTED`（只有系统能发这些 action，安全）。
+
+## 3. 电量实时刷新（不重启、不离开阅读页）
+
+- 基线 `01-baseline-100-charging.png`：dumpsys battery = AC powered true / status 2 / level 100。
+- `dumpsys battery unplug` + `set level 42` → `02-level42-unplugged.png`。
+  逐像素：footer 右侧（x 900-1080, y 2260-2400）变化 462 px；**整屏变化也是 462 px**，
+  即全部差异都在电池图标上，正文区 0 像素变化。电池图标中带墨迹右端从 1006 → 987（填充条缩短）。
+
+## 4. 时间实时刷新
+
+- 跨分钟：设备 05:19:54 页脚 `05:19`（`03-time-tick.png/.xml`）；12s 后 05:20:22 页脚 `05:20`（`04-time-tick.png/.xml`）。
+- 改系统时间（`settings put global auto_time 0; date 010106402027.00`）：设备 06:40:01，页脚立刻 `06:40`（`05-time-changed.png/.xml`）。
+- 返回书架再进（`06-back-to-shelf.xml`、`07-reopen.png/.xml`）：页脚 `06:40`。
+- 切后台 → 改时间到 09:15 → 回前台（HOME + am start）：页脚 `09:15`、页码 `1/6`（`08-resume-time.png/.xml`），ON_RESUME 兜底生效。
+
+## 5. 三页缓冲共享同一份状态
+
+- 翻两页后 `09-page3-footer.xml`：`3/6` + `09:15`。
+- 拖动中间帧（未松手）`10-midturn-footer.xml`：无障碍树里同时有 2 个 `reader_footer`，
+  两个时间都是 `09:15`，页码指示 `4/6`，页眉出现「第二章 午后」——邻页带自己的页码、同一份实时时间。
+  松手落定 `11-after-turn.xml`：`4/6`。
+
+## 6. 不触发重分页
+
+- 重启应用进 sample（重置 logcat）后确认打点正常：parse 119ms chapters=3、`paged 393ms pages=6`。
+- 然后 `logcat -c`，连续 `dumpsys battery set level 30` → `70`、改时间到 11:05，等 5s：
+  logcat 中 SuyeBench 打点 **0 行**（无 parse / 无 paged），页脚 `11:05`、页码仍 `4/6`（`20-no-repaginate-logcat.txt`、`21-after-refresh.xml`）。
+
+## 7. 广播必须 EXPORTED（自查发现并修复）
+
+用 RECEIVER_NOT_EXPORTED 时系统日志出现：
+  `W BroadcastQueue: Exported Denial: sending Intent { act=android.intent.action.BATTERY_CHANGED ... }
+   from null (uid=-1) ... not specifying RECEIVER_EXPORTED`
+`logcat -d | grep -c 'Exported Denial.*BATTERY_CHANGED'` = 5（TIME_TICK 同类，只是采样窗口内没撞上）。
+改成 `ContextCompat.RECEIVER_EXPORTED` 后重新构建安装：denials = 0，重新做改电量验证仍实时生效（`23`→`24`：
+35% 未插电，图标墨迹 1282 → 967 px）。
+
+## 8. 四种电池状态渲染
+
+修复 charging 判定后（`EXTRA_PLUGGED`）：
+- `15-level20-unplugged-fixed.png`：20% 实心填充，无闪电（图标墨迹 841 px）
+- `16-level20-charging-fixed.png`：20% 淡填充 + 闪电（879 px）
+- `17-level100-charging-fixed.png`：满格淡填充 + 闪电（1448 px）
+- `18-level100-unplugged-fixed.png`：满格实心，无闪电（1555 px）
+- `19-battery-icon-compare-fixed.png`：四态并排放大对照。
+实时切换：35% 未插电 → `set ac 1` 闪电出现（`25`，993 px）→ `set ac 0` 闪电消失（`26`，967 px）；
+两张图整屏差异 413 px，全部落在页脚电池图标内。
+
+## 9. 无泄漏 / 无崩溃
+
+- 单次进出 + 慢拖 + 多次改电量：`logcat.txt` 中 `Receiver not registered` 0、leak 警告 0、FATAL 0。
+- 连续 5 次「返回书架 → 重进阅读页」（`22-leak-check-logcat.txt`）：
+  `Receiver not registered` 0、`leaked/ReceiverLeaked/IntentReceiverLeaked` 0、`FATAL` 0、
+  含 `top.wlv587.suye` 的 Exception 0（日志里 12 条 Exception 全部来自后台 YouTubeMusic 进程）。
+
+## 10. release 包冒烟
+
+v0.1.13（versionCode 14，T22+T23+T24 合并）重新构建并安装（先卸 debug）：
+`app-release.apk` 16,687,386 bytes，sha256 `9bce173a…`。
+- 导入 sample → 进阅读页 `1/6` `05:39`（`27-release-baseline.png/.xml`）。
+- `dumpsys battery unplug` + `set level 27` → `28-release-level27.png`：整屏差异 924 px，
+  包围盒 x 963-1006 / y 2328-2348，完全落在电池图标内部。
+- 改系统时间到 13:20 → 页脚 `13:20`，页码仍 `1/6`（`28-release-level27.xml`）。
+- `Exported Denial` 0 条，SuyeBench 打点 0 行（无重分页）。
+
+## 11. 收尾
+
+- `adb shell dumpsys battery reset`、`settings put global auto_time 1`，设备时间与电池恢复。
+- 未改：Rust 解析、分页引擎（Pagination）、翻页动画（offset/turnTarget）、存储格式与纯本地边界。
+
+## 文件索引
+
+01 基线 / 02 42% 未插电 / 03-04 跨分钟 / 05 改时间 / 06-07 返回重进 / 08 后台回前台 /
+09 第三页页脚 / 10-11 拖动中间帧与落定 / 12-14 charging 判定修复前 / 15-19 修复后四态 /
+20 无重分页打点 / 21 刷新后页脚 / 22 5 次进出泄漏检查 / 23-26 EXPORTED 修复后复测 /
+27-28 release 包冒烟 / logcat.txt、results.txt
+注：crop-*.png 为页脚放大裁图（3 倍，NEAREST）。
