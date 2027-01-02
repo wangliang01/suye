@@ -1,14 +1,14 @@
 # 书架与导入
 
-书架是应用入口页：纸墨风顶栏（大标题「素页」+ 副标题「书架 · N 本」+ 右上角墨色「导入」按钮）；有书时是 3 列封面网格——每本书一张宣纸竹影封面（内置底图 `res/drawable-nodpi/cover_default.webp` 864×1152：宣纸底、右上/左下墨竹、双线框、右下角朱砂「素」印，上面叠宋体书名居中、按最长单词自适应字号），封面下是书名（最多 2 行省略）与进度：有章节结构的书显示「{当前章}章/{总章数}章」，无章节结构（单章 / 未切章）的书显示「已读 X%」；空书架显示线描书页图标和空态文案。点击封面、书名或进度文案打开/继续阅读。
+书架是应用入口页：纸墨风顶栏（大标题「素页」+ 副标题「书架 · N 本」+ 右上角墨色「导入」按钮）；有书时是 3 列封面网格——每本书的封面优先用 EPUB 内嵌封面（T31，导入时抽到 `<书目录>/cover.img`，`BookCover` 整张 `Crop` 铺满且不叠书名，节点 `book_cover_image_<id>`），没有内嵌封面时用内置宣纸竹影底图 `res/drawable-nodpi/cover_default.webp` 864×1152（宣纸底、右上/左下墨竹、双线框、右下角朱砂「素」印，该底图上再叠宋体书名居中、按最长单词自适应字号），封面下是书名（最多 2 行省略）与进度：有章节结构的书显示「{当前章}章/{总章数}章」，无章节结构（单章 / 未切章）的书显示「已读 X%」；空书架显示线描书页图标和空态文案。点击封面、书名或进度文案打开/继续阅读。
 
 ## Sub-features
 
 - `shelf-empty` 空书架显示空态文案「书架空空如也」和提示「导入一本 TXT 或 EPUB 开始阅读」，上方有线描书页图标，副标题为「书架」。
 - `shelf-import-entry` 点右上角墨色「导入」按钮（resource-id `import_fab`）打开系统文件选择器。
 - `shelf-import` 导入本地 TXT / EPUB 文件：解析成功后出现在书架（TXT 已实现 T1；EPUB 已实现 T7）。按文件名扩展名分派：`.epub` 走 EPUB 解析（书名取 OPF 元数据 `dc:title`，为空才退回文件名），其余走 TXT（书名 = 文件名去扩展名）。导入时把解析出的章节总数写入 `meta.json` 的 `chapterCount`。T26 起导入是流式落盘（`copyTo` 到 `filesDir/library/<id>/source.bin`，不整包读进 Java 堆），EPUB 解析/读图都按 `source.bin` 路径直读——373MB 的《降魔修心：彩绘西游记》可正常导入（见 `reader.md` T26）。
-- `shelf-import-reject` 解析失败时 Toast 报错且不入库：固定版式 EPUB → 「导入失败：不支持固定版式 EPUB」；损坏/非法 EPUB → 「导入失败：EPUB 文件无效或已损坏」；空文件 → 「导入失败：文件为空」。
-- `shelf-list` 3 列封面网格（`GridCells.Fixed(3)`，列距 12dp / 行距 20dp / 左右边距 20dp，封面圆角 4dp）：`book_list` 下每项 `book_item_<uuid>` 含封面、书名（≤ 2 行省略）与进度 `N章/M章` 或 `已读 X%`；**不再显示 TXT/EPUB 格式标签**（T20）。整卡可点，底部进度文案即继续阅读入口。
+- `shelf-import-reject` 解析失败时 Toast 报错且不入库：损坏/非法 EPUB → 「导入失败：EPUB 文件无效或已损坏」；空文件 → 「导入失败：文件为空」。
+- `shelf-list` 3 列封面网格（`GridCells.Fixed(3)`，列距 12dp / 行距 20dp / 左右边距 20dp，封面圆角 4dp）：`book_list` 下每项 `book_item_<uuid>` 含封面、书名（≤ 2 行省略）与进度 `N章/M章` 或 `已读 X%`；**不再显示 TXT/EPUB 格式标签**（T20）。有内嵌封面的书封面区是 `book_cover_image_<uuid>` 节点（T31），此时不叠书名文字。整卡可点，底部进度文案即继续阅读入口。
 - `shelf-progress` 分流规则见 `library/ShelfProgress.kt` 的 `shelfProgressLabel(chapterCount, totalChars, progress)`（T20d）：
   - **有章节结构（章节数 > 1）**：`{当前章}章/{总章数}章`（当前章 = `reader_progress.chapterIndex + 1`，未读 `0章/M章`，越界夹紧 0..M）。总章数来自 `meta.json` 的 `chapterCount`：导入时写入；旧书为 0，由书架展示时的后台解析（或阅读页 `LaunchedEffect`）经 `LibraryStore.updateChapterCount` 回填。
   - **无章节结构（章节数 <= 1，含单章整本 / 未切章）**：`已读 X%`，X = `progress.offset * 100 / totalChars` 向下取整夹紧 0..100；无进度或 totalChars <= 0 兜底 `已读 0%`。`totalChars` 是首章正文段落文本长度之和（`Chapter.charCount()` / `EpubChapter.charCount()`，与分页 `startOffset` 同口径），由 `LibraryStore.readBookStats` 只读解析 source.bin 得到，**不落盘**；`SuyeApp` 只给「旧书 chapterCount=0」与「单章且有进度」两类书后台解析一次并缓存在内存（App 层）。
@@ -41,7 +41,8 @@ Preconditions:
 - **无章节结构书显示百分比（T20d）。** 用 `verification/fixtures/single-chapter.txt`（7 段 1079 字、无章节标记 → 解析兜底 1 章「正文」、4 页）：未读书架显示 `已读 0%`；打开即返回（`reader_progress` = `0:0`）仍 `已读 0%`；翻 2 页（3/4 页，`0:596`）返回书架显示 `已读 55%`（596*100/1079=55）；force-stop 重启仍是 `已读 55%`（totalChars 后台重新解析、不落盘）。`run-as` 查看 `shared_prefs/reader_progress.xml` 核对 offset，与 fixture 段落总字数换算。
 - **持久化。** `adb -s emulator-5554 shell am force-stop top.wlv587.suye` → `suye-verify.sh launch` → 书架仍有 `sample` 与进度文案。
 - **导入 EPUB（T7）。** 前提：样例已推送到设备：`MSYS_NO_PATHCONV=1 adb -s emulator-5554 push verification/fixtures/sample.epub /sdcard/Download/sample.epub` 和 `... fixed-layout.epub /sdcard/Download/fixed-layout.epub`；必要时发媒体扫描广播 `adb shell am broadcast -a android.intent.action.MEDIA_SCAN_FILE -d file:///sdcard/Download/sample.epub`（DocumentsUI 的 Downloads 视图只列已索引文件，刚 push 的文件可能不出现）。然后 `tap-id import_fab` → `tap-desc "Show roots"` → `tap-text Downloads` → `tap-text sample.epub`。回到素页后 0.3 秒内 `toast-text` 输出 `text=已导入：素页样例`（脚本按空格截断，真实 Toast 为「已导入：素页样例 EPUB」，见 Gotchas）；书架出现 `text="素页样例 EPUB"` 与 `resource-id="book_item_<uuid>"`（书名来自 OPF `dc:title`，不是文件名），进度为 `0章/2章`。
-- **拒绝固定版式 EPUB（T7）。** 同路径选 `fixed-layout.epub` → `toast-text` 输出 `text=导入失败：不支持固定版式 EPUB`；书架不变（仍只有之前的书），空书架时仍是「书架空空如也」。
+- **固定版式 EPUB 现在能导入（T31，取代 T7 的「拒绝」）。** 同路径选 `fixed-layout.epub`（文字页）或 `fixed-layout-image.epub`（两页纯图 + EPUB3 封面）→ `toast-text` 输出 `text=已导入：固定版式样例` / `text=已导入：固定版式图册`，书架出现新书，打开见 `reader.md`。
+- **内嵌封面（T31）。** 导入 `cover.epub`（EPUB2 `<meta name="cover">`）或《我就是你啊》→ `<书目录>/cover.img` 非空（cover.epub 10,694 bytes；wojiushini 52,220 bytes），书架封面区渲成 `book_cover_image_<id>`，与源图 3:4 Crop 后逐像素平均差 < 2。无内嵌封面的书（sample.epub / fixed-layout.epub）目录下 `cover.img` 为 0 字节（负面缓存），书架回退内置底图 + 宋体书名。
 - **旧书 chapterCount 降级与回填（T20）。** 把某本书 `meta.json` 里的 `chapterCount` 删掉（`run-as` 改写），force-stop 重启：该书进度显示「未读」；点开一次（阅读页解析完成 `LaunchedEffect` 回写）→ `tap-id reader_back` → 书架重读为 `N章/M章`。
 - **长按多选与重置进度（T30）。** 前提：书架 ≥ 2 本、其中 sample 与 single-paragraph-60k 有进度。长按卡片：`MSYS_NO_PATHCONV=1 adb -s emulator-5554 shell input swipe <x> <y> <x> <y> 800`（卡片中心坐标从 `dump-ui` 的 `book_item_*` bounds 取）。期望：`shelf_selection_top_bar`、`shelf_bottom_bar` 出现；文本「全选」「书架」「已选择 1 本」「完成」「重置进度」「删除」；被长按卡片 `checked="true"`，`book_check_<id>` 在封面右上角且 bounds 在封面内。点另一张卡 → 「已选择 2 本」且不进阅读页；点 `shelf_select_all` → 文案变「取消全选」+「已选择 8 本」+ 全部卡片 `checked="true"`；再点 → 「全选」+「已选择 0 本」+ 两按钮 `enabled="false"`。选有进度的书点 `shelf_reset_progress` → `toast-text` 含「已重置 2 本书的进度」；进度文案变 `0章/3章` / `已读 0%`，仍在多选态；`adb shell su 0 cat /data/data/top.wlv587.suye/shared_prefs/reader_progress.xml` 只剩所选 key 被删（需要 `adb root`）。点 `shelf_done` 退出；force-stop 重启文案保留。
 - **批量删除（T30）。** 多选 2 本 → 点 `shelf_delete` → 出现弹窗（**按 text 点**「取消」/「删除」，弹窗内 testTag 不暴露为 resource-id）：标题「删除所选 2 本书？」、正文含「本地文件」「无法恢复」。点「取消」→ 弹窗消失、选中与书数不变。再点 `shelf_delete` → 点「删除」→ `toast-text` 含「已删除 2 本书」，书架回到原书数、被删卡片消失、无选中（普通顶栏）；`ls /data/data/top.wlv587.suye/files/library/` 无被删 id，`reader_progress.xml` / `reader_bookmarks.xml` 无被删 id、其余保留。删到最后一本 → Toast「已删除 1 本书」并回到空态（`shelf_selection_top_bar` 消失、`import_fab` 在）。
@@ -69,7 +70,7 @@ Preconditions:
 - DocumentsUI 的 Downloads 视图只显示媒体库已索引的文件；刚 push 的 `.epub` 可能不出现，发媒体扫描广播或等待片刻再打开选择器。选择器里条目用 `content-desc="Preview the file <名字>"` 定位，点 `tap-text <名字>` 选中。
 - `toast-text` 必须在点击后约 2 秒内执行；脚本里是 `tap-text <文件> >/dev/null` 后 `sleep 0.3` 再抓。
 - 封面书名自适应字号：最长的一个词放不进内框宽度就按比例缩小（下限 11sp），所以 `large-10mb` 这类英文书名不会被从单词中间断开（`coverTitleSize`）。封面内书名最多 3 行省略；封面下方书名固定 2 行省略（T20）。
-- 封面是内置整图（T20c，2027-01-01 起）：`res/drawable-nodpi/cover_default.webp`（用户提供的 864×1152 PNG 原图 911KB → WebP q82 70KB），`BookCover` 只做 `Image(ContentScale.Crop)` + 宋体书名叠加；图自带双线框、墨竹、朱砂「素」印（UI 树里因此不再有单独的「素」文本节点，也不能再按「素」节点判断封面）。封面比例 `aspectRatio(0.75f)` 与底图 3:4 一致（原 0.72）。手绘复刻三版（T20 竹影 v1–v5、T20b 渐变/噪点/书脊 `drawCoverTexture`）均已删除，`CoverTones` 散色也不再用；要改封面观感请直接换底图图片。缩略封面（目录面板 `compact`）用同一张图。EPUB 内嵌封面图未解析，所有书统一走默认底图。
+- 封面是内置整图（T20c，2027-01-01 起）：`res/drawable-nodpi/cover_default.webp`（用户提供的 864×1152 PNG 原图 911KB → WebP q82 70KB），`BookCover` 只做 `Image(ContentScale.Crop)` + 宋体书名叠加；图自带双线框、墨竹、朱砂「素」印（UI 树里因此不再有单独的「素」文本节点，也不能再按「素」节点判断封面）。封面比例 `aspectRatio(0.75f)` 与底图 3:4 一致（原 0.72）。手绘复刻三版（T20 竹影 v1–v5、T20b 渐变/噪点/书脊 `drawCoverTexture`）均已删除，`CoverTones` 散色也不再用；要改封面观感请直接换底图图片。缩略封面（目录面板 `compact`）用同一张图。EPUB 内嵌封面按 EPUB3 `properties="cover-image"` → EPUB2 `<meta name="cover">` → 书脊首页首图（仅当该页全是图）依次取，取到即抽 `<书目录>/cover.img`（`LibraryStore.loadCoverBitmap` 按 2 的幂 `inSampleSize` 解到最大边 ≤ 540px，`ShelfCoverCache` 书架/目录缩略图共用，缺失走负面缓存不反复开 zip）；取不到才回退默认底图 + 书名。
 - 品牌资源由 `py scripts/make-logo.py` 从 `docs/branding/logo-source.png`（1024×1024 原图）生成：`drawable/logo_suye.png`（256px 透明底）、各密度 `mipmap-*/ic_launcher.png` + `ic_launcher_foreground.png`、`mipmap-anydpi-v26/ic_launcher.xml`、`values/colors.xml`。改 Logo 只改原图后重跑脚本，不要手改生成物。
 - `shelf_logo` 是 Compose `Image`（`contentDescription = null`，纯装饰），UI 树里节点 `text` 为空，用 `resource-id="shelf_logo"` 判断存在。
 - 模拟器应用抽屉里「素页」图标位于最后一屏底部（需先 `KEYCODE_HOME` 再上滑）；`03-launcher-drawer.png` 为证据。
@@ -78,3 +79,4 @@ Preconditions:
 - T30 多选态底部操作栏浮在网格上方：第 3 行卡片可见 bounds 底边会被裁到栏顶（本机 2156），前两行四边和全部卡片 x1/y1/x2 不变；这是覆盖裁剪，不是卡片尺寸变了。`LazyVerticalGrid` 多选态 `contentPadding.bottom = 104.dp`。
 - T30 重置进度后留在多选态（要按「完成」或返回键才退出）；重进被重置的书会写回 `"0:0"`，书架文案从 `0章/3章` 变回 `1章/3章`（起点记作已读第 1 章），不是 bug。
 - T30 动画抓中间帧：`adb shell settings put global animator_duration_scale 10` 把 240ms 放慢到 2.4s，抓完改回 `1`（别忘，否则后续测试点击/等待节奏全乱）。
+- T31（2027-01-02）：`LibraryStore` 新增 `COVER_FILE = "cover.img"`、`loadCoverBitmap(bookId, maxSizePx = 540)`、`fetchCoverBytes`、`decodeCover`；`importBook` 的 EPUB 分支导入后 `runCatching { fetchCoverBytes(...) }?.let { writeBytes }`——封面失败不影响导入。Rust 侧 `epub_cover_href_from_path(path)`。证据 `verification/evidence/bookshelf-import/run-009/`（含 `05-cover-pixel-diff.txt`）。

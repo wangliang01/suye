@@ -1,6 +1,7 @@
 package top.wlv587.suye.library
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.provider.OpenableColumns
@@ -10,6 +11,7 @@ import uniffi.suye_core.Chapter
 import uniffi.suye_core.EpubBook
 import uniffi.suye_core.ParseException
 import uniffi.suye_core.TxtIndex
+import uniffi.suye_core.epubCoverHrefFromPath
 import uniffi.suye_core.parseEpubFromPath
 import uniffi.suye_core.parseTxtChapterFromPath
 import uniffi.suye_core.parseTxtIndexFromPath
@@ -77,6 +79,10 @@ class LibraryStore(private val context: Context) {
                 title = book.title.ifBlank { fallback }
                 format = "epub"
                 chapterCount = book.chapters.size
+                // 内嵌封面（T31）：抽出来存书目录 cover.img，书架和目录缩略图直接显示；没有封面不影响导入。
+                runCatching {
+                    fetchCoverBytes(source.absolutePath)?.let { File(dir, COVER_FILE).writeBytes(it) }
+                }
             } else {
                 val index = try {
                     // 走路径索引（T28）：只在 Rust 里读一次源文件，不把整本 TXT 读进 Java 堆；顺带把索引留在进程缓存里。
@@ -132,6 +138,40 @@ class LibraryStore(private val context: Context) {
     private fun sourceFile(bookId: String): File = File(File(root, bookId), "source.bin")
 
     /**
+     * 书架 / 目录缩略图用的 EPUB 内嵌封面（T31）：按 [maxSizePx] 上限降采样解码，没有封面返回 null。
+     * 旧版本导入的书没有 cover.img，首次调用时从 source.bin 抽一次并写回（抽不到也落一个空文件做负缓存，
+     * 避免每次回书架都重新打开整包 zip）；TXT 书没有内嵌封面。
+     */
+    fun loadCoverBitmap(bookId: String, maxSizePx: Int = 540): Bitmap? = runCatching {
+        val dir = File(root, bookId)
+        if (!dir.isDirectory) return@runCatching null
+        val file = File(dir, COVER_FILE)
+        if (!file.exists()) {
+            if (bookFormat(bookId) != "epub") return@runCatching null
+            val bytes = runCatching { fetchCoverBytes(sourceFile(bookId).absolutePath) }.getOrNull()
+            runCatching { file.writeBytes(bytes ?: ByteArray(0)) }
+            if (bytes == null) return@runCatching null
+        }
+        decodeCover(file, maxSizePx)
+    }.getOrNull()
+
+    /** 内嵌封面字节：manifest 的 cover-image / EPUB2 meta cover，兜底书脊首项纯图片页（Rust 侧实现）。 */
+    private fun fetchCoverBytes(epubPath: String): ByteArray? {
+        val href = epubCoverHrefFromPath(epubPath) ?: return null
+        return readEpubImageFromPath(epubPath, href)
+    }
+
+    /** 只解到最大边 ≤ maxSizePx（2 的幂采样），封面缩略图不需要原图分辨率。 */
+    private fun decodeCover(file: File, maxSizePx: Int): Bitmap? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.absolutePath, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        var sample = 1
+        while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= maxSizePx) sample *= 2
+        return BitmapFactory.decodeFile(file.absolutePath, BitmapFactory.Options().apply { inSampleSize = sample })
+    }
+
+    /**
      * TXT 全书索引（T28）：Rust 侧只读一次源文件并缓存规范化全文，返回每章标题/正文字符数/字节范围。
      * 不产出段落文本，10MB 大书也只返回几百条记录。
      */
@@ -184,10 +224,11 @@ class LibraryStore(private val context: Context) {
 
     private companion object {
         const val IMAGE_HEAD_BYTES = 64 * 1024
+        /** 书目录下抽出的内嵌封面文件名（原始图片字节；没有封面时是 0 字节占位）。 */
+        const val COVER_FILE = "cover.img"
     }
 
     private fun epubErrorMessage(e: ParseException): String = when (e) {
-        is ParseException.UnsupportedFixedLayout -> "不支持固定版式 EPUB"
         is ParseException.InvalidEpub -> "EPUB 文件无效或已损坏"
         is ParseException.ResourceNotFound -> "EPUB 资源缺失"
         is ParseException.Empty -> "文件为空"

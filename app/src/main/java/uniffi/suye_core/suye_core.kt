@@ -742,6 +742,8 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_suye_core_checksum_func_parse_txt_index_from_path(
     ): Int
+    external fun uniffi_suye_core_checksum_func_epub_cover_href_from_path(
+    ): Int
     external fun uniffi_suye_core_checksum_func_parse_epub(
     ): Int
     external fun uniffi_suye_core_checksum_func_parse_epub_from_path(
@@ -777,6 +779,8 @@ internal object UniffiLib {
     external fun uniffi_suye_core_fn_func_parse_txt_index(`bytes`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_suye_core_fn_func_parse_txt_index_from_path(`path`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_suye_core_fn_func_epub_cover_href_from_path(`path`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_suye_core_fn_func_parse_epub(`bytes`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
@@ -922,7 +926,10 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_suye_core_checksum_func_parse_txt_index_from_path() and 0xFFFF) != 58538) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_suye_core_checksum_func_parse_epub() and 0xFFFF) != 45655) {
+    if ((lib.uniffi_suye_core_checksum_func_epub_cover_href_from_path() and 0xFFFF) != 23738) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_suye_core_checksum_func_parse_epub() and 0xFFFF) != 56455) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_suye_core_checksum_func_parse_epub_from_path() and 0xFFFF) != 43401) {
@@ -1242,6 +1249,11 @@ data class EpubBook (
     var `title`: kotlin.String
     , 
     var `chapters`: List<EpubChapter>
+    , 
+    /**
+     * 固定版式（pre-paginated，T31）：书脊每一项是一页；纯图片页由 Kotlin 侧整页显示、不加章首标题。
+     */
+    var `fixedLayout`: kotlin.Boolean
     
 ){
     
@@ -1260,17 +1272,20 @@ public object FfiConverterTypeEpubBook: FfiConverterRustBuffer<EpubBook> {
         return EpubBook(
             FfiConverterString.read(buf),
             FfiConverterSequenceTypeEpubChapter.read(buf),
+            FfiConverterBoolean.read(buf),
         )
     }
 
     override fun allocationSize(value: EpubBook) = (
             FfiConverterString.allocationSize(value.`title`) +
-            FfiConverterSequenceTypeEpubChapter.allocationSize(value.`chapters`)
+            FfiConverterSequenceTypeEpubChapter.allocationSize(value.`chapters`) +
+            FfiConverterBoolean.allocationSize(value.`fixedLayout`)
     )
 
     override fun write(value: EpubBook, buf: ByteBuffer) {
             FfiConverterString.write(value.`title`, buf)
             FfiConverterSequenceTypeEpubChapter.write(value.`chapters`, buf)
+            FfiConverterBoolean.write(value.`fixedLayout`, buf)
     }
 }
 
@@ -1605,12 +1620,6 @@ sealed class ParseException: kotlin.Exception() {
             get() = ""
     }
     
-    class UnsupportedFixedLayout(
-        ) : ParseException() {
-        override val message
-            get() = ""
-    }
-    
     class ResourceNotFound(
         ) : ParseException() {
         override val message
@@ -1644,9 +1653,8 @@ public object FfiConverterTypeParseError : FfiConverterRustBuffer<ParseException
         return when(buf.getInt()) {
             1 -> ParseException.Empty()
             2 -> ParseException.InvalidEpub()
-            3 -> ParseException.UnsupportedFixedLayout()
-            4 -> ParseException.ResourceNotFound()
-            5 -> ParseException.Io()
+            3 -> ParseException.ResourceNotFound()
+            4 -> ParseException.Io()
             else -> throw RuntimeException("invalid error enum value, something is very wrong!!")
         }
     }
@@ -1658,10 +1666,6 @@ public object FfiConverterTypeParseError : FfiConverterRustBuffer<ParseException
                 4UL
             )
             is ParseException.InvalidEpub -> (
-                // Add the size for the Int that specifies the variant plus the size needed for all fields
-                4UL
-            )
-            is ParseException.UnsupportedFixedLayout -> (
                 // Add the size for the Int that specifies the variant plus the size needed for all fields
                 4UL
             )
@@ -1686,16 +1690,12 @@ public object FfiConverterTypeParseError : FfiConverterRustBuffer<ParseException
                 buf.putInt(2)
                 Unit
             }
-            is ParseException.UnsupportedFixedLayout -> {
+            is ParseException.ResourceNotFound -> {
                 buf.putInt(3)
                 Unit
             }
-            is ParseException.ResourceNotFound -> {
-                buf.putInt(4)
-                Unit
-            }
             is ParseException.Io -> {
-                buf.putInt(5)
+                buf.putInt(4)
                 Unit
             }
         }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
@@ -1990,8 +1990,25 @@ public object FfiConverterSequenceTypeEpubBlock: FfiConverterRustBuffer<List<Epu
     
 
         /**
+         * EPUB 内嵌封面图片的 zip 内路径（T31），可直接交给 `read_epub_image_from_path`；没有封面返回 None。
+         * 顺序：manifest `properties="cover-image"`（EPUB3）→ `<meta name="cover" content="id">`（EPUB2，rbook 的
+         * `cover_image()` 两者都认）→ 兜底看书脊第一项：若是纯图片页就取它的第一张图。
+         */ fun `epubCoverHrefFromPath`(`path`: kotlin.String): kotlin.String? {
+            return FfiConverterOptionalString.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_suye_core_fn_func_epub_cover_href_from_path(
+    
+        
+        FfiConverterString.lower(`path`),_status)
+}
+    )
+    }
+    
+
+        /**
          * 解析 EPUB：spine 顺序的每个 XHTML 章节 → 段落/图片块（粗体/斜体/下划线/ruby 内联样式）。
-         * 复杂 CSS 忽略（只保留上述内联语义）；固定版式（pre-paginated）EPUB 返回 UnsupportedFixedLayout。
+         * 复杂 CSS 忽略（只保留上述内联语义）；固定版式（pre-paginated，T31）不再拒绝：按书脊顺序
+         * 每项一页解析，整页是图的页只产出图片块（标题退化为 `<title>` 或「第 N 页」），文字页按普通正文流。
          */
     @Throws(ParseException::class) fun `parseEpub`(`bytes`: kotlin.ByteArray): EpubBook {
             return FfiConverterTypeEpubBook.lift(

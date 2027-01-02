@@ -5,6 +5,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.BatteryManager
@@ -82,6 +83,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -158,7 +160,9 @@ import top.wlv587.suye.library.shelfToggleSelectAll
 import top.wlv587.suye.library.shelfToggleSelection
 import top.wlv587.suye.reader.Bookmark
 import top.wlv587.suye.reader.PageItem
+import top.wlv587.suye.reader.PageSegment
 import top.wlv587.suye.reader.ReadingProgress
+import top.wlv587.suye.reader.ReaderBlock
 import top.wlv587.suye.reader.ReaderChapter
 import top.wlv587.suye.reader.ReaderMutedStyle
 import top.wlv587.suye.reader.PagingUnit
@@ -167,10 +171,12 @@ import top.wlv587.suye.reader.ReaderParagraphIndent
 import top.wlv587.suye.reader.ReaderAlign
 import top.wlv587.suye.reader.ReaderFont
 import top.wlv587.suye.reader.ReaderTheme
+import top.wlv587.suye.reader.TocEntry
 import top.wlv587.suye.reader.TypographySettings
 import top.wlv587.suye.reader.bodyStyle
 import top.wlv587.suye.reader.bookPercentAt
 import top.wlv587.suye.reader.buildPageSegments
+import top.wlv587.suye.reader.buildTocEntries
 import top.wlv587.suye.reader.chapterOffsetsOf
 import top.wlv587.suye.reader.charCount
 import top.wlv587.suye.reader.clearBookmarks
@@ -191,8 +197,10 @@ import top.wlv587.suye.reader.saveTypography
 import top.wlv587.suye.reader.titleGapDp
 import top.wlv587.suye.reader.toReaderChapter
 import java.text.SimpleDateFormat
+import java.util.Collections
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -213,6 +221,8 @@ fun SuyeApp(store: LibraryStore) {
     var books by remember { mutableStateOf(store.listBooks()) }
     var openBookId by remember { mutableStateOf<String?>(null) }
     val context = LocalContext.current
+    // 内嵌封面缓存（T31）：书架与目录缩略图共用，解码后的位图留在内存里，滚动/重进不再重复解压。
+    val coverCache = remember(store) { ShelfCoverCache { store.loadCoverBitmap(it) } }
     // 书架统计缓存（bookId -> 章节数 + 正文字符数）：无章节结构的书要按字符偏移算百分比，需要全书字符数做分母。
     // 放在 App 层，进阅读页再返回不丢；只读解析 source.bin，不写书库存储（旧书回填仍走原 meta.json 的 chapterCount）。
     val bookStats = remember { mutableStateMapOf<String, BookStats>() }
@@ -260,6 +270,7 @@ fun SuyeApp(store: LibraryStore) {
             BookshelfScreen(
                 books = books,
                 stats = bookStats,
+                coverCache = coverCache,
                 onImportClick = { picker.launch(arrayOf("*/*")) },
                 onBookClick = {
                     Log.i("SuyeBench", "click ${it.id.take(8)}")
@@ -279,6 +290,7 @@ fun SuyeApp(store: LibraryStore) {
             ReaderScreen(
                 book = book,
                 store = store,
+                coverCache = coverCache,
                 // 返回时重读书库：打开过程中可能回填了旧书的章节总数（书架显示「N章/总章数章」）。
                 onBack = {
                     openBookId = null
@@ -316,9 +328,10 @@ private val shelfBottomExit = slideOutVertically(
 )
 
 @Composable
-fun BookshelfScreen(
+internal fun BookshelfScreen(
     books: List<BookMeta>,
     stats: Map<String, BookStats> = emptyMap(),
+    coverCache: ShelfCoverCache? = null,
     onImportClick: () -> Unit,
     onBookClick: (BookMeta) -> Unit,
     onDeleteBooks: (Set<String>) -> Int,
@@ -399,6 +412,7 @@ fun BookshelfScreen(
                             selected = selection?.contains(book.id) == true,
                             ink = ink,
                             muted = muted,
+                            coverCache = coverCache,
                             onClick = {
                                 if (selection != null) selection = shelfToggleSelection(selection, book.id)
                                 else onBookClick(book)
@@ -789,6 +803,7 @@ private fun BookTile(
     selected: Boolean,
     ink: Color,
     muted: Color,
+    coverCache: ShelfCoverCache?,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
 ) {
@@ -798,7 +813,7 @@ private fun BookTile(
             .then(if (selectionMode) Modifier.semantics { this.selected = selected } else Modifier)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
     ) {
-        BookCover(book, selectionMode = selectionMode, selected = selected)
+        BookCover(book, selectionMode = selectionMode, selected = selected, coverCache = coverCache)
         Spacer(Modifier.height(8.dp))
         Text(
             text = book.title,
@@ -827,6 +842,7 @@ private fun BookTile(
 /**
  * 默认封面：直接铺项目内置的宣纸竹影底图（res/drawable-nodpi/cover_default.webp，864×1152，右下角自带朱砂「素」印），
  * 在图上叠宋体书名（居中、按最长单词自适应字号）。手绘复刻过两次都不像，改用整图。
+ * EPUB 内嵌封面（T31）：有真实封面就整张铺满，**不再叠书名**；没有才回退到内置底图 + 书名。
  * compact 用于目录头区缩略图（同一张图缩印）。
  * 多选态（T30）在封面右上角叠勾选圆圈：只是覆盖层，3:4 容器与圆角不变、不引起布局跳动。
  */
@@ -837,8 +853,14 @@ private fun BookCover(
     compact: Boolean = false,
     selectionMode: Boolean = false,
     selected: Boolean = false,
+    coverCache: ShelfCoverCache? = null,
 ) {
     val corner = if (compact) 3.dp else 4.dp
+    val embeddedCover by produceState<ImageBitmap?>(initialValue = coverCache?.peek(book.id), book.id, coverCache) {
+        if (value == null && coverCache != null) {
+            value = withContext(Dispatchers.IO) { coverCache.load(book.id) }
+        }
+    }
     BoxWithConstraints(
         modifier = modifier
             .then(if (compact) Modifier else Modifier.fillMaxWidth())
@@ -846,29 +868,40 @@ private fun BookCover(
             .then(if (compact) Modifier else Modifier.shadow(2.dp, RoundedCornerShape(corner)))
             .clip(RoundedCornerShape(corner))
     ) {
-        Image(
-            painter = painterResource(R.drawable.cover_default),
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.matchParentSize(),
-        )
-        val titleSize = remember(book.title, maxWidth, compact) {
-            if (compact) 8.5f else coverTitleSize(book.title, maxWidth.value - 28f)
+        if (embeddedCover != null) {
+            Image(
+                bitmap = embeddedCover!!,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .matchParentSize()
+                    .testTag("book_cover_image_${book.id}"),
+            )
+        } else {
+            Image(
+                painter = painterResource(R.drawable.cover_default),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.matchParentSize(),
+            )
+            val titleSize = remember(book.title, maxWidth, compact) {
+                if (compact) 8.5f else coverTitleSize(book.title, maxWidth.value - 28f)
+            }
+            Text(
+                text = book.title,
+                color = CoverInk,
+                fontSize = titleSize.sp,
+                lineHeight = (titleSize * 1.35f).sp,
+                fontWeight = FontWeight.SemiBold,
+                fontFamily = FontFamily.Serif,
+                textAlign = TextAlign.Center,
+                maxLines = if (compact) 2 else 3,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .padding(horizontal = if (compact) 5.dp else 14.dp),
+            )
         }
-        Text(
-            text = book.title,
-            color = CoverInk,
-            fontSize = titleSize.sp,
-            lineHeight = (titleSize * 1.35f).sp,
-            fontWeight = FontWeight.SemiBold,
-            fontFamily = FontFamily.Serif,
-            textAlign = TextAlign.Center,
-            maxLines = if (compact) 2 else 3,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier
-                .align(Alignment.Center)
-                .padding(horizontal = if (compact) 5.dp else 14.dp),
-        )
         if (selectionMode && !compact) {
             ShelfCheckBadge(
                 selected = selected,
@@ -878,6 +911,27 @@ private fun BookCover(
                     .testTag("book_check_${book.id}"),
             )
         }
+    }
+}
+
+/**
+ * 内嵌封面内存缓存（T31）：IO 线程解码一次，书架/目录共用。
+ * 无封面用 [missing] 记住，避免每次重组都去开 zip；封面图片本身很小（降采样后约 1MB）。
+ */
+internal class ShelfCoverCache(private val loader: (String) -> Bitmap?) {
+    private val bitmaps = ConcurrentHashMap<String, ImageBitmap>()
+    private val missing = Collections.newSetFromMap(ConcurrentHashMap<String, Boolean>())
+
+    /** 已解码的封面；还没加载或确认无封面时为 null（不阻塞组合）。 */
+    fun peek(bookId: String): ImageBitmap? = bitmaps[bookId]
+
+    /** 在 IO 线程调用：返回内嵌封面（首次解码并缓存），无封面返回 null。 */
+    fun load(bookId: String): ImageBitmap? {
+        bitmaps[bookId]?.let { return it }
+        if (bookId in missing) return null
+        val bitmap = runCatching { loader(bookId) }.getOrNull()?.asImageBitmap()
+        if (bitmap == null) missing += bookId else bitmaps[bookId] = bitmap
+        return bitmap
     }
 }
 
@@ -938,6 +992,8 @@ private fun displayTitle(title: String): String =
 private class LazyChapters(
     val titles: List<String>,
     val charCounts: IntArray,
+    /** 不显示章首标题的章（T31）：固定版式 EPUB 里整页是图的页，一页一图、不加「第 N 节」。 */
+    val noHeading: BooleanArray = BooleanArray(0),
     private val loader: (Int) -> ReaderChapter,
 ) {
     val size: Int get() = titles.size
@@ -953,7 +1009,7 @@ private enum class SettingsSubPage { MAIN, SPACING, CUSTOM_BG, MORE }
 private enum class MainBarTab { NONE, TOC, SETTINGS }
 
 @Composable
-fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
+internal fun ReaderScreen(book: BookMeta, store: LibraryStore, coverCache: ShelfCoverCache? = null, onBack: () -> Unit) {
     val context = LocalContext.current
     val measurer = rememberTextMeasurer()
     val format = remember(book.id) { store.bookFormat(book.id) }
@@ -996,9 +1052,18 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
         val result = when (format) {
             "epub" -> runCatching { store.readEpubBook(book.id) }.getOrNull()?.let { epub ->
                 val converted = epub.chapters.map { it.toReaderChapter(rubyFontSizeSp = settings.fontSizeSp * 0.55f) }
+                // 固定版式图册（T31）：整页是图的页不显示章首标题，一页一图；页名只留在页眉。
+                val noHeading = if (!epub.fixedLayout) {
+                    BooleanArray(0)
+                } else {
+                    BooleanArray(converted.size) { i ->
+                        converted[i].blocks.isNotEmpty() && converted[i].blocks.all { it is ReaderBlock.Image }
+                    }
+                }
                 LazyChapters(
                     titles = converted.map { it.title },
                     charCounts = converted.map { it.charCount() }.toIntArray(),
+                    noHeading = noHeading,
                 ) { converted[it] }
             } ?: LazyChapters(emptyList(), IntArray(0)) { error("empty") }
             else -> runCatching { store.readTxtIndex(book.id) }.getOrNull()?.let { index ->
@@ -1015,11 +1080,28 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
     // 普通书只做一遍字数判断。SuyeBench 打点仅在发生切段时输出（基准脚本不依赖）。
     val segments = remember(chapters) {
         val t0 = System.nanoTime()
-        val result = buildPageSegments(chapters.titles, chapters.charCounts) { chapters.get(it).blocks }
+        val result = buildPageSegments(
+            chapters.titles,
+            chapters.charCounts,
+            hideHeading = { chapters.noHeading.getOrElse(it) { false } },
+        ) { chapters.get(it).blocks }
         if (result.size != chapters.size) {
             Log.i("SuyeBench", "segments ${book.id.take(8)} ${(System.nanoTime() - t0) / 1_000_000}ms segments=${result.size}")
         }
         result
+    }
+    // 分段页脚（T31）：超长章切段时页脚显示「段 12/450」，段号在章内 1 起、总段数按章统计。
+    val chapterSegmentCounts = remember(segments, chapters) {
+        val counts = IntArray(chapters.size)
+        for (s in segments) if (s.chapterIndex in counts.indices) counts[s.chapterIndex]++
+        counts
+    }
+    val segmentOrdinals = remember(segments, chapters) {
+        val seen = IntArray(chapters.size)
+        IntArray(segments.size) { i ->
+            val ch = segments[i].chapterIndex
+            if (ch in seen.indices) ++seen[ch] else 1
+        }
     }
     // 旧版本导入的书没有章节总数：解析完成后补写 meta.json，返回书架后即可显示「N章/总章数章」。
     LaunchedEffect(book.id, chapters.size) {
@@ -1366,6 +1448,8 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
                                 pageNumber = chapterPageNumber(index + 1),
                                 pageCount = chapterPageCount(index + 1),
                                 bookPercent = pagePercents.getOrElse(index + 1) { 0f },
+                                segmentOrdinal = segmentOrdinals.getOrElse(nextPage.segmentIndex) { 1 },
+                                segmentCount = chapterSegmentCounts.getOrElse(nextPage.chapterIndex) { 1 },
                                 chapterTitle = chapters.titleOrNull(nextPage.chapterIndex) ?: displayTitle(book.title),
                                 book = book,
                                 store = store,
@@ -1399,6 +1483,8 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
                             pageNumber = chapterPageNumber(index),
                             pageCount = chapterPageCount(index),
                             bookPercent = pagePercents.getOrElse(index) { 0f },
+                            segmentOrdinal = segmentOrdinals.getOrElse(page.segmentIndex) { 1 },
+                            segmentCount = chapterSegmentCounts.getOrElse(page.chapterIndex) { 1 },
                             chapterTitle = chapters.titleOrNull(page.chapterIndex) ?: displayTitle(book.title),
                             book = book,
                             store = store,
@@ -1446,6 +1532,8 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
                                 pageNumber = chapterPageNumber(index - 1),
                                 pageCount = chapterPageCount(index - 1),
                                 bookPercent = pagePercents.getOrElse(index - 1) { 0f },
+                                segmentOrdinal = segmentOrdinals.getOrElse(prevPage.segmentIndex) { 1 },
+                                segmentCount = chapterSegmentCounts.getOrElse(prevPage.chapterIndex) { 1 },
                                 chapterTitle = chapters.titleOrNull(prevPage.chapterIndex) ?: displayTitle(book.title),
                                 book = book,
                                 store = store,
@@ -1735,7 +1823,10 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
                 TocPanel(
                     book = book,
                     chapters = chapters,
+                    segments = segments,
                     currentChapter = currentChapter,
+                    currentSegment = if (pages.isEmpty()) -1 else pages[index].segmentIndex,
+                    coverCache = coverCache,
                     bookmarks = bookmarks,
                     isCurrentBookmarked = isCurrentBookmarked,
                     progressPercent = if (pages.isNotEmpty()) pagePercents[index] else 0f,
@@ -1749,8 +1840,8 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
                     dividerColor = dividerColor,
                     onTabChange = { tocTab = it },
                     onSearchFocusConsumed = { tocRequestSearchFocus = false },
-                    onSelectChapter = { chapterIdx ->
-                        jumpToChapter(chapterIdx)
+                    onSelectEntry = { entry ->
+                        jumpTo(entry.target)
                         panel = ReaderPanel.NONE
                     },
                     onToggleCurrentBookmark = { toggleCurrentBookmark() },
@@ -3057,7 +3148,10 @@ private fun TypographyPreview(
 private fun TocPanel(
     book: BookMeta,
     chapters: LazyChapters,
+    segments: List<PageSegment>,
     currentChapter: Int,
+    currentSegment: Int,
+    coverCache: ShelfCoverCache?,
     bookmarks: List<Bookmark>,
     isCurrentBookmarked: Boolean,
     progressPercent: Float,
@@ -3071,7 +3165,7 @@ private fun TocPanel(
     dividerColor: Color,
     onTabChange: (Int) -> Unit,
     onSearchFocusConsumed: () -> Unit,
-    onSelectChapter: (Int) -> Unit,
+    onSelectEntry: (TocEntry) -> Unit,
     onToggleCurrentBookmark: () -> Unit,
     onSelectBookmark: (Bookmark) -> Unit,
     onDeleteBookmark: (Int) -> Unit,
@@ -3084,17 +3178,21 @@ private fun TocPanel(
     var reversedOrder by remember { mutableStateOf(false) }
     val searchFocus = remember { FocusRequester() }
 
-    val indexedChapters = remember(chapters, searchQuery, reversedOrder) {
+    // T31：超长章在目录里展开成段条目（「正文」+「第 1 段」…）；普通书与以前一模一样。
+    val tocEntries = remember(chapters, segments) { buildTocEntries(chapters.titles, segments) }
+    val splitChapters = remember(chapters, segments) { segments.size - chapters.size }
+    val indexedEntries = remember(tocEntries, searchQuery, reversedOrder) {
         val q = searchQuery.trim()
-        val matched = chapters.titles.withIndex().filter { (_, title) ->
-            q.isEmpty() || title.contains(q, ignoreCase = true)
-        }
+        val matched = tocEntries.filter { q.isEmpty() || it.title.contains(q, ignoreCase = true) }
         if (reversedOrder) matched.reversed() else matched
     }
+    fun isCurrent(entry: TocEntry): Boolean =
+        if (entry.isSegmentRow) entry.segmentIndex == currentSegment
+        else entry.segmentCount == 1 && entry.chapterIndex == currentChapter
 
-    LaunchedEffect(activeTab, currentChapter, chapters.size, reversedOrder) {
-        if (activeTab == 0 && searchQuery.isEmpty() && indexedChapters.isNotEmpty()) {
-            val pos = indexedChapters.indexOfFirst { it.index == currentChapter }
+    LaunchedEffect(activeTab, currentSegment, currentChapter, tocEntries, reversedOrder) {
+        if (activeTab == 0 && searchQuery.isEmpty() && indexedEntries.isNotEmpty()) {
+            val pos = indexedEntries.indexOfFirst { isCurrent(it) }
             if (pos >= 0) listState.animateScrollToItem(pos)
         }
     }
@@ -3204,6 +3302,7 @@ private fun TocPanel(
             BookCover(
                 book = book,
                 compact = true,
+                coverCache = coverCache,
                 modifier = Modifier.width(48.dp),
             )
             Spacer(Modifier.width(12.dp))
@@ -3277,7 +3376,12 @@ private fun TocPanel(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = if (searchQuery.isBlank()) "共 ${chapters.size} 章" else "匹配 ${indexedChapters.size} / ${chapters.size} 章",
+                    text = when {
+                        searchQuery.isBlank() && splitChapters > 0 -> "共 ${chapters.size} 章 · ${segments.size} 段"
+                        searchQuery.isBlank() -> "共 ${chapters.size} 章"
+                        splitChapters > 0 -> "匹配 ${indexedEntries.size} / ${tocEntries.size} 项"
+                        else -> "匹配 ${indexedEntries.size} / ${tocEntries.size} 章"
+                    },
                     color = theme.muted,
                     fontSize = 12.sp,
                     modifier = Modifier.weight(1f),
@@ -3308,33 +3412,42 @@ private fun TocPanel(
                     .weight(1f)
                     .padding(horizontal = 20.dp),
             ) {
-                itemsIndexed(indexedChapters, key = { _, item -> item.index }) { _, entry ->
-                    val originalIdx = entry.index
-                    val chapterTitle = entry.value
-                    val isCurrent = originalIdx == currentChapter
+                // T31：目录条目 = 每章一条章头行（普通章这就是章条目）+ 切段章展开的「第 N 段」次级行。
+                // 句柄：章头行保持 toc_item_<章索引>（旧脚本兼容），段行 toc_segment_<全书段索引>。
+                itemsIndexed(
+                    indexedEntries,
+                    key = { _, e -> "toc_${e.chapterIndex}_${e.segmentIndex}_${e.isSegmentRow}" },
+                ) { _, entry ->
+                    val current = isCurrent(entry)
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable(interactionSource = null, indication = null) {
-                                onSelectChapter(originalIdx)
-                            }
-                            .testTag("toc_item_$originalIdx"),
+                            .clickable(interactionSource = null, indication = null) { onSelectEntry(entry) }
+                            .testTag(
+                                if (entry.isSegmentRow) "toc_segment_${entry.segmentIndex}"
+                                else "toc_item_${entry.chapterIndex}"
+                            ),
                     ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(vertical = 15.dp),
+                                .padding(start = if (entry.isSegmentRow) 18.dp else 0.dp)
+                                .padding(vertical = if (entry.isSegmentRow) 11.dp else 15.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            if (isCurrent) {
+                            if (current) {
                                 TargetChapterIcon(color = theme.accent)
                                 Spacer(Modifier.width(8.dp))
                             }
                             Text(
-                                text = chapterTitle,
-                                color = if (isCurrent) theme.accent else theme.ink,
-                                fontSize = 15.sp,
-                                fontWeight = if (isCurrent) FontWeight.Medium else FontWeight.Normal,
+                                text = entry.title,
+                                color = when {
+                                    current -> theme.accent
+                                    entry.isSegmentRow -> theme.muted
+                                    else -> theme.ink
+                                },
+                                fontSize = if (entry.isSegmentRow) 14.sp else 15.sp,
+                                fontWeight = if (current) FontWeight.Medium else FontWeight.Normal,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f),
@@ -3616,6 +3729,8 @@ private fun PageSurface(
     pageNumber: Int,
     pageCount: Int,
     bookPercent: Float,
+    segmentOrdinal: Int,
+    segmentCount: Int,
     chapterTitle: String,
     book: BookMeta,
     store: LibraryStore,
@@ -3698,6 +3813,8 @@ private fun PageSurface(
             pageNumber = pageNumber,
             pageCount = pageCount,
             bookPercent = bookPercent,
+            segmentOrdinal = segmentOrdinal,
+            segmentCount = segmentCount,
             clockState = clockState,
             batteryState = batteryState,
             theme = theme,
@@ -3712,6 +3829,8 @@ private fun PageFooter(
     pageNumber: Int,
     pageCount: Int,
     bookPercent: Float,
+    segmentOrdinal: Int,
+    segmentCount: Int,
     clockState: State<String>,
     batteryState: State<BatteryStatus>,
     theme: ReaderTheme,
@@ -3725,8 +3844,10 @@ private fun PageFooter(
         verticalAlignment = Alignment.CenterVertically
     ) {
         val mutedStyle = ReaderMutedStyle.copy(color = theme.muted)
+        // 超长章切段（T31）：多一段「段 12/450 · 」前缀，让读者知道自己在章内的哪一段；普通章文案不变。
+        val segmentLabel = if (segmentCount > 1) "段 $segmentOrdinal/$segmentCount · " else ""
         Text(
-            text = "$pageNumber/$pageCount · ${String.format(Locale.US, "%.1f%%", bookPercent)}",
+            text = "$segmentLabel$pageNumber/$pageCount · ${String.format(Locale.US, "%.1f%%", bookPercent)}",
             style = mutedStyle,
             modifier = Modifier.testTag("reader_page_indicator")
         )

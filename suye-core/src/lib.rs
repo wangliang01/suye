@@ -5,7 +5,7 @@ use std::sync::Mutex;
 mod epub;
 
 pub use epub::{
-    parse_epub, parse_epub_from_path, read_epub_image, read_epub_image_from_path,
+    epub_cover_href_from_path, parse_epub, parse_epub_from_path, read_epub_image, read_epub_image_from_path,
     read_epub_image_head_from_path, EpubBlock, EpubBook, EpubChapter, InlineRun,
 };
 
@@ -41,7 +41,6 @@ pub struct TxtIndex {
 pub enum ParseError {
     Empty,
     InvalidEpub,
-    UnsupportedFixedLayout,
     ResourceNotFound,
     Io,
 }
@@ -51,7 +50,6 @@ impl std::fmt::Display for ParseError {
         match self {
             ParseError::Empty => write!(f, "input is empty"),
             ParseError::InvalidEpub => write!(f, "invalid or unreadable EPUB"),
-            ParseError::UnsupportedFixedLayout => write!(f, "fixed-layout EPUB is not supported"),
             ParseError::ResourceNotFound => write!(f, "EPUB resource not found"),
             ParseError::Io => write!(f, "file could not be read"),
         }
@@ -185,6 +183,7 @@ fn scan_txt(bytes: &[u8]) -> Result<(String, TxtLayout, Vec<TxtChapterIndex>), P
     }
     let text = decode_text(bytes);
     let normalized = text.replace("\r\n", "\n").replace('\r', "\n");
+    let normalized = strip_gutenberg_boilerplate(normalized);
     let layout = detect_layout(&normalized);
 
     let mut chapters: Vec<TxtChapterIndex> = Vec::new();
@@ -276,14 +275,61 @@ fn scan_txt(bytes: &[u8]) -> Result<(String, TxtLayout, Vec<TxtChapterIndex>), P
     Ok((normalized, layout, chapters))
 }
 
-/// 解析一章：与旧 `parse_txt` 的单章循环完全相同的段落规则。
+/// 解析一章：与旧 `parse_txt` 的单章循环完全相同的段落规则；唯一例外是 HardWrapBlank 下
+/// 正文行之间完全没有空行（如 Gutenberg《李娃传》）时按句末标点推断段落（T31）。
 fn parse_chapter_text(normalized: &str, layout: TxtLayout, chapter: &TxtChapterIndex) -> Chapter {
     let s = usize::try_from(chapter.start).unwrap_or(usize::MAX).min(normalized.len());
     let e = usize::try_from(chapter.end).unwrap_or(usize::MAX).min(normalized.len());
+    if s >= e || !normalized.is_char_boundary(s) || !normalized.is_char_boundary(e) {
+        return Chapter {
+            title: chapter.title.clone(),
+            paragraphs: Vec::new(),
+        };
+    }
+    let slice = &normalized[s..e];
+    if layout == TxtLayout::HardWrapBlank {
+        // 正文行之间没有空行可当段落分隔（标题行后的空行不算），退回按句末标点推断段落。
+        let mut stream = String::new();
+        let mut saw_blank_between_content = false;
+        let mut prev_content = false;
+        let mut blank_after_content = false;
+        for line in slice.split('\n') {
+            let trimmed = line.trim();
+            if trimmed.is_empty() {
+                if prev_content {
+                    blank_after_content = true;
+                }
+                continue;
+            }
+            if is_chapter_title(trimmed) {
+                continue;
+            }
+            if blank_after_content {
+                saw_blank_between_content = true;
+            }
+            prev_content = true;
+            blank_after_content = false;
+            if stream.is_empty() {
+                stream.push_str(trimmed);
+            } else {
+                append_continuation(&mut stream, trimmed);
+            }
+        }
+        if !saw_blank_between_content {
+            let paragraphs = sentence_paragraphs(&stream)
+                .into_iter()
+                .map(|text| Paragraph { text })
+                .collect();
+            return Chapter {
+                title: chapter.title.clone(),
+                paragraphs,
+            };
+        }
+    }
     let mut paragraphs: Vec<Paragraph> = Vec::new();
     let mut prev_blank = true;
-    if s < e && normalized.is_char_boundary(s) && normalized.is_char_boundary(e) {
-        for line in normalized[s..e].split('\n') {
+    {
+        for line in slice.split('\n') {
             let trimmed = line.trim();
             if trimmed.is_empty() {
                 prev_blank = true;
@@ -345,6 +391,148 @@ fn append_continuation(last: &mut String, trimmed: &str) {
     last.push_str(trimmed);
 }
 
+/// 剥掉 Project Gutenberg 的许可头尾（T31）：`*** START OF ... GUTENBERG EBOOK ... ***` 那一行之后
+/// 到 `*** END OF ... GUTENBERG EBOOK ... ***` 那一行之前才是正文。没找到 START 行时原样返回。
+fn strip_gutenberg_boilerplate(normalized: String) -> String {
+    fn is_marker(upper: &str, kind: &str) -> bool {
+        upper.contains(&format!("*** START OF THE PROJECT GUTENBERG {kind}"))
+            || upper.contains(&format!("*** START OF THIS PROJECT GUTENBERG {kind}"))
+            || upper.contains(&format!("***START OF THE PROJECT GUTENBERG {kind}"))
+            || upper.contains(&format!("***START OF THIS PROJECT GUTENBERG {kind}"))
+    }
+    let mut start_byte = None;
+    let mut end_byte = normalized.len();
+    let mut offset = 0usize;
+    for line in normalized.split('\n') {
+        let line_start = offset;
+        let line_end = line_start + line.len();
+        offset = line_end + 1;
+        let upper = line.to_ascii_uppercase();
+        match start_byte {
+            None => {
+                if is_marker(&upper, "EBOOK") {
+                    start_byte = Some((line_end + 1).min(normalized.len()));
+                }
+            }
+            Some(_) => {
+                let end_marker = upper.replace("*** END OF", "*** START OF")
+                    .replace("***END OF", "***START OF");
+                if end_marker != upper && is_marker(&end_marker, "EBOOK") {
+                    end_byte = line_start;
+                    break;
+                }
+            }
+        }
+    }
+    match start_byte {
+        Some(start) if start <= end_byte => normalized[start..end_byte].to_string(),
+        _ => normalized,
+    }
+}
+
+/// 正文行之间是否出现过空行分段（标题行前后的空行由调用方先剔除或跳过）。
+fn has_blank_paragraph_breaks(text: &str) -> bool {
+    let mut prev_content = false;
+    let mut blank_after_content = false;
+    for line in text.lines() {
+        if line.trim().is_empty() {
+            if prev_content {
+                blank_after_content = true;
+            }
+            continue;
+        }
+        if blank_after_content {
+            return true;
+        }
+        prev_content = true;
+        blank_after_content = false;
+    }
+    false
+}
+
+/// 把硬换行的若干行直接拼成一条正文流（与逐段合并用同一套中英文补空格规则）。
+fn join_hard_wrapped_lines<'a>(lines: impl Iterator<Item = &'a str>) -> String {
+    let mut stream = String::new();
+    for line in lines {
+        let trimmed = line.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        if stream.is_empty() {
+            stream.push_str(trimmed);
+        } else {
+            append_continuation(&mut stream, trimmed);
+        }
+    }
+    stream
+}
+
+/// 按句末标点推断段落时，相邻句子合并到的目标段长（约 5–6 行正文）。
+const SENTENCE_PARAGRAPH_TARGET_CHARS: usize = 120;
+
+/// 句末标点（句号/感叹/问号/省略号/英文句点；兼容区的「﹖」「﹗」「．」「｡」同义，公版书里常见）。
+fn is_sentence_end(c: char) -> bool {
+    matches!(c, '。' | '！' | '？' | '!' | '?' | '…' | '.' | '．' | '﹖' | '﹗' | '｡')
+}
+
+/// 句末标点后紧跟的闭合引号 / 括号仍属于这一句（`。”`、`！」`、`.)`）。
+fn is_sentence_tail(c: char) -> bool {
+    matches!(
+        c,
+        '。' | '！' | '？' | '!' | '?' | '…' | '.' | '．' | '﹖' | '﹗' | '”' | '’' | '」' | '』' | '"'
+            | '\'' | '）' | ')'
+    )
+}
+
+/// 硬换行且全文没有段落边界（无缩进、正文无空行）时，按句末标点拆句，再把相邻句子并到约
+/// [SENTENCE_PARAGRAPH_TARGET_CHARS] 字一段（T31，《李娃传》这类 Gutenberg 古典文本）。
+/// 只改段落边界，不增删任何字符：各段首尾相接 == 原文拼接流。
+fn sentence_paragraphs(text: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    let mut cur = String::new();
+    let mut cur_chars = 0usize;
+    let push = |sentence: &str, cur: &mut String, cur_chars: &mut usize, out: &mut Vec<String>| {
+        if sentence.is_empty() {
+            return;
+        }
+        cur.push_str(sentence);
+        *cur_chars += sentence.chars().count();
+        if *cur_chars >= SENTENCE_PARAGRAPH_TARGET_CHARS {
+            out.push(std::mem::take(cur));
+            *cur_chars = 0;
+        }
+    };
+    let chars: Vec<(usize, char)> = text.char_indices().collect();
+    let mut start = 0usize;
+    let mut i = 0usize;
+    while i < chars.len() {
+        let is_end = is_sentence_end(chars[i].1)
+            // 小数 / 版本号里的点（3.5）不算句末
+            && !(chars[i].1 == '.'
+                && i + 1 < chars.len()
+                && chars[i + 1].1.is_ascii_digit());
+        if is_end {
+            let mut j = i + 1;
+            while j < chars.len() && is_sentence_tail(chars[j].1) {
+                j += 1;
+            }
+            let end = if j < chars.len() { chars[j].0 } else { text.len() };
+            push(&text[start..end], &mut cur, &mut cur_chars, &mut out);
+            start = end;
+            i = j;
+        } else {
+            i += 1;
+        }
+    }
+    if start < text.len() {
+        push(&text[start..], &mut cur, &mut cur_chars, &mut out);
+    }
+    if !cur.is_empty() {
+        out.push(cur);
+    }
+    out
+}
+
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(crate) enum TxtLayout {
     /// 一行一段（多数 TXT）。
@@ -361,6 +549,11 @@ pub(crate) fn hard_wrapped_paragraphs(text: &str) -> Option<Vec<String>> {
     let layout = detect_layout(text);
     if layout == TxtLayout::LinePerParagraph {
         return None;
+    }
+    if layout == TxtLayout::HardWrapBlank && !has_blank_paragraph_breaks(text) {
+        let stream = join_hard_wrapped_lines(text.lines());
+        let out = sentence_paragraphs(&stream);
+        return if out.is_empty() { None } else { Some(out) };
     }
     let mut out: Vec<String> = Vec::new();
     let mut prev_blank = true;
@@ -442,10 +635,47 @@ pub(crate) fn detect_layout(text: &str) -> TxtLayout {
     }
 }
 
+/// 非「第 X 章」形式的独立标题词（T31）：整行就是这个词，或词后跟空白 / 分隔符再接副标题。
+const SPECIAL_CHAPTER_TITLES: [&str; 14] = [
+    "楔子", "序", "序言", "自序", "序章", "引子", "引言", "前言", "后记", "尾声", "跋", "番外", "番外篇", "附录",
+];
+
 fn is_chapter_title(line: &str) -> bool {
     if line.chars().count() > 40 {
         return false;
     }
+    is_numbered_chapter_title(line) || is_special_chapter_title(line)
+}
+
+/// 独立标题词（T31）：整行 ≤ 20 字、不以句末标点收尾；「序言部分。」这类正文句子不算。
+fn is_special_chapter_title(line: &str) -> bool {
+    let count = line.chars().count();
+    if count == 0 || count > 20 {
+        return false;
+    }
+    if line
+        .chars()
+        .last()
+        .is_some_and(|c| matches!(c, '。' | '！' | '？' | '!' | '?' | '.' | '，' | ',' | '；' | ';' | '：' | ':'))
+    {
+        return false;
+    }
+    for kw in SPECIAL_CHAPTER_TITLES {
+        if let Some(rest) = line.strip_prefix(kw) {
+            if rest.is_empty() {
+                return true;
+            }
+            if let Some(first) = rest.chars().next() {
+                if first.is_whitespace() || matches!(first, '：' | ':' | '、' | '．' | '.' | '-' | '—' | '·' | '•') {
+                    return true;
+                }
+            }
+        }
+    }
+    false
+}
+
+fn is_numbered_chapter_title(line: &str) -> bool {
     let mut chars = line.chars();
     if chars.next() != Some('第') {
         return false;

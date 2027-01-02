@@ -1,10 +1,12 @@
 use suye_core::{
-    parse_epub, parse_epub_from_path, read_epub_image, read_epub_image_from_path,
+    epub_cover_href_from_path, parse_epub, parse_epub_from_path, read_epub_image, read_epub_image_from_path,
     read_epub_image_head_from_path, EpubBlock, InlineRun, ParseError,
 };
 
 const SAMPLE: &[u8] = include_bytes!("../../verification/fixtures/sample.epub");
 const FIXED_LAYOUT: &[u8] = include_bytes!("../../verification/fixtures/fixed-layout.epub");
+const FIXED_LAYOUT_IMAGE: &[u8] = include_bytes!("../../verification/fixtures/fixed-layout-image.epub");
+const COVER: &[u8] = include_bytes!("../../verification/fixtures/cover.epub");
 
 fn paragraph_text(runs: &[InlineRun]) -> String {
     runs.iter().map(|r| r.text.as_str()).collect()
@@ -98,11 +100,77 @@ fn reads_epub_image_resource() {
 }
 
 #[test]
-fn rejects_fixed_layout_epub() {
-    assert!(matches!(
-        parse_epub(FIXED_LAYOUT.to_vec()),
-        Err(ParseError::UnsupportedFixedLayout)
-    ));
+fn fixed_layout_text_epub_is_read_as_normal_flow() {
+    // T31：固定版式不再拒绝；文字型固定版式按普通正文流解析。
+    let book = parse_epub(FIXED_LAYOUT.to_vec()).unwrap();
+    assert!(book.fixed_layout);
+    assert_eq!(book.title, "固定版式样例");
+    assert_eq!(book.chapters.len(), 2);
+    assert_eq!(book.chapters[0].title, "第一章 晨光");
+    assert_eq!(book.chapters[1].title, "第二章 夜读");
+    let has_text = book.chapters[0]
+        .blocks
+        .iter()
+        .any(|b| matches!(b, EpubBlock::Paragraph { .. }));
+    assert!(has_text, "文字型固定版式应产出段落块");
+
+    let sample = parse_epub(SAMPLE.to_vec()).unwrap();
+    assert!(!sample.fixed_layout, "可重排 EPUB 不应被标成固定版式");
+}
+
+#[test]
+fn fixed_layout_image_pages_become_one_image_per_spine_item() {
+    let book = parse_epub(FIXED_LAYOUT_IMAGE.to_vec()).unwrap();
+    assert!(book.fixed_layout);
+    assert_eq!(book.title, "固定版式图册");
+    assert_eq!(book.chapters.len(), 2, "书脊两项 = 两页");
+    // 页名取 <title>（图册页面通常没有 h1）
+    assert_eq!(book.chapters[0].title, "第一页 山川");
+    assert_eq!(book.chapters[1].title, "第二页 星夜");
+    // svg <image> 与 <img> 两页都只产出图片块
+    assert_eq!(
+        book.chapters[0].blocks,
+        vec![EpubBlock::Image { src: "/OEBPS/images/page1.png".to_string(), alt: String::new() }]
+    );
+    assert_eq!(
+        book.chapters[1].blocks,
+        vec![EpubBlock::Image {
+            src: "/OEBPS/images/page2.png".to_string(),
+            alt: "第二页 星夜".to_string()
+        }]
+    );
+    let png = read_epub_image(FIXED_LAYOUT_IMAGE.to_vec(), "/OEBPS/images/page1.png".to_string()).unwrap();
+    assert!(png.starts_with(b"\x89PNG"));
+}
+
+#[test]
+fn cover_href_prefers_cover_image_and_falls_back_to_none() {
+    // EPUB2 <meta name="cover" content="cover-img"/> → manifest item
+    let cover_path = concat!(env!("CARGO_MANIFEST_DIR"), "/../verification/fixtures/cover.epub");
+    assert_eq!(
+        epub_cover_href_from_path(cover_path.to_string()),
+        Some("/OEBPS/images/cover.png".to_string())
+    );
+    let href = epub_cover_href_from_path(cover_path.to_string()).unwrap();
+    let bytes = read_epub_image_from_path(cover_path.to_string(), href).unwrap();
+    assert!(bytes.starts_with(b"\x89PNG"));
+
+    // EPUB3 properties="cover-image"
+    let image_path = concat!(env!("CARGO_MANIFEST_DIR"), "/../verification/fixtures/fixed-layout-image.epub");
+    assert_eq!(
+        epub_cover_href_from_path(image_path.to_string()),
+        Some("/OEBPS/images/cover.png".to_string())
+    );
+
+    // 没有封面声明的书：书脊第一项是文字页 → None（不回退成插图）
+    let sample_path = concat!(env!("CARGO_MANIFEST_DIR"), "/../verification/fixtures/sample.epub");
+    assert_eq!(epub_cover_href_from_path(sample_path.to_string()), None);
+    let fixed_path = concat!(env!("CARGO_MANIFEST_DIR"), "/../verification/fixtures/fixed-layout.epub");
+    assert_eq!(epub_cover_href_from_path(fixed_path.to_string()), None);
+
+    // 空路径 / 不存在 → None（封面是可选项，不让导入失败）
+    assert_eq!(epub_cover_href_from_path(String::new()), None);
+    assert_eq!(epub_cover_href_from_path("non-existent-path.epub".to_string()), None);
 }
 
 #[test]

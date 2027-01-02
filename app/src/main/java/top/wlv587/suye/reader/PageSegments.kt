@@ -27,17 +27,19 @@ const val SEGMENT_TARGET_CHARS = 8_000
 /**
  * 按章正文字符数建分页段表：普通章 1 段（不取正文）；超长章调用 [chapterBlocks] 取正文后按段落边界切段。
  * 单段超过 [SEGMENT_TARGET_CHARS] 字（如整本没有换行的 TXT）按字符切片，续片首行不缩进。
+ * [hideHeading] 为 true 的章（固定版式图册的纯图片页）不显示章首标题，整页只有图。
  */
 fun buildPageSegments(
     titles: List<String>,
     charCounts: IntArray,
+    hideHeading: (Int) -> Boolean = { false },
     chapterBlocks: (Int) -> List<ReaderBlock>,
 ): List<PageSegment> {
     val out = ArrayList<PageSegment>(titles.size)
     for (ch in titles.indices) {
         val count = charCounts.getOrElse(ch) { 0 }
         if (count <= SEGMENT_THRESHOLD_CHARS) {
-            out += PageSegment(ch, titles[ch], 0, count, showHeading = true)
+            out += PageSegment(ch, titles[ch], 0, count, showHeading = !hideHeading(ch))
         } else {
             out += splitChapter(ch, titles[ch], chapterBlocks(ch))
         }
@@ -116,5 +118,61 @@ private fun splitChapter(chapterIndex: Int, title: String, blocks: List<ReaderBl
         offset += pieceChars(pieces[i].block)
     }
     emit(pieces.size)
+    return out
+}
+
+/**
+ * 目录条目（T31）：超长章在目录里展开成可跳转的段条目。
+ * 普通章只有一条（[isSegmentRow] = false，[title] 是章名）；切段章先一条章头（点击跳章首），
+ * 再每段一条（[title] = 「第 N 段」）。[target] 是块内偏移口径的阅读位置。
+ */
+data class TocEntry(
+    val chapterIndex: Int,
+    val segmentIndex: Int,
+    val title: String,
+    val isSegmentRow: Boolean,
+    val target: ReadingProgress,
+    val ordinal: Int,
+    val segmentCount: Int,
+)
+
+/** 目录条目列表：章的头行 + 切段章的段行，顺序与正文一致（[segments] 已经是阅读顺序）。 */
+fun buildTocEntries(titles: List<String>, segments: List<PageSegment>): List<TocEntry> {
+    if (segments.isEmpty()) return emptyList()
+    // 每章的段数与前缀：段在全书段表里的起止位置（折叠成一章一条时取第一条）。
+    val counts = IntArray(titles.size)
+    for (s in segments) if (s.chapterIndex in counts.indices) counts[s.chapterIndex]++
+    val out = ArrayList<TocEntry>(segments.size)
+    var seen = 0
+    while (seen < segments.size) {
+        val first = seen
+        val chapter = segments[first].chapterIndex
+        val count = counts.getOrElse(chapter) { 1 }
+        val title = titles.getOrElse(chapter) { segments[first].title }
+        out += TocEntry(
+            chapterIndex = chapter,
+            segmentIndex = first,
+            title = title,
+            isSegmentRow = false,
+            target = ReadingProgress(chapter, 0),
+            ordinal = 1,
+            segmentCount = count,
+        )
+        if (count > 1) {
+            for (i in 0 until count) {
+                val seg = segments[first + i]
+                out += TocEntry(
+                    chapterIndex = chapter,
+                    segmentIndex = first + i,
+                    title = "第 ${i + 1} 段",
+                    isSegmentRow = true,
+                    target = ReadingProgress(chapter, seg.startOffset),
+                    ordinal = i + 1,
+                    segmentCount = count,
+                )
+            }
+        }
+        seen = first + count.coerceAtLeast(1)
+    }
     return out
 }

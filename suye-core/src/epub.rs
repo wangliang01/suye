@@ -35,10 +35,13 @@ pub struct EpubChapter {
 pub struct EpubBook {
     pub title: String,
     pub chapters: Vec<EpubChapter>,
+    /// 固定版式（pre-paginated，T31）：书脊每一项是一页；纯图片页由 Kotlin 侧整页显示、不加章首标题。
+    pub fixed_layout: bool,
 }
 
 /// 解析 EPUB：spine 顺序的每个 XHTML 章节 → 段落/图片块（粗体/斜体/下划线/ruby 内联样式）。
-/// 复杂 CSS 忽略（只保留上述内联语义）；固定版式（pre-paginated）EPUB 返回 UnsupportedFixedLayout。
+/// 复杂 CSS 忽略（只保留上述内联语义）；固定版式（pre-paginated，T31）不再拒绝：按书脊顺序
+/// 每项一页解析，整页是图的页只产出图片块（标题退化为 `<title>` 或「第 N 页」），文字页按普通正文流。
 #[uniffi::export]
 pub fn parse_epub(bytes: Vec<u8>) -> Result<EpubBook, ParseError> {
     if bytes.is_empty() {
@@ -78,6 +81,36 @@ pub fn read_epub_image_from_path(path: String, href: String) -> Result<Vec<u8>, 
     let epub = Epub::open(&path).map_err(|_| ParseError::InvalidEpub)?;
     epub.read_resource_bytes(href.as_str())
         .map_err(|_| ParseError::ResourceNotFound)
+}
+
+/// EPUB 内嵌封面图片的 zip 内路径（T31），可直接交给 `read_epub_image_from_path`；没有封面返回 None。
+/// 顺序：manifest `properties="cover-image"`（EPUB3）→ `<meta name="cover" content="id">`（EPUB2，rbook 的
+/// `cover_image()` 两者都认）→ 兜底看书脊第一项：若是纯图片页就取它的第一张图。
+#[uniffi::export]
+pub fn epub_cover_href_from_path(path: String) -> Option<String> {
+    if path.trim().is_empty() {
+        return None;
+    }
+    let epub = Epub::open(&path).ok()?;
+    cover_href(&epub)
+}
+
+fn cover_href(epub: &Epub) -> Option<String> {
+    if let Some(entry) = epub.manifest().cover_image() {
+        let href = entry.href().to_string();
+        if !href.is_empty() {
+            return Some(href);
+        }
+    }
+    let content = epub.reader().next()?.ok()?;
+    let href = content.manifest_entry().href().to_string();
+    let chapter = parse_chapter(content.content(), &href, 1, false);
+    if !chapter.blocks.is_empty() && chapter.blocks.iter().all(|b| matches!(b, EpubBlock::Image { .. })) {
+        if let EpubBlock::Image { src, .. } = &chapter.blocks[0] {
+            return Some(src.clone());
+        }
+    }
+    None
 }
 
 /// 只读 EPUB 内图片的前 `max_bytes` 字节（T28 P0-2）：排版只需要宽高，JPEG 的 SOF / PNG 的 IHDR
@@ -142,9 +175,7 @@ impl std::io::Write for HeadWriter {
 }
 
 fn parse_epub_instance(epub: &Epub) -> Result<EpubBook, ParseError> {
-    if is_fixed_layout(epub) {
-        return Err(ParseError::UnsupportedFixedLayout);
-    }
+    let fixed_layout = is_fixed_layout(epub);
     let title = epub
         .metadata()
         .title()
@@ -160,7 +191,7 @@ fn parse_epub_instance(epub: &Epub) -> Result<EpubBook, ParseError> {
         }
         index += 1;
         let href = entry.href().to_string();
-        let chapter = parse_chapter(content.content(), &href, index);
+        let chapter = parse_chapter(content.content(), &href, index, fixed_layout);
         if chapter.blocks.is_empty() && chapter.title.is_empty() {
             continue;
         }
@@ -169,7 +200,7 @@ fn parse_epub_instance(epub: &Epub) -> Result<EpubBook, ParseError> {
     if chapters.is_empty() {
         return Err(ParseError::InvalidEpub);
     }
-    Ok(EpubBook { title, chapters })
+    Ok(EpubBook { title, chapters, fixed_layout })
 }
 
 fn is_fixed_layout(epub: &Epub) -> bool {
@@ -257,7 +288,7 @@ fn is_ascii_space(c: char) -> bool {
     c.is_ascii_whitespace()
 }
 
-fn parse_chapter(html: &str, href: &str, index: usize) -> EpubChapter {
+fn parse_chapter(html: &str, href: &str, index: usize, fixed_layout: bool) -> EpubChapter {
     let doc = Html::parse_document(html);
     let mut ctx = ChapterCtx {
         dir: dir_segments(href),
@@ -276,10 +307,28 @@ fn parse_chapter(html: &str, href: &str, index: usize) -> EpubChapter {
         walk(child, &mut ctx, InlineStyle::default());
     }
     ctx.flush_paragraph();
+    // 固定版式（T31）：优先用 <title> 当页名（图册页通常没有 h1），再退回「第 N 页」。
+    let doc_title = if fixed_layout && ctx.title.is_none() {
+        doc.tree
+            .root()
+            .descendants()
+            .find(|n| is_element(*n, "title"))
+            .map(|n| collapse_ws(&text_content(n)).trim().to_string())
+            .filter(|t| !t.is_empty())
+    } else {
+        None
+    };
     let title = ctx
         .title
         .filter(|t| !t.is_empty())
-        .unwrap_or_else(|| format!("第{}节", index));
+        .or(doc_title)
+        .unwrap_or_else(|| {
+            if fixed_layout {
+                format!("第{}页", index)
+            } else {
+                format!("第{}节", index)
+            }
+        });
     // 章节标题元素本身也是正文首段（常见于 EPUB），与标题重复时去掉首段，避免阅读页标题出现两次。
     let mut blocks = ctx.blocks;
     if let Some(EpubBlock::Paragraph { runs }) = blocks.first() {
@@ -517,7 +566,7 @@ mod tests {
     #[test]
     fn hard_wrapped_text_node_in_single_p_is_split_into_paragraphs() {
         let html = "<html><body><h1>第一回 開始</h1><p>　　滾滾長江東逝水，浪花淘盡\n英雄。是非成敗轉頭空。\n　　話說天下大勢，分久\n必合，合久必分。\n　　白髮漁樵江渚上，慣看\n秋月春風。</p></body></html>";
-        let chapter = parse_chapter(html, "ch1.xhtml", 1);
+        let chapter = parse_chapter(html, "ch1.xhtml", 1, false);
         let texts: Vec<String> = chapter
             .blocks
             .iter()
@@ -539,7 +588,7 @@ mod tests {
     #[test]
     fn svg_image_is_parsed_as_image_block() {
         let html = r#"<html><body><div><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 1029"><image height="1029" width="720" xlink:href="../Images/cover.jpeg"/></svg></div><div><svg xmlns="http://www.w3.org/2000/svg"><image href="../Images/plain.png"/></svg></div></body></html>"#;
-        let chapter = parse_chapter(html, "/OEBPS/Text/cover_page.xhtml", 1);
+        let chapter = parse_chapter(html, "/OEBPS/Text/cover_page.xhtml", 1, false);
         assert_eq!(
             chapter.blocks,
             vec![
@@ -550,9 +599,23 @@ mod tests {
     }
 
     #[test]
+    fn fixed_layout_page_without_title_falls_back_to_page_number() {
+        let html = r#"<html xmlns="http://www.w3.org/1999/xhtml"><head><title>  </title></head><body><div><img src="../images/p.png"/></div></body></html>"#;
+        let chapter = parse_chapter(html, "/OEBPS/text/p.xhtml", 3, true);
+        assert_eq!(chapter.title, "第3页");
+        assert_eq!(
+            chapter.blocks,
+            vec![EpubBlock::Image { src: "/OEBPS/images/p.png".to_string(), alt: String::new() }]
+        );
+        // 可重排 EPUB 的默认标题仍是「第N节」
+        let flow = parse_chapter("<html><body><p>正文。</p></body></html>", "c.xhtml", 2, false);
+        assert_eq!(flow.title, "第2节");
+    }
+
+    #[test]
     fn pretty_printed_html_paragraphs_stay_single_blocks() {
         let html = "<html><body><p>\n  清晨的光落在书页上，\n  加粗的句子也能看清。\n</p></body></html>";
-        let chapter = parse_chapter(html, "ch1.xhtml", 1);
+        let chapter = parse_chapter(html, "ch1.xhtml", 1, false);
         assert_eq!(chapter.blocks.len(), 1);
         let EpubBlock::Paragraph { runs } = &chapter.blocks[0] else {
             panic!("should be a paragraph");

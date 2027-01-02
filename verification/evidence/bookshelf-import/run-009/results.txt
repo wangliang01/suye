@@ -1,0 +1,26 @@
+T31 书库验收：EPUB 内嵌封面 + 固定版式不再拒绝
+环境：emulator-5554（suye_api33，1080x2400，420dpi，x86_64），release APK（./gradlew :app:assembleRelease，T31 构建：versionCode 18 / 0.1.17 未 bump，17,079,902 bytes，sha256 8b288057…），
+默认护眼主题；书库从空开始逐个导入（adb push 后需先 MEDIA_SCANNER_SCAN_FILE 广播，否则 DocumentsUI 列表看不到新推的文件）。
+
+1. 带内嵌封面的 EPUB → 书架显示真实封面（像素比对 mean abs diff，截取封面 3:4 区域后与源图等比 Crop 后逐像素平均差）
+   - 《我就是你啊》(wojiushini.epub，EPUB2 <meta name="cover" content="cover"> → cover.jpeg 563x751)：diff 1.51；library 目录 cover.img 52,220 bytes（= 包内封面原始字节）
+   - 《有封面的样例》(cover.epub fixture，EPUB2 meta cover → images/cover.png 360x480)：diff 0.08；cover.img 10,694 bytes
+   - 《固定版式图册》(fixed-layout-image.epub fixture，EPUB3 <item properties="cover-image">)：diff 0.08；cover.img 10,694 bytes（与 cover.epub 同一张 make_png 测试图）
+   - 真实封面不叠书名：UI 树有 book_cover_image_<id> 节点且封面区域像素与源图一致（若叠宋体书名 diff 会明显变大）
+2. 无内嵌封面 → 回退内置底图 + 宋体书名
+   - sample.epub：最接近 cover_default.webp（diff 8.30；书名叠加造成局部差异）
+   - fixed-layout.epub：diff 6.93
+   - 负面缓存：两本目录下 cover.img 为 0 字节，再次回书架不重新开 zip
+3. 固定版式 EPUB 不再拒绝导入（旧行为：Toast「导入失败：不支持固定版式 EPUB」）
+   - fixed-layout.epub（pre-paginated + 文字页）→ Toast「已导入：固定版式样例」，书架出现，可打开（见 reader/run-022/12-fixed-layout-text.*）
+   - fixed-layout-image.epub（pre-paginated + 两页纯图片）→ Toast「已导入：固定版式图册」，chapterCount=2
+4. 书架渲染回归
+   - 5 本 / 7 本 / 9 本书架截图与 UI 树；封面仍为 3:4 容器、三列网格，书名/进度文案未变（多选角标未回归）
+
+证据文件：
+  01-shelf-two-embedded-covers.png     刚导入 cover.epub + wojiushini 的书架
+  02-shelf-five-books.png/.xml          5 本（含无封面两本 + 固定版式图册）
+  03-shelf-seven-books.png              + 李娃传 + 7MB 单章
+  04-shelf-nine-books.png/.xml          + sample.txt + large-10mb
+  05-cover-pixel-diff.txt               5 个封面区域的逐一像素差（与 4 张参照图）
+说明：未重跑 T30 多选/重置/删除的本轮全量脚本（上一轮 run-008 已覆盖，本轮未改那些代码路径）。

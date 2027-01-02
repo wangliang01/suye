@@ -75,6 +75,54 @@ class PageSegmentsTest {
     }
 
     @Test
+    fun hideHeading_marksImageOnlyPagesWithoutTakingBlocks() {
+        // 固定版式图册（T31）：纯图片页不显示章首标题，且不取正文（跟普通章一样零解析）。
+        val segs = buildPageSegments(listOf("图页", "文字页"), intArrayOf(0, 100), hideHeading = { it == 0 }) {
+            error("普通章不应取正文")
+        }
+        assertEquals(listOf(false, true), segs.map { it.showHeading })
+    }
+
+    @Test
+    fun buildTocEntries_plainBookKeepsOneRowPerChapter() {
+        val segs = buildPageSegments(listOf("第一章", "第二章"), intArrayOf(100, 200)) { error("不应切段") }
+        val entries = buildTocEntries(listOf("第一章", "第二章"), segs)
+        assertEquals(2, entries.size)
+        assertEquals(listOf(0, 1), entries.map { it.chapterIndex })
+        assertEquals(listOf("第一章", "第二章"), entries.map { it.title })
+        assertEquals(listOf(false, false), entries.map { it.isSegmentRow })
+        assertEquals(listOf(0, 1), entries.map { it.segmentIndex })
+        assertEquals(listOf(1, 1), entries.map { it.segmentCount })
+        assertEquals(0, entries[0].target.chapterIndex)
+        assertEquals(0, entries[0].target.offset)
+        assertEquals(1, entries[1].target.chapterIndex)
+        assertTrue(buildTocEntries(emptyList(), emptyList()).isEmpty())
+    }
+
+    @Test
+    fun buildTocEntries_expandsOversizedChapterIntoHeaderAndSegmentRows() {
+        val blocks = List(20) { para("字".repeat(1_000)) } // 20,000 字 → 3 段（0 / 8,000 / 16,000）
+        val titles = listOf("甲", "超长", "乙")
+        val segs = buildPageSegments(titles, intArrayOf(100, 20_000, 50)) { blocks }
+        assertEquals(5, segs.size)
+        val entries = buildTocEntries(titles, segs)
+        // 甲（1 条）+ 超长（章头 + 3 段）+ 乙（1 条）
+        assertEquals(6, entries.size)
+        assertEquals(listOf("甲", "超长", "第 1 段", "第 2 段", "第 3 段", "乙"), entries.map { it.title })
+        assertEquals(listOf(false, false, true, true, true, false), entries.map { it.isSegmentRow })
+        assertEquals(listOf(0, 1, 1, 1, 1, 2), entries.map { it.chapterIndex })
+        assertEquals(listOf(1, 3, 3, 3, 3, 1), entries.map { it.segmentCount })
+        assertEquals(listOf(1, 1, 1, 2, 3, 1), entries.map { it.ordinal })
+        // 章头行跳章首；段行跳对应段的起始偏移（段字符偏移口径）
+        assertEquals(0, entries[1].target.offset)
+        assertEquals(0, entries[2].target.offset)
+        assertEquals(8_000, entries[3].target.offset)
+        assertEquals(16_000, entries[4].target.offset)
+        // 段行的 segmentIndex 是全书段表下标：甲=0、超长三段=1/2/3、乙=4
+        assertEquals(listOf(0, 1, 1, 2, 3, 4), entries.map { it.segmentIndex })
+    }
+
+    @Test
     fun segmentIndexAt_mapsProgressToSegment() {
         val blocks = List(20) { para("字".repeat(1_000)) } // 20,000 字 → 3 段：0..8000 / 8000..16000 / 16000..20000
         val segs = buildPageSegments(listOf("甲", "超长", "乙"), intArrayOf(100, 20_000, 50)) { blocks }

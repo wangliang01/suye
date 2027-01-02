@@ -1,3 +1,5 @@
+use std::hash::Hash;
+
 use encoding_rs::{GB18030, GBK};
 use suye_core::{parse_txt, parse_txt_chapter_from_path, parse_txt_index, parse_txt_index_from_path, ParseError};
 
@@ -106,15 +108,19 @@ fn assert_lazy_matches_full(bytes: Vec<u8>) {
         let expected_chars: i32 = ch.paragraphs.iter().map(|p| p.text.encode_utf16().count() as i32).sum();
         assert_eq!(c.char_count, expected_chars, "chapter {i} char_count");
     }
-    // 内存版单章解析（UTF-8 规范化文本）
-    if let Ok(text) = std::str::from_utf8(&bytes) {
-        let normalized = text.replace("\r\n", "\n").replace('\r', "\n");
-        for (i, ch) in full.iter().enumerate() {
-            let c = &index.chapters[i];
-            let lazy = suye_core::parse_txt_chapter(normalized.clone(), c.title.clone(), c.start, c.end).unwrap();
-            assert_eq!(lazy, *ch, "chapter {i} content");
-        }
+    // 真实懒路径（生产用）：落盘后走路径 API（与索引同源的规范化文本，含 Gutenberg 剥离）。
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    bytes.hash(&mut hasher);
+    let path = std::env::temp_dir().join(format!("suye-lazy-match-{:x}.txt", std::hash::Hasher::finish(&hasher)));
+    std::fs::write(&path, &bytes).unwrap();
+    let p = path.to_string_lossy().into_owned();
+    let path_index = parse_txt_index_from_path(p.clone()).unwrap();
+    assert_eq!(path_index.chapters.len(), full.len());
+    for (i, ch) in full.iter().enumerate() {
+        let lazy = parse_txt_chapter_from_path(p.clone(), i as u32).unwrap();
+        assert_eq!(lazy, *ch, "chapter {i} content (path)");
     }
+    let _ = std::fs::remove_file(&path);
 }
 
 #[test]
@@ -128,6 +134,81 @@ fn lazy_index_matches_full_parse_on_sample_and_edge_cases() {
     );
     assert_lazy_matches_full("序言部分。\n第一章 开始\n正文一。\n第二章 继续\n正文二。\n".as_bytes().to_vec());
     assert_lazy_matches_full("没有章节标题的一行。\r\n第二行。\r\n".as_bytes().to_vec());
+}
+
+#[test]
+fn special_chapter_titles_split_chapters() {
+    // T31：「楔子 / 序 / 后记 / 尾声」这类独立标题词（整行 ≤ 20 字）单独成章。
+    let text = "楔子\n很久以前。\n\n第一章 开始\n正文一。\n\n序\n作者的话。\n\n后记\n写完了。\n\n尾声\n结束。\n\n番外 一\n补记。\n";
+    let chapters = parse_txt(text.as_bytes().to_vec()).unwrap();
+    let titles: Vec<&str> = chapters.iter().map(|c| c.title.as_str()).collect();
+    assert_eq!(titles, vec!["楔子", "第一章 开始", "序", "后记", "尾声", "番外 一"]);
+    assert_eq!(chapters[0].paragraphs[0].text, "很久以前。");
+    assert_eq!(chapters[1].paragraphs[0].text, "正文一。");
+    assert_eq!(chapters[2].paragraphs[0].text, "作者的话。");
+    assert_lazy_matches_full(text.as_bytes().to_vec());
+}
+
+#[test]
+fn gutenberg_license_header_and_footer_are_stripped() {
+    let text = "The Project Gutenberg eBook of 测试\n\nTitle: 测试\n\n\
+*** START OF THE PROJECT GUTENBERG EBOOK 测试 ***\n\n\
+第一章 开始\n正文第一段。\n\n正文第二段。\n\n\
+*** END OF THE PROJECT GUTENBERG EBOOK 测试 ***\n\n\
+Updated editions will replace the previous one.\n";
+    let chapters = parse_txt(text.as_bytes().to_vec()).unwrap();
+    assert_eq!(chapters.len(), 1);
+    assert_eq!(chapters[0].title, "第一章 开始");
+    assert_eq!(chapters[0].paragraphs.len(), 2);
+    assert_eq!(chapters[0].paragraphs[0].text, "正文第一段。");
+    assert_eq!(chapters[0].paragraphs[1].text, "正文第二段。");
+    assert_lazy_matches_full(text.as_bytes().to_vec());
+}
+
+fn sentence_stream() -> String {
+    // 每句 33 字（32 字 + 句号），8 句共 264 字：按 120 字目标推断成 2 段，每段 4 句 132 字。
+    let base = "天地玄黃宇宙洪荒日月盈昃辰宿列張寒來暑往秋收冬藏閏餘成歲律呂調陽";
+    let sentence = format!("{base}。");
+    (0..8).map(|_| sentence.clone()).collect()
+}
+
+fn hard_wrap_chars(text: &str, width: usize) -> String {
+    let chars: Vec<char> = text.chars().collect();
+    chars
+        .chunks(width)
+        .map(|c| c.iter().collect::<String>())
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+#[test]
+fn blankless_hard_wrapped_text_infers_paragraphs_by_sentence_end() {
+    // T31：《李娃传》这类没有缩进标记、正文也没有空行的硬换行文本 → 按句末标点拆句，再并成约 120 字一段。
+    let stream = sentence_stream();
+    let text = hard_wrap_chars(&stream, 15);
+    let chapters = parse_txt(text.as_bytes().to_vec()).unwrap();
+    assert_eq!(chapters.len(), 1);
+    assert_eq!(chapters[0].title, "正文");
+    let paragraphs: Vec<&str> = chapters[0].paragraphs.iter().map(|p| p.text.as_str()).collect();
+    assert_eq!(paragraphs.len(), 2, "paragraphs: {paragraphs:?}");
+    assert_eq!(paragraphs.concat(), stream, "只改段落边界，不增删字符");
+    assert!(paragraphs.iter().all(|p| p.ends_with('。')));
+    assert_eq!(paragraphs[0].chars().count(), 132);
+    assert_eq!(paragraphs[1].chars().count(), 132);
+    assert_lazy_matches_full(text.into_bytes());
+}
+
+#[test]
+fn blankless_hard_wrapped_text_with_blank_lines_still_splits_by_blank_line() {
+    // 有空行可当段落分隔时不走句末推断。
+    let a = "天地玄黃宇宙洪荒日月盈昃辰宿列張寒來暑往秋收冬藏\n閏餘成歲律呂調陽。";
+    let b = "雲騰致雨露結為霜金生麗水玉出崑岡劍號巨闕珠稱夜光\n果珍李柰菜重芥薑。";
+    let text = format!("{a}\n\n{b}\n");
+    let chapters = parse_txt(text.into_bytes()).unwrap();
+    assert_eq!(chapters.len(), 1);
+    assert_eq!(chapters[0].paragraphs.len(), 2);
+    assert!(chapters[0].paragraphs[0].text.ends_with("律呂調陽。"));
+    assert!(chapters[0].paragraphs[1].text.starts_with("雲騰致雨"));
 }
 
 #[test]
