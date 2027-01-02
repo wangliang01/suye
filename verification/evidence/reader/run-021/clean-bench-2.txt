@@ -1,0 +1,6 @@
+7mb-single#0: bench=['click fff951b0', 'parse fff951b0 254ms chapters=1', 'segments fff951b0 251ms segments=315', 'first-page fff951b0 2820ms'] skipped=['Skipped 138 frames!  The application may', 'Skipped 91 frames!  The application may ']
+10mb-single#0: bench=['click f34a919b', 'parse f34a919b 171ms chapters=1', 'segments f34a919b 184ms segments=450', 'first-page f34a919b 1004ms'] skipped=['Skipped 37 frames!  The application may ', 'Skipped 60 frames!  The application may ']
+large-372ch#0: bench=['click 31387298', 'parse 31387298 228ms chapters=372', 'first-page 31387298 1600ms'] skipped=['Skipped 81 frames!  The application may ', 'Skipped 69 frames!  The application may ']
+7mb-single#1: bench=['click fff951b0', 'parse fff951b0 96ms chapters=1', 'segments fff951b0 236ms segments=315', 'first-page fff951b0 1501ms'] skipped=['Skipped 67 frames!  The application may ', 'Skipped 56 frames!  The application may ']
+10mb-single#1: bench=['click f34a919b', 'parse f34a919b 205ms chapters=1', 'segments f34a919b 296ms segments=450', 'first-page f34a919b 1624ms'] skipped=['Skipped 68 frames!  The application may ', 'Skipped 120 frames!  The application may']
+large-372ch#1: bench=['click 31387298', 'parse 31387298 493ms chapters=372', 'first-page 31387298 2083ms'] skipped=['Skipped 94 frames!  The application may ', 'Skipped 107 frames!  The application may']

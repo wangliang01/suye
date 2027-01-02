@@ -1,0 +1,4 @@
+page27 texts=4 chars=304 first='这是第107段，读到这里，他忽然想起小时' last='书签的那一页，慢慢地读了（段落110）。'
+page28 texts=5 chars=305 first='这是第111段，午后的风从北边的窗子吹进' last='14）。这是第115段，窗台上的那盆绿萝'
+page27 found in fixture at 7697; page27+page28 contiguous: True
+page1 chars=269 starts_with='这是第0段，窗台上的那盆绿萝又抽' in_fixture_at=0

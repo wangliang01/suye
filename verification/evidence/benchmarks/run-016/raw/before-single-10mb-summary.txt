@@ -1,0 +1,11 @@
+single-chapter-10mb.txt (10,000,005 bytes, 46,615 paragraphs, no chapter markers) — release v0.1.16 (versionCode 17, same code as T29 before)
+run 2027-01-02 03:15:07 (emulator-5554, same method)
+NOTE: the raw logcat file of this run was later overwritten by the after-fix run (build/t30/logcat-tail.txt);
+      the 4 lines below are quoted from the run record.
+01-02 03:15:07.690  6035  6035 I SuyeBench: click f34a919b
+01-02 03:15:07.701  6035  6035 I SuyeBench: parse f34a919b 2ms chapters=1
+01-02 03:15:12.804  6035  6035 I SuyeBench: first-page f34a919b 5106ms
+01-02 03:15:12.805  6035  6035 I Choreographer: Skipped 305 frames!  The application may be doing too much work on its main thread.
+ANR seen: None
+indicator: 1/11575 · 0.0%
+mem: Java Heap 29072 KB | Native Heap 46220 KB | TOTAL PSS 118305 KB | TOTAL RSS 207236 KB

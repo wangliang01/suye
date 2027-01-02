@@ -1,0 +1,3 @@
+seg0-last chars=17 tail='天要把那封信读完。第219句，山'
+seg1-first chars=364 head='间的雾还没散，他沿着石阶慢慢往上'
+contiguous_in_fixture_at=7983

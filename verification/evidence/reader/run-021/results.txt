@@ -1,0 +1,92 @@
+T29 超长单章按段懒分页 —— 验证记录（2027-01-02）
+环境：emulator-5554（AVD suye_api33，1080×2400，420dpi，x86_64，swiftshader），release 包 top.wlv587.suye
+      （versionCode 17 / versionName 0.1.16，非 debuggable），宿主 Windows 11
+APK：app/build/outputs/apk/release/app-release.apk，17,025,674 bytes，
+     sha256 f9e7cfee7bbc03b9e962609f5b24d08b575ab4a4ea58327ff18660d424e52145（未发版，未改 versionCode）
+基准：verification/evidence/benchmarks/run-016/（同一模拟器 before/after；7MB 首屏 4,159 → 207/312–319ms，10MB 5,106 → 164–269ms）
+ADR：docs/adr/0011-segment-lazy-pagination.md；issue #17
+
+## 1. 改法
+
+- 新文件 reader/PageSegments.kt（纯 Kotlin）
+  - `PageSegment(chapterIndex, title, startOffset, endOffset, showHeading, blocks?, firstBlockContinues)`；
+    `blocks = null` 表示整章不预取，分页时再向 LazyChapters 取。
+  - `SEGMENT_THRESHOLD_CHARS = 16_000`、`SEGMENT_TARGET_CHARS = 8_000`：章节字数 ≤ 16,000 不切（1 章 = 1 段）；
+    超过则按段落边界切成约 8,000 字/段（≈ 26–27 页，与普通章页数同量级）。
+  - 单个段落超过 8,000 字（整本无换行的 TXT）按字符切片（不拆 UTF-16 代理对）；续片 `firstBlockContinues = true`
+    → 首行不缩进；只有每章第一段的 `showHeading = true`（章首标题只出现一次）。
+  - `buildPageSegments(titles, charCounts, chapterBlocks)`；`segmentIndexAt(segments, progress)` 二分定位进度所在段。
+- reader/Pagination.kt
+  - `ReaderPage` 增 `segmentIndex`（默认 0，兼容旧测试）；`paginateChapters` 改为吃 `List<PagingUnit>`
+    （chapterIndex / title / blocks / startOffset / showHeading / firstBlockContinues）+ `unitOffset`；
+    `ReaderPage.chapterIndex` 仍是原始章号，`startOffset` 仍是章内字符偏移。
+  - 续段首段测量用 `measureStyle`（不缩进），普通段首用 `indentedBodyStyle`。
+- reader/Progress.kt
+  - `pageEndOffsets(pages, segmentEnds)`：同章下一页 → 下一页 `startOffset`；否则 `segmentEnds[page.segmentIndex]`。
+  - `chapterSpan` 改名 `segmentSpan`（按 `segmentIndex` 分组）：页脚 `n/N` 按段内页码。
+- MainActivity.kt
+  - `segments = remember(chapters) { buildPageSegments(...) }`；`SuyeBench` 仅在发生切段时打
+    `segments <id8> <ms>ms segments=<N>`。
+  - 分页窗口 / `recenter` / `commitTurn` / `jumpTo` / `windowBounds` / `initialPages` 全部以「分页段」为单位
+    （窗口 = 当前段 ± 1 段），复用页表按 `segmentIndex` 分组。
+  - 目录 / 搜索 / 上一章·下一章 / 书架章节数仍用原始章（`chapters.titles` / `chapters.charCounts` 未变）；
+    进度、书签、全书百分比仍按「原始章 + 章内偏移」存（`ReadingProgress` 未变）。
+- 单测：BookProgressTest 11 例（新增 segment 边界、segmentSpan 分组）+ 新增 PageSegmentsTest 5 例
+  （不超阈值不取 blocks / 阈值边界 / 30×1000 字按段切 4 段 / 20,000 字单段按字符切且不拆代理对 / segmentIndexAt）。
+
+## 2. 测试
+
+- `./gradlew :app:testDebugUnitTest`：23/23 通过（ShelfProgressTest 7、BookProgressTest 11、PageSegmentsTest 5），exit 0。
+- Rust 未改动（未跑 build-rust.sh）。
+- 旧回归：sample.txt 6 页拼接 948 字逐字一致；large-10mb 不切段、章内 42 页不变；EPUB 正常。
+
+## 3. 设备回归（release 包，模拟器）
+
+| 项 | 结果 | 证据 |
+| --- | --- | --- |
+| sample.txt 逐字 | 6 页 `reader_page` 拼接去空白 948 字 == fixture 正文 948 字（`equal: True`，per-page counts [4,5,1,4,2,3]）；页码 `1/3 · 21.8%` → `2/3 · 51.4%` → `3/3 · 57.0%` → `1/2 · 79.2%` → `2/2 · 89.6%` → `1/1 · 100.0%`，与 run-020 一致 | `text-page01..06.xml`、`sample-text-result.txt`、`01-sample-page1.png` |
+| single-chapter-7mb 打开 | warm：`parse 74ms / segments 62ms / first-page 319ms`，`1/27 · 0.0%`，标题「正文」；clean（04:32）：`parse 2ms / segments 61ms / first-page 207ms`，PSS 110,449KB / Java 23,476KB，`segments=315` | `02-7mb-open.png/.xml`、`clean-bench.txt`、`../benchmarks/run-016/` |
+| 7MB 跨段翻页 | 从第 1 段首页连翻 26 次到 `27/27 · 0.3%`（第 1 段末页，无 `reader_heading`）→ 再翻 → `1/27 · 0.3%`（第 2 段首页，无 `reader_heading`，页脚重置为 1/27）→ 上一页回 `27/27 · 0.3%`；第 27 + 28 页文本去空白拼接是 fixture 连续子串（at 7697） | `03-7mb-seg0-last.png/.xml`、`04-7mb-seg1-first.png/.xml`、`7mb-boundary-check.txt` |
+| 7MB 重启恢复 | force-stop 重启 → `27/27 · 0.3%` | `05-7mb-restart.xml` |
+| 7MB 滑块 | 工具栏点 `toolbar_slider` 轨道中点 → `toolbar_progress_text 48.7%` → 关闭工具栏 `25/26 · 48.7%` | `06-7mb-slider-toolbar.png/.xml`、`07-7mb-after-slider.png/.xml` |
+| 7MB 书签 | 在 `25/26 · 48.7%` 添加书签 → 翻到 `26/26` → 书签 Tab 两条（item_0 是首次失败尝试留下的 0.3%，item_1 是 48.7%）→ 点 item_1 跳回 `25/26 · 48.7%`（之后清空书签） | `08-7mb-bookmark-tab.png/.xml`、`09-7mb-bookmark-jump.png/.xml` |
+| 7MB 改字号重排 | 22 → 24：`25/26 · 48.7%` → `30/32 · 48.7%`；24 → 22 回到 `25/26 · 48.7%` | `10-7mb-font24.png/.xml`、`10-7mb-font22-restore.png/.xml` |
+| 7MB 目录 | 「共 1 章」，`toc_item_0` 子文本「正文」（目录仍按原始章，不列分页段） | `11-7mb-toc.png/.xml` |
+| single-chapter-10mb 打开 | warm：`parse 46ms / segments 67ms / first-page 164ms`（同进程，内存含前一本书，不作 PSS 结论）；clean（04:32）：`parse 43ms / segments 81ms / first-page 269ms`，PSS 123,242KB / Java 29,668KB，`1/27 · 0.0%`，`segments=450` | `12-10mb-open.png/.xml`、`clean-bench.txt` |
+| large-10mb（372 章） | 未切段（无 `segments` 打点），章内 42 页不变，`3/42 · 53.7%`；warm `parse 106ms / first-page 196ms`；clean `parse 58ms / first-page 266ms`，PSS 91,943KB / Java 8,692KB | `13-large-open.png/.xml`、`clean-bench.txt` |
+| sample.epub | `1/1 · 69.1%` 标题「第一章 晨光」→ 下一页 `1/1 · 100.0%` 标题「第二章 夜读」 | `14-epub-p2.png/.xml` |
+| single-paragraph-60k（无换行单段 60,032 字） | `parse 3ms / segments 37ms segments=8 / first-page 322ms`，`1/23 · 0.5%` 标题「正文」+ 首行缩进；连翻 22 次到 `23/23 · 13.3%`（无 heading）→ 下一页 `1/22 · 13.9%`（第 2 段首页，首行不缩进，顶格「间的雾还没散…」）；第 1 段末页 + 第 2 段首页去空白拼接是 fixture 连续子串（at 7983） | `15-60k-open.png/.xml`、`16-60k-seg0-last.png/.xml`、`17-60k-seg1-first.png/.xml`、`60k-boundary-check.txt` |
+| 书架进度 | `书架 · 8 本`：single-chapter-7mb「已读 48%」、single-paragraph-60k「已读 13%」、large-10mb「202章/372章」、sample「3章/3章」、素页样例 EPUB「2章/2章」、降魔修心「15章/304章」（章节数仍按原始章） | `18-shelf-progress.png/.xml` |
+
+## 4. 首屏 before/after（详见 ../benchmarks/run-016/README.md）
+
+| 书 | before（v0.1.16 release） | after（T29 release） |
+| --- | --- | --- |
+| single-chapter-7mb（7.0MB，32,662 段，1 章） | first-page 4,159ms，Skipped 248 frames，1/8087，PSS 111,410KB / Java 27,208KB | clean 207ms（parse 2 / segments 61 / first-page 207），warm 312 / 319ms；Skipped 0（click 后）；PSS 110,449KB / Java 23,476KB；1/27 |
+| single-chapter-10mb（10.0MB，46,615 段，1 章） | first-page 5,106ms，Skipped 305 frames，1/11575，PSS 118,305KB / Java 29,072KB | clean 269ms（parse 43 / segments 81 / first-page 269），warm 164 / 243ms；Skipped 0（click 后）；PSS 123,242KB / Java 29,668KB；1/27 |
+| large-10mb（372 章，对照） | 216ms（run-015，parse 43ms） | clean 266ms（parse 58ms）/ warm 196ms（parse 106ms）；未切段，3/42 不变 |
+
+- 噪声说明：04:37–04:40 与 04:41–04:42 两次复测时宿主 CPU load 77%，连未改动的 large-372ch 也从 196–266ms
+  涨到 911–2,083ms、parse 58 → 171–493ms，属宿主争用；记录保留在 `clean-bench-2.txt` 与
+  `../benchmarks/run-016/raw/noisy-host-load/`，不作为结论。结论用 04:32 clean run（`clean-bench.txt`）与 04:22–04:28 warm run。
+- clean run 的 `Skipped 48/43/50 frames` 早于各自的 `SuyeBench click`（冷启动阶段），不是点书后的首屏阻塞；
+  warm run 的 logcat hits（Skipped/ANR/FATAL）均为 none。
+
+## 5. 取舍 / 已知限制
+
+- 超长章切段后页脚 `n/N` 是**段内页码**（每段约 26–27 页后从 1 重新计），全书百分比连续；
+  普通章（不切段）页码口径不变。
+- 目录 / 搜索 / 上一章·下一章 / 书架章节数仍按原始章：7MB 单章书目录显示「共 1 章」、书架显示「已读 48%」。
+- 段边界按段落切；单段超过 8,000 字的整本无换行 TXT 按字符切，续段首页首行不缩进。
+- 切段判定阈值 16,000 字（约 50 页）：普通章节（如 10MB 372 章每章约 12,738 字）不切，行为与 T25 一致。
+
+## 6. 文件清单
+
+- `text-page01..06.xml`、`sample-text-result.txt`、`01-sample-page1.png`：sample.txt 逐字回归
+- `02-7mb-open.*`、`03-7mb-seg0-last.*`、`04-7mb-seg1-first.*`、`05-7mb-restart.xml`、`7mb-boundary-check.txt`：7MB 打开 / 跨段 / 重启
+- `06-7mb-slider-toolbar.*`、`07-7mb-after-slider.*`、`08-7mb-bookmark-tab.*`、`09-7mb-bookmark-jump.*`、`10-7mb-font24.*`、`10-7mb-font22-restore.*`、`11-7mb-toc.*`：7MB 工具栏滑块 / 书签 / 改字号 / 目录
+- `12-10mb-open.*`、`13-large-open.*`、`14-epub-p2.*`：10MB 单章 / 372 章大书 / EPUB 回归
+- `15-60k-open.*`、`16-60k-seg0-last.*`、`17-60k-seg1-first.*`、`60k-boundary-check.txt`：无换行单段 60k 字符切片
+- `18-shelf-progress.*`：书架进度
+- `clean-bench.txt`（04:32 clean run）、`clean-bench-2.txt`（宿主 load 77% 噪声 run）
+- fixture：`verification/fixtures/single-chapter.txt`（已有）、`single-chapter-7mb.txt` / `single-chapter-10mb.txt` / `single-paragraph-60k.txt`（本次生成，只在模拟器 /sdcard/Download 与宿主 build/fixtures，不入库）

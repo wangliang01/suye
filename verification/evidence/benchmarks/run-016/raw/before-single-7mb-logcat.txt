@@ -1,0 +1,6 @@
+# filtered from build/t30/logcat-tail-7mb.txt (SuyeBench | Skipped | Davey | ANR | FATAL)
+01-02 03:12:49.957  5487  5487 I SuyeBench: click fff951b0
+01-02 03:12:49.972  5487  5487 I SuyeBench: parse fff951b0 7ms chapters=1
+01-02 03:12:54.124  5487  5487 I SuyeBench: first-page fff951b0 4159ms
+01-02 03:12:54.124  5487  5487 I Choreographer: Skipped 248 frames!  The application may be doing too much work on its main thread.
+01-02 03:12:54.529  5487  5604 I OpenGLRenderer: Davey! duration=4554ms; Flags=0, FrameTimelineVsyncId=23416633, IntendedVsync=57727957191740, Vsync=57727957191740, InputEventId=-95679407, HandleInputStart=57727959442765, AnimationStart=57727959443043, PerformTraversalsStart=57727985711243, DrawStart=57732119746391, FrameDeadline=57727973858406, FrameInterval=57727959441719, FrameStartTime=16666666, SyncQueued=57732122938563, SyncStart=57732123034201, IssueDrawCommandsStart=57732123153604, SwapBuffers=57732473611305, FrameCompleted=57732511323589, DequeueBufferDuration=4867, QueueBufferDuration=1002193, GpuCompleted=57732511256939, SwapBuffersCompleted=57732511323589, DisplayPresentTime=0, CommandSubmissionCompleted=57732473611305, 

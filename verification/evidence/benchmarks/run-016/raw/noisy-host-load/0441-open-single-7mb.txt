@@ -1,0 +1,6 @@
+01-02 04:41:33.686 13682 13682 I SuyeBench: click fff951b0
+01-02 04:41:33.786 13682 13682 I SuyeBench: parse fff951b0 83ms chapters=1
+01-02 04:41:34.028 13682 13682 I SuyeBench: segments fff951b0 240ms segments=315
+01-02 04:41:34.991 13682 13682 I SuyeBench: first-page fff951b0 1289ms
+01-02 04:41:34.999 13682 13682 I Choreographer: Skipped 56 frames!  The application may be doing too much work on its main thread.
+01-02 04:41:36.004 13682 13682 I Choreographer: Skipped 59 frames!  The application may be doing too much work on its main thread.

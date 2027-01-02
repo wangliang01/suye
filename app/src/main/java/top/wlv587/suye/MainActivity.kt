@@ -154,6 +154,7 @@ import top.wlv587.suye.reader.PageItem
 import top.wlv587.suye.reader.ReadingProgress
 import top.wlv587.suye.reader.ReaderChapter
 import top.wlv587.suye.reader.ReaderMutedStyle
+import top.wlv587.suye.reader.PagingUnit
 import top.wlv587.suye.reader.ReaderPage
 import top.wlv587.suye.reader.ReaderParagraphIndent
 import top.wlv587.suye.reader.ReaderAlign
@@ -162,8 +163,8 @@ import top.wlv587.suye.reader.ReaderTheme
 import top.wlv587.suye.reader.TypographySettings
 import top.wlv587.suye.reader.bodyStyle
 import top.wlv587.suye.reader.bookPercentAt
+import top.wlv587.suye.reader.buildPageSegments
 import top.wlv587.suye.reader.chapterOffsetsOf
-import top.wlv587.suye.reader.chapterSpan
 import top.wlv587.suye.reader.charCount
 import top.wlv587.suye.reader.headingStyle
 import top.wlv587.suye.reader.loadBookmarks
@@ -173,6 +174,8 @@ import top.wlv587.suye.reader.locateProgress
 import top.wlv587.suye.reader.pageEndOffsets
 import top.wlv587.suye.reader.paginateChapters
 import top.wlv587.suye.reader.resolvePageIndex
+import top.wlv587.suye.reader.segmentIndexAt
+import top.wlv587.suye.reader.segmentSpan
 import top.wlv587.suye.reader.saveBookmarks
 import top.wlv587.suye.reader.saveProgress
 import top.wlv587.suye.reader.saveTypography
@@ -478,8 +481,6 @@ private class LazyChapters(
     fun titleOrNull(index: Int): String? = titles.getOrNull(index)
     private val cache = HashMap<Int, ReaderChapter>()
     fun get(index: Int): ReaderChapter = cache.getOrPut(index) { loader(index) }
-    /** 取 [from, to) 这一段章节的正文（只解析这一段）。 */
-    fun resolve(from: Int, to: Int): List<ReaderChapter> = (from until to).map { get(it) }
 }
 
 private enum class ReaderPanel { NONE, TOOLBAR, SETTINGS, TOC }
@@ -543,6 +544,16 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
             } ?: LazyChapters(emptyList(), IntArray(0)) { error("empty") }
         }
         Log.i("SuyeBench", "parse ${book.id.take(8)} ${(System.nanoTime() - benchStart) / 1_000_000}ms chapters=${result.size}")
+        result
+    }
+    // T29：分页单元（普通章 1 章 = 1 段；超长章按段落边界切成多段）。只有超长章会在这里取正文，
+    // 普通书只做一遍字数判断。SuyeBench 打点仅在发生切段时输出（基准脚本不依赖）。
+    val segments = remember(chapters) {
+        val t0 = System.nanoTime()
+        val result = buildPageSegments(chapters.titles, chapters.charCounts) { chapters.get(it).blocks }
+        if (result.size != chapters.size) {
+            Log.i("SuyeBench", "segments ${book.id.take(8)} ${(System.nanoTime() - t0) / 1_000_000}ms segments=${result.size}")
+        }
         result
     }
     // 旧版本导入的书没有章节总数：解析完成后补写 meta.json，返回书架后即可显示「N章/总章数章」。
@@ -624,11 +635,21 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
             val imageSize: (String) -> Pair<Int, Int>? = { src ->
                 dimCache[src] ?: store.epubImageSize(book.id, src)?.also { dimCache[src] = it }
             }
-            // 视窗懒分页（T25）：不再为全书建页表，只保留「当前章 ± 1 章」窗口的页。
-            // 打开时同步分窗口（锚点章 + 前后邻章，最多 3 章）；翻到邻章 / 跳转时才平移窗口，
-            // 旧窗口里仍在窗口内的章整章复用，最多补分 1 个新章（10MB 大书约 17ms/章）。
+            // 视窗懒分页（T25）：不再为全书建页表，只保留「当前段 ± 1 段」窗口的页（T29 起窗口单位是分页段：
+            // 普通章 1 章 = 1 段；超长章按段落边界切成多段，单章大书打开时只分 3 段而不是整章）。
+            // 打开时同步分窗口（锚点段 + 前后邻段，最多 3 段）；翻到邻段 / 跳转时才平移窗口，
+            // 旧窗口里仍在窗口内的段整段复用，最多补分 1 个新段（10MB 大书约 17ms/章）。
             fun paginateBatch(from: Int, to: Int): List<ReaderPage> = paginateChapters(
-                chapters = chapters.resolve(from, to),
+                units = segments.subList(from, to).map { s ->
+                    PagingUnit(
+                        chapterIndex = s.chapterIndex,
+                        title = s.title,
+                        blocks = s.blocks ?: chapters.get(s.chapterIndex).blocks,
+                        startOffset = s.startOffset,
+                        showHeading = s.showHeading,
+                        firstBlockContinues = s.firstBlockContinues,
+                    )
+                },
                 measurer = measurer,
                 widthPx = widthPx,
                 heightPx = heightPx,
@@ -637,29 +658,31 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
                 titleGapPx = with(density) { titleGap.roundToPx() },
                 bodyFontSizeSp = settings.fontSizeSp,
                 imageSize = imageSize,
-                chapterOffset = from,
+                unitOffset = from,
                 paragraphGapPx = paragraphGapPx,
                 density = density,
             )
             fun windowBounds(center: Int): IntRange {
                 val lo = (center - 1).coerceAtLeast(0)
-                val hi = (center + 1).coerceAtMost(chapters.lastIndex)
+                val hi = (center + 1).coerceAtMost(segments.lastIndex)
                 return if (lo <= hi) lo..hi else IntRange.EMPTY
             }
             fun buildWindowPages(center: Int, reuse: List<ReaderPage>): List<ReaderPage> {
-                if (chapters.isEmpty()) return emptyList()
+                if (segments.isEmpty()) return emptyList()
                 val bounds = windowBounds(center)
-                val byChapter = reuse.groupBy { it.chapterIndex }
-                return bounds.flatMap { ch -> byChapter[ch] ?: paginateBatch(ch, ch + 1) }
+                val bySegment = reuse.groupBy { it.segmentIndex }
+                return bounds.flatMap { seg -> bySegment[seg] ?: paginateBatch(seg, seg + 1) }
             }
-            val startChapter = anchor?.chapterIndex?.coerceIn(0, (chapters.size - 1).coerceAtLeast(0)) ?: 0
-            val initialPages = remember(chapters, widthPx, heightPx, settings) {
-                if (chapters.isEmpty()) emptyList()
-                else windowBounds(startChapter).let { bounds -> paginateBatch(bounds.first, bounds.last + 1) }
+            val startSegment = anchor
+                ?.let { segmentIndexAt(segments, it).coerceIn(0, (segments.size - 1).coerceAtLeast(0)) }
+                ?: 0
+            val initialPages = remember(segments, widthPx, heightPx, settings) {
+                if (segments.isEmpty()) emptyList()
+                else windowBounds(startSegment).let { bounds -> paginateBatch(bounds.first, bounds.last + 1) }
             }
-            var windowCenter by remember(chapters, widthPx, heightPx, settings) { mutableIntStateOf(startChapter) }
-            var pages by remember(chapters, widthPx, heightPx, settings) { mutableStateOf(initialPages) }
-            LaunchedEffect(chapters, widthPx, heightPx, settings) {
+            var windowCenter by remember(segments, widthPx, heightPx, settings) { mutableIntStateOf(startSegment) }
+            var pages by remember(segments, widthPx, heightPx, settings) { mutableStateOf(initialPages) }
+            LaunchedEffect(segments, widthPx, heightPx, settings) {
                 // 重新分页（改字号/行距/边距等）后窗口已按 anchor 章重建，按页身份重新定位
                 pageIndex = -1
                 animJob?.cancel()
@@ -684,8 +707,9 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
             // 全书进度口径（页尾百分比）：每章正文字符数 → 章起点前缀和；窗口内每页算一个 0..100 的百分比。
             val chapterCharCounts = remember(chapters) { chapters.charCounts }
             val chapterOffsets = remember(chapterCharCounts) { chapterOffsetsOf(chapterCharCounts) }
-            val pagePercents = remember(pages, chapterOffsets, chapterCharCounts) {
-                val ends = pageEndOffsets(pages, chapterCharCounts)
+            val segmentEnds = remember(segments) { IntArray(segments.size) { segments[it].endOffset } }
+            val pagePercents = remember(pages, chapterOffsets, chapterCharCounts, segmentEnds) {
+                val ends = pageEndOffsets(pages, segmentEnds)
                 FloatArray(pages.size) { i ->
                     bookPercentAt(chapterOffsets, chapterCharCounts, pages[i].chapterIndex, ends[i])
                 }
@@ -726,7 +750,7 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
                 val id = ReadingProgress(page.chapterIndex, page.startOffset)
                 anchor = id
                 offset = 0f
-                pageIndex = if (page.chapterIndex != windowCenter) recenter(page.chapterIndex, id) else target
+                pageIndex = if (page.segmentIndex != windowCenter) recenter(page.segmentIndex, id) else target
             }
             // 翻到 targetPage（当前窗口内 index）：一页一腿的 tween（230ms），到站才提交页码（连点/被打断后接着翻就是一腿接一腿）。
             // 目标按页身份跟踪：跨章时窗口平移、index 重排，页身份不变；目标就是当前页时只把 offset 弹回 0。
@@ -830,15 +854,16 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
             }
             // 跳转到任意阅读位置（目录跳章 / 书签 / 工具栏滑块）：必要时平移窗口，再在窗口内按偏移定位。
             fun jumpTo(target: ReadingProgress) {
-                if (chapters.isEmpty()) return
+                if (segments.isEmpty()) return
                 val ch = target.chapterIndex.coerceIn(0, chapters.lastIndex)
                 val wanted = ReadingProgress(ch, target.offset.coerceAtLeast(0))
                 animJob?.cancel()
                 turnTarget = -1
                 offset = 0f
-                if (ch != windowCenter) {
-                    pages = buildWindowPages(ch, pages)
-                    windowCenter = ch
+                val seg = segmentIndexAt(segments, wanted)
+                if (seg != windowCenter) {
+                    pages = buildWindowPages(seg, pages)
+                    windowCenter = seg
                 }
                 anchor = wanted
                 pageIndex = resolvePageIndex(pages, wanted)
@@ -848,9 +873,9 @@ fun ReaderScreen(book: BookMeta, store: LibraryStore, onBack: () -> Unit) {
                 jumpTo(ReadingProgress(chapterIdx.coerceIn(0, chapters.lastIndex), 0))
             }
 
-            // 章内页码：窗口含整章，chapterSpan 的首尾就是该章全部页。
-            fun chapterPageNumber(i: Int): Int = i - chapterSpan(pages, i).first + 1
-            fun chapterPageCount(i: Int): Int = chapterSpan(pages, i).let { it.last - it.first + 1 }
+            // 章内页码：普通章窗口含整章，segmentSpan 的首尾就是该章全部页；超长章切段后为段内页码（T29）。
+            fun chapterPageNumber(i: Int): Int = i - segmentSpan(pages, i).first + 1
+            fun chapterPageCount(i: Int): Int = segmentSpan(pages, i).let { it.last - it.first + 1 }
 
             val clockState = rememberClockState()
             val batteryState = rememberBatteryState()

@@ -68,6 +68,21 @@ data class ReaderPage(
     val items: List<PageItem>,
     val heading: AnnotatedString? = null,
     val startOffset: Int = 0,
+    /** 本页所属分页段序号（T29，[PagingUnit] 在全书段表里的下标）；普通章 1 章 = 1 段。 */
+    val segmentIndex: Int = 0,
+)
+
+/**
+ * 一个分页单元（T29）：通常是一整章；超长章被切成多段，续段不带章首标题、[startOffset] 接在章内，
+ * [firstBlockContinues] 为 true 表示首块是上一段切开的段落续片（首行不缩进）。
+ */
+data class PagingUnit(
+    val chapterIndex: Int,
+    val title: String,
+    val blocks: List<ReaderBlock>,
+    val startOffset: Int = 0,
+    val showHeading: Boolean = true,
+    val firstBlockContinues: Boolean = false,
 )
 
 private val ChapterHeadingRegex = Regex("^(第[0-9零一二三四五六七八九十百千万两〇]+[章回节卷])\\s*[：:、．.\\-—]?\\s*(\\S.*)$")
@@ -108,11 +123,11 @@ fun headingAnnotated(title: String, bodyFontSizeSp: Int = 22): AnnotatedString {
  * 页间字符连续，无重复无丢失。每个段落块的首行按 [ReaderParagraphIndent] 缩进 2 字，续行/续页顶格。
  *
  * @param imageSize 返回图片原始像素尺寸（宽, 高）；返回 null 表示图片不可用，跳过。
- * @param chapterOffset 这批章节在全书中的起始序号（分批分页时用，默认 0）。
+ * @param unitOffset 这批分页单元在全书段表里的起始序号（写进 `ReaderPage.segmentIndex`，默认 0）。
  * @param paragraphGapPx 段落之间的额外间距（像素）；只加在页内已有内容的段首前（章首标题后的第一段与页顶/跨页续段不加）。
  */
 fun paginateChapters(
-    chapters: List<ReaderChapter>,
+    units: List<PagingUnit>,
     measurer: TextMeasurer,
     widthPx: Int,
     heightPx: Int,
@@ -121,7 +136,7 @@ fun paginateChapters(
     titleGapPx: Int = 0,
     bodyFontSizeSp: Int = 22,
     imageSize: (String) -> Pair<Int, Int>? = { null },
-    chapterOffset: Int = 0,
+    unitOffset: Int = 0,
     paragraphGapPx: Int = 0,
     density: Density,
 ): List<ReaderPage> {
@@ -136,16 +151,19 @@ fun paginateChapters(
     val indentedBodyStyle = measureStyle.copy(textIndent = ReaderParagraphIndent)
     val fontSizePx = with(density) { bodyStyle.fontSize.toPx() }
 
-    chapters.forEachIndexed { i, chapter ->
-        val chapterIndex = i + chapterOffset
-        val heading = headingAnnotated(chapter.title, bodyFontSizeSp)
-        val headingHeight = measurer.measure(
-            heading, headingStyle, constraints = Constraints(maxWidth = widthPx)
-        ).size.height
+    units.forEachIndexed { i, unit ->
+        val chapterIndex = unit.chapterIndex
+        val segmentIndex = i + unitOffset
+        val heading = headingAnnotated(unit.title, bodyFontSizeSp)
+        val headingHeight = if (unit.showHeading) {
+            measurer.measure(heading, headingStyle, constraints = Constraints(maxWidth = widthPx)).size.height
+        } else {
+            0
+        }
 
         var items = mutableListOf<PageItem>()
         var usedHeight = 0
-        var headingPending = true
+        var headingPending = unit.showHeading
         var charOffset = 0
         var pageStartOffset = 0
         var emitted = false
@@ -161,7 +179,8 @@ fun paginateChapters(
                 chapterIndex = chapterIndex,
                 items = items.toList(),
                 heading = if (headingPending) heading else null,
-                startOffset = pageStartOffset,
+                startOffset = unit.startOffset + pageStartOffset,
+                segmentIndex = segmentIndex,
             )
             items = mutableListOf()
             usedHeight = 0
@@ -170,10 +189,10 @@ fun paginateChapters(
             emitted = true
         }
 
-        fun addText(text: AnnotatedString) {
+        fun addText(text: AnnotatedString, indentFirst: Boolean) {
             if (text.isEmpty()) return
             val layout = measurer.measure(
-                text, indentedBodyStyle, constraints = Constraints(maxWidth = textWidthPx)
+                text, if (indentFirst) indentedBodyStyle else measureStyle, constraints = Constraints(maxWidth = textWidthPx)
             )
             var line = 0
             // 段间距只加在「本页已有内容」的段首前；页顶、跨页续段、章首标题后的第一段不加。
@@ -212,7 +231,7 @@ fun paginateChapters(
                     null
                 }
                 if (slice.isNotEmpty()) {
-                    items += PageItem.Text(slice, indentFirstLine = line == 0, justify = justifySpec)
+                    items += PageItem.Text(slice, indentFirstLine = indentFirst && line == 0, justify = justifySpec)
                     usedHeight += gap + (layout.getLineBottom(end - 1) - top).toInt()
                     gap = 0
                 }
@@ -238,16 +257,22 @@ fun paginateChapters(
             usedHeight += h
         }
 
-        chapter.blocks.forEach { block ->
+        unit.blocks.forEachIndexed { bi, block ->
             when (block) {
-                is ReaderBlock.Paragraph -> addText(block.text)
+                is ReaderBlock.Paragraph -> addText(block.text, indentFirst = !(bi == 0 && unit.firstBlockContinues))
                 is ReaderBlock.Image -> addImage(block.src, block.alt)
             }
         }
         flushPage()
         if (!emitted) {
             // 空章节：只放标题
-            pages += ReaderPage(chapterIndex, listOf(PageItem.Text(AnnotatedString(""))), heading, 0)
+            pages += ReaderPage(
+                chapterIndex = chapterIndex,
+                items = listOf(PageItem.Text(AnnotatedString(""))),
+                heading = if (unit.showHeading) heading else null,
+                startOffset = unit.startOffset,
+                segmentIndex = segmentIndex,
+            )
         }
     }
     return pages

@@ -6,8 +6,8 @@ import org.junit.Test
 
 class BookProgressTest {
 
-    private fun page(chapter: Int, offset: Int) =
-        ReaderPage(chapterIndex = chapter, items = emptyList(), startOffset = offset)
+    private fun page(chapter: Int, offset: Int, segment: Int = chapter) =
+        ReaderPage(chapterIndex = chapter, items = emptyList(), startOffset = offset, segmentIndex = segment)
 
     @Test
     fun chapterOffsets_prefixSums() {
@@ -40,20 +40,36 @@ class BookProgressTest {
     }
 
     @Test
-    fun pageEndOffsets_nextPageStartOrChapterEnd() {
+    fun pageEndOffsets_nextPageStartOrSegmentEnd() {
         val pages = listOf(page(0, 0), page(0, 50), page(1, 0))
         val ends = pageEndOffsets(pages, intArrayOf(100, 80))
         assertEquals(listOf(50, 100, 80), ends.toList())
     }
 
     @Test
-    fun chapterSpan_contiguousPagesOfSameChapter() {
+    fun pageEndOffsets_segmentBoundaryWithinChapter() {
+        // 超长章切成两段（段 0: 0..100，段 1: 100..200）：跨段仍按下一页 startOffset 连续，窗口末页取段尾
+        val pages = listOf(page(0, 0, 0), page(0, 40, 0), page(0, 100, 1), page(0, 150, 1))
+        val ends = pageEndOffsets(pages, intArrayOf(100, 200))
+        assertEquals(listOf(40, 100, 150, 200), ends.toList())
+    }
+
+    @Test
+    fun segmentSpan_contiguousPagesOfSameSegment() {
         val pages = listOf(page(0, 0), page(0, 50), page(1, 0), page(1, 30))
-        assertEquals(0..1, chapterSpan(pages, 0))
-        assertEquals(0..1, chapterSpan(pages, 1))
-        assertEquals(2..3, chapterSpan(pages, 2))
-        assertEquals(2..3, chapterSpan(pages, 3))
-        assertEquals(IntRange.EMPTY, chapterSpan(pages, 9))
+        assertEquals(0..1, segmentSpan(pages, 0))
+        assertEquals(0..1, segmentSpan(pages, 1))
+        assertEquals(2..3, segmentSpan(pages, 2))
+        assertEquals(2..3, segmentSpan(pages, 3))
+        assertEquals(IntRange.EMPTY, segmentSpan(pages, 9))
+    }
+
+    @Test
+    fun segmentSpan_chunkedChapterGroupsBySegment() {
+        // 同一原始章的两段：段内页码各自从 1 开始
+        val pages = listOf(page(0, 0, 0), page(0, 40, 0), page(0, 100, 1), page(0, 150, 1))
+        assertEquals(0..1, segmentSpan(pages, 1))
+        assertEquals(2..3, segmentSpan(pages, 2))
     }
 
     @Test

@@ -1,0 +1,8 @@
+single-chapter-7mb.txt (7,000,107 bytes, 32,662 paragraphs, no chapter markers) — release v0.1.16 (versionCode 17, same code as T29 before)
+run 2027-01-02 03:12:49 (emulator-5554, same method as after: force-stop -> cold start -> tap book_item_fff951b0 -> wait)
+SuyeBench click fff951b0 -> parse fff951b0 7ms chapters=1 -> first-page fff951b0 4159ms
+ANR seen: None
+indicator: 1/8087 · 0.0%
+mem: Java Heap 27208 KB | Native Heap 42280 KB | TOTAL PSS 111410 KB | TOTAL RSS 200408 KB
+Choreographer: Skipped 248 frames!  (01-02 03:12:54.124)
+OpenGLRenderer: Davey! duration=4554ms

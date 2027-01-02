@@ -1,0 +1,5 @@
+# filtered from build/t30/logcat-tail.txt
+01-02 04:22:44.766  7070  7070 I SuyeBench: click f34a919b
+01-02 04:22:44.819  7070  7070 I SuyeBench: parse f34a919b 41ms chapters=1
+01-02 04:22:44.920  7070  7070 I SuyeBench: segments f34a919b 100ms segments=450
+01-02 04:22:45.021  7070  7070 I SuyeBench: first-page f34a919b 243ms

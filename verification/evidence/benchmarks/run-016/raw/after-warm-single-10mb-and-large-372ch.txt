@@ -1,0 +1,9 @@
+after T29 (release, warm = same app process after single-chapter-7mb; memory numbers include the previous book's garbage, not a clean PSS figure)
+== single-chapter-10mb ==
+  click f34a919b -> parse f34a919b 46ms chapters=1 -> segments f34a919b 67ms segments=450 -> first-page f34a919b 164ms
+  indicator 1/27 · 0.0% | Java Heap 49048 KB | Native Heap 57332 KB | TOTAL PSS 157313 KB | TOTAL RSS 244836 KB | logcat hits (Skipped/ANR/FATAL): none
+== large-10mb (372 chapters) ==
+  click 31387298 -> parse 31387298 106ms chapters=372 -> first-page 31387298 196ms   (no "segments" line: chapters <= 16,000 chars, not split)
+  indicator 3/42 · 53.7% | Java Heap 19640 KB | Native Heap 45992 KB | TOTAL PSS 121607 KB | TOTAL RSS 209856 KB | logcat hits: none
+== sample.epub ==
+  open indicator 1/1 · 69.1% heading 第一章\n晨光 ; next page 1/1 · 100.0% heading 第二章\n夜读

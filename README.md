@@ -76,7 +76,7 @@
 - **TXT**：自动识别 UTF-8 / UTF-16（含 BOM）/ GBK / GB18030；按「第X章 / 回 / 节 / 卷」切章；公版书固定宽度硬换行自动识别并合并续行。
 - **EPUB**：章节、粗体 / 斜体 / 下划线、ruby 注音（Compose 无原生 ruby，用上标降级）、插图；固定版式 EPUB 导入时明确提示不支持。
 - **大 EPUB 按需读取**：导入流式落盘，解析与插图都从磁盘按需读取，373MB 图集 EPUB（302 张彩绘）也不整本进内存；插图缓存按 32MB 上限淘汰。
-- **大书不卡**：10MB / 372 章，只分当前章 ± 1 章，不再后台分页全书；TXT 只建索引、按章懒解析（不再整本解析后整本传给 Kotlin），release 实测首屏 206–216ms。
+- **大书不卡**：10MB / 372 章，只分当前章 ± 1 章，不再后台分页全书；TXT 只建索引、按章懒解析（不再整本解析后整本传给 Kotlin），release 实测首屏 206–216ms；没有章节标记的超长单章（7–10MB 整本一个「正文」）按段落切成约 8,000 字的分页段再懒分页，首屏 4.2–5.1 秒 → 0.2–0.3 秒。
 
 ## 架构
 
@@ -100,7 +100,7 @@
 
 TXT 与 EPUB 共用同一套页模型（文本块 / 插图块），所以分页、翻页、主题、进度逻辑只有一份。
 
-设计取舍记录在 [docs/adr/](docs/adr/)：EPUB 解析与渲染、翻页动画、大书分批分页、段首缩进与硬换行合并、连续跟手翻页、单手势覆盖翻页、双态顶栏与底部三段式工具栏、视窗懒分页、EPUB 流式按需读取、TXT 索引与懒解析 / 图片头量尺寸。
+设计取舍记录在 [docs/adr/](docs/adr/)：EPUB 解析与渲染、翻页动画、大书分批分页、段首缩进与硬换行合并、连续跟手翻页、单手势覆盖翻页、双态顶栏与底部三段式工具栏、视窗懒分页、EPUB 流式按需读取、TXT 索引与懒解析 / 图片头量尺寸、超长单章按段懒分页。
 
 ## 性能
 
@@ -122,9 +122,10 @@ release 构建，模拟器 `suye_api33`（Android 13 / x86_64 / 1080×2400 / swi
 - 10MB 大书只分「当前章 ± 1 章」，不再为全书建页表，后台全书分页 6.9s 归零（[证据](verification/evidence/benchmarks/run-011/)）。
 - 10MB TXT 只让 Rust 建索引、按章懒解析（T28）：同机 A/B `parse` 125→45ms、首屏 351→213ms、Java 堆 16–24→8.0MB、PSS 97–100→87MB；EPUB 图片尺寸只读 64KB 头，302 张图取尺寸 4.67→1.26ms/张（[证据](verification/evidence/benchmarks/run-014/)）。
 - 373MB 彩绘 EPUB：导入流式落盘、解析/读图按路径直读、插图缓存 32MB 上限、SVG `<image>` 封面可解析（[证据](verification/evidence/reader/run-018/)、[run-019](verification/evidence/reader/run-019/)）。
+- 超长单章（无章节标记的 7–10MB 整本一个「正文」）按段落切成约 8,000 字的分页段再懒分页（T29，未发版）：同机 A/B 首屏 7MB 4,159→207ms、10MB 5,106→269ms，普通 372 章大书不受影响（[证据](verification/evidence/benchmarks/run-016/)）。
 - v0.1.14 发布说明里的基准数字实为 debug 包采集（见 `run-012` 更正），已由 `run-013`（v0.1.15 release 复测）与 `run-015`（v0.1.16）取代。
 
-原始数据与测量方法：[`verification/evidence/benchmarks/run-015/`](verification/evidence/benchmarks/run-015/)（v0.1.16）、[`run-014/`](verification/evidence/benchmarks/run-014/)（T28 同机 A/B）、[`run-013/`](verification/evidence/benchmarks/run-013/)（v0.1.15），历史数据见 `run-001` … `run-012`。
+原始数据与测量方法：[`verification/evidence/benchmarks/run-015/`](verification/evidence/benchmarks/run-015/)（v0.1.16）、[`run-016/`](verification/evidence/benchmarks/run-016/)（T29 超长单章 A/B）、[`run-014/`](verification/evidence/benchmarks/run-014/)（T28 同机 A/B）、[`run-013/`](verification/evidence/benchmarks/run-013/)（v0.1.15），历史数据见 `run-001` … `run-012`。
 
 ## 下载
 
@@ -152,7 +153,7 @@ scripts/build-rust.sh
 py scripts/make-epub-fixtures.py   # verification/fixtures/sample.epub、fixed-layout.epub
 py scripts/make-large-txt.py       # build/fixtures/large-10mb.txt（372 章 / 约 12.9MB）
 cd suye-core && cargo test         # Rust 解析测试（TXT + EPUB）
-./gradlew :app:testDebugUnitTest   # Kotlin 单元测试（书架进度格式化）
+./gradlew :app:testDebugUnitTest   # Kotlin 单元测试（书架进度、进度换算、分页段切分）
 ```
 
 ## 项目结构
@@ -193,7 +194,7 @@ suye/
 ## 已知限制
 
 - 不支持复杂 CSS 与固定版式（`pre-paginated`）EPUB，导入时直接提示。
-- 单章 10MB 且没有章节标记的 TXT 仍是整章一次性分页，首屏会慢。
+- 超长单章（超过 16,000 字）会按段落切成约 8,000 字的分页段：页脚页码按段内计（每段约 26–27 页后从 1 重新计），全书百分比连续；目录 / 搜索 / 书架仍按原始章（整本一章的书目录只显示 1 章）。单段超过 8,000 字且全文无换行的 TXT 按字符切，续段首页首行不缩进。
 - 公版书里没有缩进标记、整篇硬换行的文本（如 Gutenberg《李娃传》）会被合并成一整段；「楔子」「序」这类不叫「第 X 章」的标题不会单独切章。
 - EPUB 内嵌封面图未解析，所有书统一用内置默认封面。
 - v1 不做：标注、词典、TTS、云同步、账号、后端。

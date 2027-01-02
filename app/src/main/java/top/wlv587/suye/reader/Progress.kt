@@ -68,28 +68,31 @@ fun bookPercentAt(
 }
 
 /**
- * 窗口内每一页的章内页尾偏移：同章下一页的 startOffset（分页 charOffset 连续）；
- * 本章最后一页取该章总字符数。窗口含整章时即各页在章内的结束位置。
+ * 窗口内每一页的章内页尾偏移：同章下一页的 startOffset（分页 charOffset 连续，跨分页段也连续）；
+ * 否则取本页所在分页段的结束偏移（[segmentEnds] 按分页段序号索引；整章段 = 该章总字符数）。
  */
-fun pageEndOffsets(pages: List<ReaderPage>, chapterCharCounts: IntArray): IntArray {
+fun pageEndOffsets(pages: List<ReaderPage>, segmentEnds: IntArray): IntArray {
     val ends = IntArray(pages.size)
     for (i in pages.indices) {
         val page = pages[i]
         val next = pages.getOrNull(i + 1)
         ends[i] = if (next != null && next.chapterIndex == page.chapterIndex) next.startOffset
-        else chapterCharCounts.getOrElse(page.chapterIndex) { 0 }
+        else segmentEnds.getOrElse(page.segmentIndex) { 0 }
     }
     return ends
 }
 
-/** 窗口内第 index 页所在章在窗口里的页范围；窗口含整章时即该章全部页（章内页码 = index - first + 1）。 */
-fun chapterSpan(pages: List<ReaderPage>, index: Int): IntRange {
+/**
+ * 窗口内第 index 页所在分页段在窗口里的页范围（按 `segmentIndex` 分组）。
+ * 普通章 1 章 = 1 段，窗口含整章时即该章全部页；超长章切段后为段内全部页（章内页码 = index - first + 1）。
+ */
+fun segmentSpan(pages: List<ReaderPage>, index: Int): IntRange {
     if (index !in pages.indices) return IntRange.EMPTY
-    val chapter = pages[index].chapterIndex
+    val segment = pages[index].segmentIndex
     var first = index
-    while (first > 0 && pages[first - 1].chapterIndex == chapter) first--
+    while (first > 0 && pages[first - 1].segmentIndex == segment) first--
     var last = index
-    while (last < pages.lastIndex && pages[last + 1].chapterIndex == chapter) last++
+    while (last < pages.lastIndex && pages[last + 1].segmentIndex == segment) last++
     return first..last
 }
 
