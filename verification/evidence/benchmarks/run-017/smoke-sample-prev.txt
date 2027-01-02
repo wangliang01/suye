@@ -1,0 +1,4 @@
+prev#0 indicator=1/1 · 100.0% heading=第三章&#10;夜晚
+prev#1 indicator=2/2 · 89.6% heading=None
+prev#2 indicator=1/2 · 79.2% heading=第二章&#10;午后
+prev#3 indicator=3/3 · 57.0% heading=None
