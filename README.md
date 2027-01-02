@@ -108,27 +108,27 @@ TXT 与 EPUB 共用同一套页模型（文本块 / 插图块），所以分页�
 
 release 构建，模拟器 `suye_api33`（Android 13 / x86_64 / 1080×2400 / swiftshader 软件渲染）。
 
-| 指标 | 目标 | v0.1.17 实测 |
+| 指标 | 目标 | v0.1.18 实测 |
 | --- | --- | --- |
-| 冷启动 | < 1s | 中位 772ms（717–954ms，8 次；v0.1.16 同代码，v0.1.17 未重测） |
-| 阅读页 PSS | < 150MB | sample.txt 71,212KB；10MB 大书 89,619KB；373MB 彩绘 EPUB 封面页 81,384KB（v0.1.16 同代码） |
-| 翻页 | 60fps | 10MB 大书 20 次：313 帧，Janky 11.50%，p50 17ms；彩绘 EPUB 20 次：320 帧，11.56%，p50 19ms（v0.1.16 同代码） |
-| APK 体积 | < 20MB | 17,025,670 bytes（16.2MB） |
+| 冷启动 | < 1s | 中位 772ms（717–954ms，8 次；v0.1.16/0.1.17/0.1.18 解析与分页代码相同，未重测） |
+| 阅读页 PSS | < 150MB | sample.txt 71,212KB；10MB 大书 89,619KB；373MB 彩绘 EPUB 封面页 81,384KB（v0.1.16/0.1.17/0.1.18 同代码） |
+| 翻页 | 60fps | 10MB 大书 20 次：313 帧，Janky 11.50%，p50 17ms；彩绘 EPUB 20 次：320 帧，11.56%，p50 19ms（v0.1.16/0.1.17/0.1.18 同代码） |
+| APK 体积 | < 20MB | 17,079,906 bytes（16.3MB，v0.1.18 实际上传） |
 | 打开 10MB TXT（372 章） | < 1s | 首屏 216ms（建索引 43ms）；不再后台分页全书 |
 | 打开无章节标记的单章 TXT | < 1s | 7MB 首屏 207ms（冷进程）/ 312–319ms（热）；10MB 269ms（冷进程）/ 164–243ms（热）；此前整章分页 4,159 / 5,106ms |
 | 打开 373MB 彩绘 EPUB | — | 解析 19ms，首屏 63ms，封面与插图正常 |
 
 说明：
 
-- 上表为 v0.1.17 release 包实测（模拟器 `suye_api33`，swiftshader 软件渲染）。v0.1.17 = v0.1.16 + T29（仅分页单位改为分页段）：冷启动 / 翻页 / PSS / 372 章大书 / 彩绘 EPUB 沿用 v0.1.16 同代码数据（`run-015`），单章 TXT 为 T29 同机 A/B（`run-016`，与 v0.1.17 代码相同的 versionCode 17 包，04:32 冷进程 run + 04:22–04:28 热启动 run）；v0.1.17 的 release 冒烟（`run-017`）在宿主被另一台模拟器占用约 73% CPU 时采集，耗时膨胀 3–5×，不作性能结论。软件渲染的模拟器不代表真机；冷启动在宿主内存紧张时曾波动到 0.9–1.5s（v0.1.4 最低 584ms）。
+- 上表为 v0.1.16 release 包实测；v0.1.17 = v0.1.16 + T29（仅分页单位改为分页段），v0.1.18 = v0.1.17 + T30 书架多选 + T31 解析/封面修复，解析与分页路径与 v0.1.16 基本一致，性能数据沿用（模拟器 `suye_api33`，swiftshader 软件渲染）：冷启动 / 翻页 / PSS / 372 章大书 / 彩绘 EPUB 沿用 v0.1.16 同代码数据（`run-015`），单章 TXT 为 T29 同机 A/B（`run-016`，分页段逻辑与 v0.1.17/0.1.18 相同，04:32 冷进程 run + 04:22–04:28 热启动 run）；v0.1.17 的 release 冒烟（`run-017`）在宿主被另一台模拟器占用约 73% CPU 时采集，耗时膨胀 3–5×，不作性能结论。软件渲染的模拟器不代表真机；冷启动在宿主内存紧张时曾波动到 0.9–1.5s（v0.1.4 最低 584ms）。
 - 翻页帧率同理：模拟器 Janky 历史波动 8%–29%，只作趋势参考，真机复测才算数。
 - 10MB 大书只分「当前章 ± 1 章」，不再为全书建页表，后台全书分页 6.9s 归零（[证据](verification/evidence/benchmarks/run-011/)）。
 - 10MB TXT 只让 Rust 建索引、按章懒解析（T28）：同机 A/B `parse` 125→45ms、首屏 351→213ms、Java 堆 16–24→8.0MB、PSS 97–100→87MB；EPUB 图片尺寸只读 64KB 头，302 张图取尺寸 4.67→1.26ms/张（[证据](verification/evidence/benchmarks/run-014/)）。
 - 373MB 彩绘 EPUB：导入流式落盘、解析/读图按路径直读、插图缓存 32MB 上限、SVG `<image>` 封面可解析（[证据](verification/evidence/reader/run-018/)、[run-019](verification/evidence/reader/run-019/)）。
-- 超长单章（无章节标记的 7–10MB 整本一个「正文」）按段落切成约 8,000 字的分页段再懒分页（T29）：同机 A/B 首屏 7MB 4,159→207ms、10MB 5,106→269ms，普通 372 章大书不受影响（[证据](verification/evidence/benchmarks/run-016/)）。切段后页脚页码按段内计（见已知限制）。
+- 超长单章（无章节标记的 7–10MB 整本一个「正文」）按段落切成约 8,000 字的分页段再懒分页（T29）：同机 A/B 首屏 7MB 4,159→207ms、10MB 5,106→269ms，普通 372 章大书不受影响（[证据](verification/evidence/benchmarks/run-016/)）。切段后页脚显示 `段 n/N · x/y · pct`，目录展开「第 N 段」可跳转（T31，见已知限制）。
 - v0.1.14 发布说明里的基准数字实为 debug 包采集（见 `run-012` 更正），已由 `run-013`（v0.1.15 release 复测）与 `run-015`（v0.1.16）取代。
 
-原始数据与测量方法：[`verification/evidence/benchmarks/run-017/`](verification/evidence/benchmarks/run-017/)（v0.1.17 冒烟）、[`run-016/`](verification/evidence/benchmarks/run-016/)（T29 超长单章 A/B）、[`run-015/`](verification/evidence/benchmarks/run-015/)（v0.1.16）、[`run-014/`](verification/evidence/benchmarks/run-014/)（T28 同机 A/B）、[`run-013/`](verification/evidence/benchmarks/run-013/)（v0.1.15），历史数据见 `run-001` … `run-012`。
+原始数据与测量方法：[`verification/evidence/benchmarks/run-017/`](verification/evidence/benchmarks/run-017/)（v0.1.17 冒烟，v0.1.18 未单独重跑基准）、[`run-016/`](verification/evidence/benchmarks/run-016/)（T29 超长单章 A/B）、[`run-015/`](verification/evidence/benchmarks/run-015/)（v0.1.16）、[`run-014/`](verification/evidence/benchmarks/run-014/)（T28 同机 A/B）、[`run-013/`](verification/evidence/benchmarks/run-013/)（v0.1.15），历史数据见 `run-001` … `run-012`。
 
 ## 下载
 
@@ -153,7 +153,7 @@ scripts/build-rust.sh
 样例素材与测试：
 
 ```bash
-py scripts/make-epub-fixtures.py   # verification/fixtures/sample.epub、fixed-layout.epub
+py scripts/make-epub-fixtures.py   # verification/fixtures/{sample,fixed-layout,fixed-layout-image,cover}.epub
 py scripts/make-large-txt.py       # build/fixtures/large-10mb.txt（372 章 / 约 12.9MB）
 cd suye-core && cargo test         # Rust 解析测试（TXT + EPUB）
 ./gradlew :app:testDebugUnitTest   # Kotlin 单元测试（书架进度、进度换算、分页段切分）
