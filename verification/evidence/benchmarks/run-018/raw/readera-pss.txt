@@ -1,0 +1,12 @@
+ReadEra PSS (dumpsys meminfo TOTAL PSS)
+
+10MB TXT (large-10mb, 372 chapters):
+- First open: 170,497 KB
+- Reopen (warm): 182,347 KB
+
+sample.txt (3 chapters):
+- First open: 343,103 KB (includes previous large book in memory)
+- Reopen (warm): 121,353 KB
+
+Note: ReadEra keeps all opened books in memory. The 343MB sample reading is inflated
+because large-10mb was still resident. Warm sample (121MB) is more representative.

@@ -1,0 +1,14 @@
+ReadEra gfxinfo (20 page turns)
+
+10MB TXT (large-10mb):
+- Total frames rendered: 20
+- Janky frames: 1 (5.00%)
+- 50th: 7ms / 90th: 9ms / 95th: 11ms / 99th: 11ms
+
+sample.txt:
+- Total frames rendered: 3 (only 3 pages total)
+- Janky frames: 0 (0.00%)
+- 50th: 8ms / 90th: 10ms / 95th: 10ms / 99th: 10ms
+
+Note: ReadEra uses continuous scroll, not page-by-page. Taps may not register
+as page turns. The 20-frame sample for large-10mb may be incomplete.
