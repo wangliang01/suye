@@ -77,7 +77,13 @@ fun bookPercentAt(
     endOffsetInChapter: Int,
 ): Float {
     val total = chapterOffsets.lastOrNull() ?: 0
-    if (total <= 0) return 0f
+    if (total <= 0) {
+        val chapterCount = chapterCharCounts.size
+        if (chapterCount > 0 && chapterIndex in chapterCharCounts.indices) {
+            return ((chapterIndex + 1) * 100f / chapterCount).coerceIn(0f, 100f)
+        }
+        return 0f
+    }
     if (chapterIndex !in chapterCharCounts.indices || chapterIndex + 1 >= chapterOffsets.size) return 0f
     val end = endOffsetInChapter.coerceIn(0, chapterCharCounts[chapterIndex])
     return ((chapterOffsets[chapterIndex].toLong() + end) * 100f / total).coerceIn(0f, 100f)
@@ -119,9 +125,13 @@ fun segmentSpan(pages: List<ReaderPage>, index: Int): IntRange {
 fun locateProgress(chapterOffsets: IntArray, fraction: Float): ReadingProgress {
     val chapterCount = chapterOffsets.size - 1
     if (chapterCount <= 0) return ReadingProgress(0, 0)
-    val total = chapterOffsets.last()
-    if (total <= 0) return ReadingProgress(0, 0)
     val clamped = if (fraction.isNaN()) 0f else fraction.coerceIn(0f, 1f)
+    val total = chapterOffsets.last()
+    if (total <= 0) {
+        // 无字图册按「页尾百分比」分桶：第 i 章占 ((i-1)/N, i/N]，与 bookPercentAt 的 (i+1)/N 对齐
+        val target = (kotlin.math.ceil(clamped * chapterCount).toInt() - 1).coerceIn(0, chapterCount - 1)
+        return ReadingProgress(target, 0)
+    }
     val target = (clamped * total).toInt().coerceIn(0, total - 1)
     var lo = 0
     var hi = chapterCount - 1

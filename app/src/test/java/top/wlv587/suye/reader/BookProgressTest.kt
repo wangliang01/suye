@@ -32,11 +32,22 @@ class BookProgressTest {
         // 页尾偏移超界夹紧到章字符数，百分比不超过 100
         assertEquals(100f / 3f, bookPercentAt(offsets, counts, 0, 9999), 0.01f)
         assertEquals(0f, bookPercentAt(offsets, counts, 0, -5), 0.01f)
-        // 越界章节 / 总字符为 0 兜底 0
+        // 越界章节兜底 0
         assertEquals(0f, bookPercentAt(offsets, counts, 5, 10), 0.01f)
         assertEquals(0f, bookPercentAt(offsets, counts, -1, 10), 0.01f)
-        assertEquals(0f, bookPercentAt(chapterOffsetsOf(intArrayOf(0, 0)), intArrayOf(0, 0), 0, 10), 0.01f)
         assertEquals(0f, bookPercentAt(IntArray(0), IntArray(0), 0, 0), 0.01f)
+    }
+
+    @Test
+    fun bookPercentAt_imageBookWithZeroCharsFallsBackToChapterFraction() {
+        // 固定版式图册/纯图片 EPUB：全书 0 字符但有多章，按第几章/页算百分比
+        val counts = intArrayOf(0, 0)
+        val offsets = chapterOffsetsOf(counts)
+        assertEquals(50f, bookPercentAt(offsets, counts, 0, 0), 0.01f)
+        assertEquals(100f, bookPercentAt(offsets, counts, 1, 0), 0.01f)
+        // 越界章号兜底 0
+        assertEquals(0f, bookPercentAt(offsets, counts, -1, 0), 0.01f)
+        assertEquals(0f, bookPercentAt(offsets, counts, 2, 0), 0.01f)
     }
 
     @Test
@@ -99,6 +110,17 @@ class BookProgressTest {
         assertEquals(ReadingProgress(0, 0), locateProgress(chapterOffsetsOf(intArrayOf(0)), 0.5f))
         assertEquals(ReadingProgress(0, 0), locateProgress(IntArray(0), 0.5f))
         assertEquals(ReadingProgress(0, 0), locateProgress(intArrayOf(0), 0.5f))
+    }
+
+    @Test
+    fun locateProgress_imageBookWithZeroCharsBucketsByChapter() {
+        // 两页图册（全书 0 字符，两章）：按页尾百分比分桶，第 1 页占 (0, 0.5]、第 2 页占 (0.5, 1]
+        val offsets = chapterOffsetsOf(intArrayOf(0, 0))
+        assertEquals(ReadingProgress(0, 0), locateProgress(offsets, 0f))
+        assertEquals(ReadingProgress(0, 0), locateProgress(offsets, 0.25f))
+        assertEquals(ReadingProgress(0, 0), locateProgress(offsets, 0.5f))
+        assertEquals(ReadingProgress(1, 0), locateProgress(offsets, 0.5001f))
+        assertEquals(ReadingProgress(1, 0), locateProgress(offsets, 1f))
     }
 
     @Test

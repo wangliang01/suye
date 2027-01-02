@@ -1,0 +1,47 @@
+T32 固定版式图册（0 字符书）进度/滑块按章折算 + README 已知限制整理
+环境：emulator-5554（suye_api33，1080x2400，420dpi，x86_64），release APK（17,096,290 bytes，sha256 c60c5ee2…，versionCode 19 未 bump），默认排版，护眼主题。
+
+改动
+- reader/Progress.kt：bookPercentAt 在全书总字符 <= 0 且有章节时按 (chapterIndex+1)/chapterCount*100 折算；locateProgress 在总字符 <= 0 时按页尾百分比分桶 ceil(fraction*chapterCount)-1（第 i 章占 ((i-1)/N, i/N]，与页脚百分比对齐）。
+- MainActivity.kt：ReaderToolbar 的 canSeek = totalChars > 0 || chapters.size > 1（图册滑块可拖）；TocPanel 的 bookmarkPercent 在图册退回按章比例。
+- 单测：BookProgressTest 新增 bookPercentAt_imageBookWithZeroCharsFallsBackToChapterFraction、locateProgress_imageBookWithZeroCharsBucketsByChapter；Kotlin 单测 40/40 通过（BookProgressTest 13）。
+- README.md「已知限制」重写：删去已修完的固定版式拒绝/进度恒 0、超长章分段说明、封面三种来源三项；只保留 4 条真正的边界（复杂 CSS/脚本不解析、超长单章无全书连续总页码、纯硬换行段落按标点推断、v1 不做项）。ADR 0012 同步把「图片型书百分比恒 0.0%」改为按章折算说明。
+
+A. 固定版式图册 fixed-layout-image.epub（2 页纯图，全书 0 字符，2 章）
+   - 导入后书架：`固定版式图册` `0章/2章`，显示内嵌封面（book_cover_image_<id>）[01-shelf]
+   - 页 1：页眉「第一页 山川」，页脚「1/1 · 50.0%」（修复前为 0.0%），reader_image [375,273][704,1750] 无章首标题 [02-reader-p1]
+   - 点 reader_next → 页 2：页眉「第二页 星夜」，页脚「1/1 · 100.0%」（修复前 0.0%）[03-reader-p2]
+   - 工具栏（页 2）：进度行 100.0%、预览章名「第二页 星夜」、toolbar_slider enabled=true（修复前 disabled，滑块无法拖动）[04-toolbar-p2]
+   - 拖滑块从 100% 到 ~25%（input swipe 860→340, y=2125）：松手后预览章名「第一页 山川」、进度 50.0%；关闭工具栏后页脚「1/1 · 50.0%」、页眉「第一页 山川」[05-slider-to-p1-toolbar, 06-slider-jumped-p1]
+   - 页 1 打开工具栏：进度 50.0%、预览章名「第一页 山川」（与页脚分桶一致）[07-toolbar-p1]
+   - 页 1 加书签 → 书签列表：`书签 1`、`共 1 条书签`、`进度 50.0%`、书头 `已读 50.0%`、`共 2 章` [08-bookmarks-tab]
+   - 关闭目录回到页 1，打开工具栏，拖滑块 ~25%→~75%（input swipe 340→720）：预览章名「第二页 星夜」、100.0%；关闭后页脚「1/1 · 100.0%」[09-slider-to-p2-toolbar, 10-slider-jumped-p2]
+   - force-stop 后重启：书架 `2章/2章` [11-restart-shelf]；重进书回到页 2「1/1 · 100.0%」「第二页 星夜」[12-restart-reader]
+
+B. 文字书回归（TXT：liwachuan.txt，单章 15 页）
+   - 导入后书架 `liwachuan` `已读 0%` [13-regress-shelf]
+   - 打开：页脚「1/15 · 6.6%」[14-regress-txt-p1]
+   - 工具栏：进度 6.6%、滑块 enabled=true [15-regress-txt-toolbar]
+   - 拖滑块到中段：预览 48.6%；关闭后页脚「7/15 · 48.6%」[16-regress-txt-slider, 17-regress-txt-after-jump]
+   - 未重跑 sample.txt / 372 章 / 翻页动画全量回归（本次改动仅 Progress.kt 的 total<=0 分支、ReaderToolbar/canSeek 与 TocPanel/bookmarkPercent，文字书路径不变，且单测 40/40 通过）。
+
+结论：图册 2 页 → 50.0% / 100.0%；滑块可拖且跳转正确（页 2 → 25% 回页 1，页 1 → 75% 到页 2）；书签/目录书头百分比一致；重启保留；文字书进度/滑块未受影响。
+
+证据文件（raw/）：
+  01-shelf.png/.xml                 导入图册后的书架（0章/2章 + 内嵌封面）
+  02-reader-p1.png/.xml             页 1：1/1 · 50.0%
+  03-reader-p2.png/.xml             页 2：1/1 · 100.0%
+  04-toolbar-p2.png/.xml            页 2 工具栏：100.0%、滑块 enabled=true
+  05-slider-to-p1-toolbar.png/.xml  滑块拖到 ~25% 后工具栏：50.0% / 第一页 山川
+  06-slider-jumped-p1.png/.xml      关闭工具栏：1/1 · 50.0% / 第一页 山川
+  07-toolbar-p1.xml                 页 1 工具栏：50.0% / 第一页 山川
+  08-bookmarks-tab.png/.xml         书签 Tab：进度 50.0% / 已读 50.0%
+  09-slider-to-p2-toolbar.png/.xml  滑块拖到 ~75% 后工具栏：100.0% / 第二页 星夜
+  10-slider-jumped-p2.png/.xml      关闭工具栏：1/1 · 100.0% / 第二页 星夜
+  11-restart-shelf.png/.xml         force-stop 重启后书架：2章/2章
+  12-restart-reader.png/.xml        重进恢复：1/1 · 100.0%
+  13-regress-shelf.png/.xml         文字书回归：liwachuan 已读 0%
+  14-regress-txt-p1.png/.xml        TXT 页 1：1/15 · 6.6%
+  15-regress-txt-toolbar.png/.xml   TXT 工具栏：6.6%
+  16-regress-txt-slider.png/.xml    TXT 滑块拖动预览：48.6%
+  17-regress-txt-after-jump.png/.xml TXT 跳转后：7/15 · 48.6%

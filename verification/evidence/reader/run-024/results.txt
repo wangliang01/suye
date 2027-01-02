@@ -1,0 +1,66 @@
+T33 全书连续页码（番茄式 n/N）验证 — 2027-01-02
+================================================
+
+构建：release app/build/outputs/apk/release/app-release.apk，17,096,290 bytes，sha256 1678b80a62b404181f193db9120a6f21c825d51cb938d66a463ba6a210594497
+版本：versionCode 19 / versionName 0.1.18（T32/T33 未 bump、未发版）
+设备：模拟器 suye_api33（emulator-5554，1080×2400，420dpi，x86_64，swiftshader）
+排版：默认 22sp / 1.6 / 16dp / 两端对齐（验证中途临时改过字号，最后已恢复 22sp）
+单元测试：./gradlew :app:testDebugUnitTest → 51/51 通过
+  BookPageIndexTest 11（新）、BookProgressTest 13、PageSegmentsTest 8、ShelfBatchTest 12、ShelfProgressTest 7
+
+一、行为（raw/）
+-----------------
+1) sample.txt（3 章 6 页，22sp；10-sample-p1..6.xml / .png）
+   p1 1/6 第一章 清晨 | p2 2/6 | p3 3/6 | p4 4/6 第二章 午后 | p5 5/6 | p6 6/6 第三章 夜晚
+   末页再点 reader_next 仍 6/6
+   6 页 reader_page 文本去空白拼接 948 字，与 verification/fixtures/sample.txt 正文逐字一致（equal: True；各页段数 [4,5,1,4,2,3]）
+   （临时改字号到 28sp 重排后为 7/7，见「重排」；恢复 22sp 后重新采 60-sample-22sp-p1..6.xml，同样 1/6…6/6、948 字一致）
+
+2) 固定版式图册（fixed-layout-image.epub，2 页；03/04-imagebook-p1/p2.xml/png）
+   保存的进度在第 2 页打开 → 2/2；点左 1/3 → 1/2；工具栏 toolbar_progress_text 仍为 50.0%（05-imagebook-toolbar.xml）
+   旧格式（T32）是 1/1 · 50.0% / 1/1 · 100.0%，现在是全书连续 1/2、2/2
+
+3) liwachuan.txt（单章 15 页；01-liwachuan-7of15.png、02-liwachuan-15of15.png、61-liwachuan-22sp-open.xml）
+   打开恢复 7/15 → next ×8 → 8/15 … 15/15 → 再 next 仍 15/15；prev ×8 → 14/15 … 7/15
+   恢复 22sp 后：7/15，prev → 6/15、5/15、4/15，next → 5/15、6/15、7/15
+
+4) large-10mb.txt（372 章；30-large-open.xml、31-large-converged.xml、33-large-toc-jump.xml、34/35）
+   首屏估算 1/15754（30-large-open.xml）
+   静止约 8–12s 后收敛为精确 1/15516（31-large-converged.xml；另两轮初始估算 141/15830、141/15734 → 均收敛 141/15516）
+   跨章连续（目录跳转 + 翻页）：
+     第二章首页 41/15516（33-large-toc-jump.xml）→ prev 第一章末页 40/15516
+     → next 第二章首页 41/15516
+     第三章首页 81/15516（34-large-ch3-start.xml）→ prev 第二章末页 80/15516（35-large-ch2-last.xml）
+   即 ch1 = 40 页（1..40），ch2 = 40 页（41..80），ch3 从 81 起，全书 15,516 页。
+   页脚只显示 n/N，不再有「段 n/N ·」前缀与百分比；工具栏百分比/TOC 已读百分比口径未变。
+
+5) 重排（改字号）后账本重置（40–45）
+   22sp sample 6 页 → typo_size_inc → 24（40-sample-size24-panel.xml）→ 关面板仍 6/6（41）
+   → 再 +2 到 28（42-sample-size28-panel.xml）→ 关面板 7/7（43），prev → 6/7、5/7、4/7
+   → typo_size_dec ×3 回 22（44-sample-size-restored-panel.xml text=22）→ 关面板 2/6（45，按 anchor 重定位）
+   large-10mb 在 22sp 下重开同样：初始 141/15734 → 12s 后 141/15516（50/51-large-22sp-*.xml）
+
+6) single-chapter-7mb.txt（单章切成 315 段；70–77）
+   SuyeBench：parse 1ms / segments 81ms segments=315 / first-page 162ms（70-7mb-bench.txt）
+   首屏估算 1/8280（70-7mb-open.xml）→ ≤8s 收敛为 1/8176（71/73/77-7mb-poll.xml）
+   跨段连续：next ×26 → 27/8176（76-7mb-page27.xml，第 1 段末页）→ next → 28/8176（77-7mb-page28.xml，第 2 段首页）→ prev → 27/8176
+
+二、速度 / 资源（详见 benchmarks/run-019/）
+--------------------------------------------
+- large-10mb clean 首屏（am force-stop → am start → 书架 → 固定坐标点书 → 4s → 读 SuyeBench）：
+  第 1 轮 first-page 266ms（parse 102ms，30-large-bench.txt）
+  第 2 轮 first-page 307ms（parse 97ms，50-large-22sp-bench.txt；同日宿主负载波动）
+  对照 T29 run-016 clean：large-10mb first-page 266ms（parse 58ms）→ 无回归
+  首屏打点仍只有 click / parse / first-page 三行，无新增 SuyeBench 打点；logcat 无 Skipped frames / Davey
+- 内存（后台统计完成后）：Java Heap 5,860KB、TOTAL PSS 90,106 / 94,580KB（LazyChapters.load 不写缓存，未把 372 章正文留在内存）
+- 20 次翻页 gfxinfo（同机同日，宿主负载 30–80% 波动）：
+  T33 第 3 轮 308 帧，Janky 50 (16.23%)，p50 22ms / p90 40ms / p95 48ms
+  v0.1.18 对照 307 帧，Janky 59 (19.22%)，p50 24ms / p90 44ms / p95 65ms
+  T33 第 1/2 轮在宿主 load 80% / ~50% 时为 24.16% / 24.50%，同期 v0.1.18 也升到 19.22%（run-015 历史值 11.50%），判为宿主噪声
+- 首屏估算 → 收敛耗时：large-10mb 372 段约 8–12s 静置（每段实测后等一帧；翻页/拖动/面板期间暂停）
+
+三、说明
+--------
+- raw/36–39 为 gfxinfo 原始输出；raw/38-v0118-gfxinfo-round.txt 是同日重装 build/suye-0.1.18.apk 后的对照。
+- 验证开始时模拟器上是此前安装的 release（T32 改动），书库有 liwachuan 与固定版式图册；本次导入 sample.txt 与 large-10mb.txt 后共 4 本，第 6 项再导入 single-chapter-7mb.txt 后共 5 本。
+- 证据目录按 reader/run-024 与 benchmarks/run-019 两份归档（后者复制自前者的基准原始文件）。

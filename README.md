@@ -47,7 +47,7 @@
 
 - **沉浸版面**：进入阅读页隐藏系统栏，纸底护眼配色，宋体正文默认 22sp / 行高 1.6 / 边距 16dp。
 - **中文排版细节**：段首首行缩进 2 字、段间距 1em、章首标题拆「第一章」+「清晨」两行；默认两端对齐，纯中文行按行补字距贴齐版心，段尾行保留自然留白。
-- **页脚常驻：页码 / 总页数 + 时间 + 电量**，不用下拉状态栏就能看时间。
+- **页脚常驻：全书连续页码 `n/N` + 时间 + 电量**，像番茄一样从第一页连续数到最后一页（跨章不重置、不显示百分比），不用下拉状态栏就能看时间。
 - **双态顶栏**：阅读态是弱化的「‹ 章节名」纯文字；呼出菜单后切换为高对比返回箭头 + 搜索 / 书签 / 书签列表，系统状态栏同时出现。
 
 ### 翻页
@@ -76,9 +76,9 @@
 ### 解析
 
 - **TXT**：自动识别 UTF-8 / UTF-16（含 BOM）/ GBK / GB18030；按「第X章 / 回 / 节 / 卷」切章，楔子 / 序 / 引子 / 后记 / 尾声 / 番外等独立标题也切章；公版书固定宽度硬换行自动识别并合并续行，整篇都是硬换行又没有缩进标记时按句末标点推断段落（约 120 字一段）；Gutenberg 的许可头尾自动剥掉。
-- **EPUB**：内嵌封面、章节、粗体 / 斜体 / 下划线、ruby 注音（Compose 无原生 ruby，用上标降级）、插图；固定版式（`pre-paginated`）按书脊一项一页读：整页是图的按一页一图等比缩放，文字型退回正文流。
+- **EPUB**：内嵌封面（支持 EPUB3 `cover-image`、EPUB2 `<meta name="cover">` 与首页首图兜底）、章节、粗体 / 斜体 / 下划线、ruby 注音（Compose 无原生 ruby，用上标降级）、插图；固定版式（`pre-paginated`）按书脊一项一页读：整页是图的按一页一图等比缩放且进度与滑块按页联动，文字型退回正文流。
 - **大 EPUB 按需读取**：导入流式落盘，解析与插图都从磁盘按需读取，373MB 图集 EPUB（302 张彩绘）也不整本进内存；插图缓存按 32MB 上限淘汰。
-- **大书不卡**：10MB / 372 章，只分当前章 ± 1 段，不再后台分页全书；TXT 只建索引、按章懒解析（不再整本解析后整本传给 Kotlin），release 实测首屏 206–216ms；没有章节标记的超长单章（7–10MB 整本一个「正文」）按段落切成约 8,000 字的分页段再懒分页，首屏 4.2–5.1 秒 → 0.2–0.3 秒。
+- **大书不卡**：10MB / 372 章，只分当前章 ± 1 段，不再后台分页全书；TXT 只建索引、按章懒解析（不再整本解析后整本传给 Kotlin），release 实测首屏 206–216ms；没有章节标记的超长单章（7–10MB 整本一个「正文」）按段落切成约 8,000 字的分页段再懒分页，首屏 4.2–5.1 秒 → 0.2–0.3 秒；全书连续页码也一样不等全书排完——当前窗口的段直接算页码，其余段先按字符估算总页数，静止时后台逐段只统计页数（不存页对象、不写章节缓存），首屏与翻页不等待。
 
 ## 架构
 
@@ -102,18 +102,18 @@
 
 TXT 与 EPUB 共用同一套页模型（文本块 / 插图块），所以分页、翻页、主题、进度逻辑只有一份。
 
-设计取舍记录在 [docs/adr/](docs/adr/)：EPUB 解析与渲染、翻页动画、大书分批分页、段首缩进与硬换行合并、连续跟手翻页、单手势覆盖翻页、双态顶栏与底部三段式工具栏、视窗懒分页、EPUB 流式按需读取、TXT 索引与懒解析 / 图片头量尺寸、超长单章按段懒分页、固定版式按页渲染与内嵌封面。
+设计取舍记录在 [docs/adr/](docs/adr/)：EPUB 解析与渲染、翻页动画、大书分批分页、段首缩进与硬换行合并、连续跟手翻页、单手势覆盖翻页、双态顶栏与底部三段式工具栏、视窗懒分页、EPUB 流式按需读取、TXT 索引与懒解析 / 图片头量尺寸、超长单章按段懒分页、固定版式按页渲染与内嵌封面、全书连续页码账本。
 
 ## 性能
 
 release 构建，模拟器 `suye_api33`（Android 13 / x86_64 / 1080×2400 / swiftshader 软件渲染）。
 
-| 指标 | 目标 | v0.1.18 实测 |
+| 指标 | 目标 | v0.1.19 实测 |
 | --- | --- | --- |
 | 冷启动 | < 1s | 中位 772ms（717–954ms，8 次；v0.1.16/0.1.17/0.1.18 解析与分页代码相同，未重测） |
 | 阅读页 PSS | < 150MB | sample.txt 71,212KB；10MB 大书 89,619KB；373MB 彩绘 EPUB 封面页 81,384KB（v0.1.16/0.1.17/0.1.18 同代码） |
 | 翻页 | 60fps | 10MB 大书 20 次：313 帧，Janky 11.50%，p50 17ms；彩绘 EPUB 20 次：320 帧，11.56%，p50 19ms（v0.1.16/0.1.17/0.1.18 同代码） |
-| APK 体积 | < 20MB | 17,079,906 bytes（16.3MB，v0.1.18 实际上传） |
+| APK 体积 | < 20MB | 17,096,290 bytes（16.3MB，v0.1.19 实际上传） |
 | 打开 10MB TXT（372 章） | < 1s | 首屏 216ms（建索引 43ms）；不再后台分页全书 |
 | 打开无章节标记的单章 TXT | < 1s | 7MB 首屏 207ms（冷进程）/ 312–319ms（热）；10MB 269ms（冷进程）/ 164–243ms（热）；此前整章分页 4,159 / 5,106ms |
 | 打开 373MB 彩绘 EPUB | — | 解析 19ms，首屏 63ms，封面与插图正常 |
@@ -125,14 +125,15 @@ release 构建，模拟器 `suye_api33`（Android 13 / x86_64 / 1080×2400 / swi
 - 10MB 大书只分「当前章 ± 1 章」，不再为全书建页表，后台全书分页 6.9s 归零（[证据](verification/evidence/benchmarks/run-011/)）。
 - 10MB TXT 只让 Rust 建索引、按章懒解析（T28）：同机 A/B `parse` 125→45ms、首屏 351→213ms、Java 堆 16–24→8.0MB、PSS 97–100→87MB；EPUB 图片尺寸只读 64KB 头，302 张图取尺寸 4.67→1.26ms/张（[证据](verification/evidence/benchmarks/run-014/)）。
 - 373MB 彩绘 EPUB：导入流式落盘、解析/读图按路径直读、插图缓存 32MB 上限、SVG `<image>` 封面可解析（[证据](verification/evidence/reader/run-018/)、[run-019](verification/evidence/reader/run-019/)）。
-- 超长单章（无章节标记的 7–10MB 整本一个「正文」）按段落切成约 8,000 字的分页段再懒分页（T29）：同机 A/B 首屏 7MB 4,159→207ms、10MB 5,106→269ms，普通 372 章大书不受影响（[证据](verification/evidence/benchmarks/run-016/)）。切段后页脚显示 `段 n/N · x/y · pct`，目录展开「第 N 段」可跳转（T31，见已知限制）。
+- 超长单章（无章节标记的 7–10MB 整本一个「正文」）按段落切成约 8,000 字的分页段再懒分页（T29）：同机 A/B 首屏 7MB 4,159→207ms、10MB 5,106→269ms，普通 372 章大书不受影响（[证据](verification/evidence/benchmarks/run-016/)）。目录展开「第 N 段」可跳转（T31）；页脚本身是全书连续 `n/N`（T33）。
+- **全书连续页码（T33，v0.1.19）**：[ADR 0013](docs/adr/0013-continuous-book-page-numbers.md) 段页数账本：每段只记一个整数页数（372 章 ≈ 1.5KB），当前窗口的段直接实测，其余段按首屏窗口的每页字符数估算，首屏第一帧后空闲时逐段只统计页数（不写章节缓存、翻页/拖动/面板打开时让路）。release 实测 large-10mb 首屏 `first-page` 266ms（`parse 102ms`，与 run-016 clean 266ms 持平；另一轮 307ms 属宿主波动），初始估算 `1/15754` → 静止约 8–12s 收敛为 `1/15516`；收敛后 Java Heap 5,860KB、PSS 90–95MB；20 次翻页 gfxinfo 16.23%（p50 22ms）vs 同日 v0.1.18 对照 19.22%（p50 24ms；宿主负载 80% 时两包都到 24% 上下的噪声轮次）。行为回归（sample `1/6`…`6/6`、图册 `1/2` `2/2`、liwachuan `7/15`、large-10mb 跨章 `40/41 → 80/81`、7MB 单章 315 段跨段 `27/8176 → 28/8176` 且 `1/8280` 估算收敛 `1/8176`、改字号重排 6→7 页）见 [`reader/run-024/`](verification/evidence/reader/run-024/)，基准原始数据见 [`benchmarks/run-019/`](verification/evidence/benchmarks/run-019/)。
 - v0.1.14 发布说明里的基准数字实为 debug 包采集（见 `run-012` 更正），已由 `run-013`（v0.1.15 release 复测）与 `run-015`（v0.1.16）取代。
 
-原始数据与测量方法：[`verification/evidence/benchmarks/run-017/`](verification/evidence/benchmarks/run-017/)（v0.1.17 冒烟，v0.1.18 未单独重跑基准）、[`run-016/`](verification/evidence/benchmarks/run-016/)（T29 超长单章 A/B）、[`run-015/`](verification/evidence/benchmarks/run-015/)（v0.1.16）、[`run-014/`](verification/evidence/benchmarks/run-014/)（T28 同机 A/B）、[`run-013/`](verification/evidence/benchmarks/run-013/)（v0.1.15），历史数据见 `run-001` … `run-012`。
+原始数据与测量方法：[`verification/evidence/benchmarks/run-020/`](verification/evidence/benchmarks/run-020/)（v0.1.19 release 冒烟）、[`run-019/`](verification/evidence/benchmarks/run-019/)（T33 连续页码首屏/翻页 A/B）、[`run-017/`](verification/evidence/benchmarks/run-017/)（v0.1.17 冒烟，v0.1.18 未单独重跑基准）、[`run-016/`](verification/evidence/benchmarks/run-016/)（T29 超长单章 A/B）、[`run-015/`](verification/evidence/benchmarks/run-015/)（v0.1.16）、[`run-014/`](verification/evidence/benchmarks/run-014/)（T28 同机 A/B）、[`run-013/`](verification/evidence/benchmarks/run-013/)（v0.1.15），历史数据见 `run-001` … `run-012`。
 
 ## 下载
 
-- [GitHub Releases](https://github.com/wangliang01/suye/releases/latest) → 最新 APK（Android 7.0+，约 16.2MB，V2 签名，`CN=SuYe`）
+- [GitHub Releases](https://github.com/wangliang01/suye/releases/latest) → 最新 APK（Android 7.0+，约 16.3MB，V2 签名，`CN=SuYe`）
 - 应用不申请 `INTERNET` 权限；书库、进度、排版、书签全部只存在本机。
 
 ## 构建
@@ -156,7 +157,7 @@ scripts/build-rust.sh
 py scripts/make-epub-fixtures.py   # verification/fixtures/{sample,fixed-layout,fixed-layout-image,cover}.epub
 py scripts/make-large-txt.py       # build/fixtures/large-10mb.txt（372 章 / 约 12.9MB）
 cd suye-core && cargo test         # Rust 解析测试（TXT + EPUB）
-./gradlew :app:testDebugUnitTest   # Kotlin 单元测试（书架进度、进度换算、分页段切分）
+./gradlew :app:testDebugUnitTest   # Kotlin 单元测试（书架进度、进度换算、分页段切分、页码账本）
 ```
 
 ## 项目结构
@@ -196,11 +197,10 @@ suye/
 
 ## 已知限制
 
-- EPUB 的复杂 CSS（列、定位、脚本）不解析；固定版式（`pre-paginated`）按书脊一项一页读，整页是图的按一页一图显示，文字型按普通正文流排版。图片型固定版式书没有文字字符，全书百分比恒为 0.0%。
-- 超长单章（超过 16,000 字）会按段落切成约 8,000 字的分页段：页脚显示 `段 12/450 · 2/27 · 5.2%`（页数是段内页数，每段约 26–27 页后从 1 重新计，全书百分比连续）；目录把它展开成「章 + 第 N 段」条目可逐段跳转与搜索，书架章数仍按原始章。单段超过 8,000 字且全文无换行的 TXT 按字符切，续段首页首行不缩进（同一段落续写，本就顶格）。
-- 公版书里没有缩进标记、整篇硬换行的文本（如 Gutenberg《李娃传》）会按句末标点推断段落（约 120 字一段，这是推断不是原文分段）；「楔子」「序」这类不叫「第 X 章」的独立标题只在整行 ≤ 20 字时单独切章，正文里顺带提到的「序」不会被误认。
-- 内嵌封面只按 EPUB3 `cover-image` 属性、EPUB2 `<meta name="cover">`、书脊首页纯图片页三种来源找，都没有的书用内置默认封面 + 书名。
-- v1 不做：标注、词典、TTS、云同步、账号、后端。
+- **不解析 EPUB 复杂 CSS 与脚本**：忽略多栏（columns）、绝对定位与 JavaScript 脚本，文字型退回普通正文流，保持纯本地自研排版与低内存开销。
+- **全书连续页码先估算后精确**：打开书或改排版后，未统计到的分页段先按当前版面每页字符数估算总页数；静止时后台逐段实算收敛为精确值（翻页、拖动、面板操作期间让路），超长单章（300+ 段）需要十余秒量级。收敛过程中总页数（及当前页之前的前缀）会小幅跳动；首屏与翻页不等待全量分页。
+- **纯硬换行公版书段落基于标点推断**：对没有任何缩进与空行标记的纯硬换行文本，按句末标点推断段落（约 120 字一段），可能与作者原始段落存在微小差异。
+- **v1 暂未支持**：书内全文高亮划线、词典查询、TTS 听书、多端云同步、账号系统与后端服务（保持纯本地、无网络、无广告）。
 
 ## 许可
 

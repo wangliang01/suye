@@ -1,0 +1,4 @@
+01-02 14:52:10.380  3418  3418 I SuyeBench: click 609891d7
+01-02 14:52:10.393  3418  3418 I SuyeBench: parse 609891d7 1ms chapters=1
+01-02 14:52:10.475  3418  3418 I SuyeBench: segments 609891d7 81ms segments=315
+01-02 14:52:10.554  3418  3418 I SuyeBench: first-page 609891d7 162ms

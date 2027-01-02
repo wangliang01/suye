@@ -88,6 +88,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -159,6 +160,7 @@ import top.wlv587.suye.library.shelfProgressLabel
 import top.wlv587.suye.library.shelfToggleSelectAll
 import top.wlv587.suye.library.shelfToggleSelection
 import top.wlv587.suye.reader.Bookmark
+import top.wlv587.suye.reader.PAGE_COUNT_UNKNOWN
 import top.wlv587.suye.reader.PageItem
 import top.wlv587.suye.reader.PageSegment
 import top.wlv587.suye.reader.ReadingProgress
@@ -174,6 +176,7 @@ import top.wlv587.suye.reader.ReaderTheme
 import top.wlv587.suye.reader.TocEntry
 import top.wlv587.suye.reader.TypographySettings
 import top.wlv587.suye.reader.bodyStyle
+import top.wlv587.suye.reader.bookPageNumber
 import top.wlv587.suye.reader.bookPercentAt
 import top.wlv587.suye.reader.buildPageSegments
 import top.wlv587.suye.reader.buildTocEntries
@@ -181,15 +184,19 @@ import top.wlv587.suye.reader.chapterOffsetsOf
 import top.wlv587.suye.reader.charCount
 import top.wlv587.suye.reader.clearBookmarks
 import top.wlv587.suye.reader.clearProgress
+import top.wlv587.suye.reader.estimateCharsPerPage
 import top.wlv587.suye.reader.headingStyle
 import top.wlv587.suye.reader.loadBookmarks
 import top.wlv587.suye.reader.loadProgress
 import top.wlv587.suye.reader.loadTypography
 import top.wlv587.suye.reader.locateProgress
 import top.wlv587.suye.reader.pageEndOffsets
+import top.wlv587.suye.reader.pagePrefixOf
 import top.wlv587.suye.reader.paginateChapters
+import top.wlv587.suye.reader.recordWindowPages
 import top.wlv587.suye.reader.resolvePageIndex
 import top.wlv587.suye.reader.segmentIndexAt
+import top.wlv587.suye.reader.segmentPageCounts
 import top.wlv587.suye.reader.segmentSpan
 import top.wlv587.suye.reader.saveBookmarks
 import top.wlv587.suye.reader.saveProgress
@@ -1002,6 +1009,8 @@ private class LazyChapters(
     fun titleOrNull(index: Int): String? = titles.getOrNull(index)
     private val cache = HashMap<Int, ReaderChapter>()
     fun get(index: Int): ReaderChapter = cache.getOrPut(index) { loader(index) }
+    /** 取正文但不进缓存（T33 后台全书页数统计用：只算页数就丢，不把整本 TXT 留在内存里）。 */
+    fun load(index: Int): ReaderChapter = loader(index)
 }
 
 private enum class ReaderPanel { NONE, TOOLBAR, SETTINGS, TOC }
@@ -1090,19 +1099,6 @@ internal fun ReaderScreen(book: BookMeta, store: LibraryStore, coverCache: Shelf
         }
         result
     }
-    // 分段页脚（T31）：超长章切段时页脚显示「段 12/450」，段号在章内 1 起、总段数按章统计。
-    val chapterSegmentCounts = remember(segments, chapters) {
-        val counts = IntArray(chapters.size)
-        for (s in segments) if (s.chapterIndex in counts.indices) counts[s.chapterIndex]++
-        counts
-    }
-    val segmentOrdinals = remember(segments, chapters) {
-        val seen = IntArray(chapters.size)
-        IntArray(segments.size) { i ->
-            val ch = segments[i].chapterIndex
-            if (ch in seen.indices) ++seen[ch] else 1
-        }
-    }
     // 旧版本导入的书没有章节总数：解析完成后补写 meta.json，返回书架后即可显示「N章/总章数章」。
     LaunchedEffect(book.id, chapters.size) {
         if (!chapters.isEmpty() && chapters.size != book.chapterCount) {
@@ -1186,17 +1182,16 @@ internal fun ReaderScreen(book: BookMeta, store: LibraryStore, coverCache: Shelf
             // 普通章 1 章 = 1 段；超长章按段落边界切成多段，单章大书打开时只分 3 段而不是整章）。
             // 打开时同步分窗口（锚点段 + 前后邻段，最多 3 段）；翻到邻段 / 跳转时才平移窗口，
             // 旧窗口里仍在窗口内的段整段复用，最多补分 1 个新段（10MB 大书约 17ms/章）。
-            fun paginateBatch(from: Int, to: Int): List<ReaderPage> = paginateChapters(
-                units = segments.subList(from, to).map { s ->
-                    PagingUnit(
-                        chapterIndex = s.chapterIndex,
-                        title = s.title,
-                        blocks = s.blocks ?: chapters.get(s.chapterIndex).blocks,
-                        startOffset = s.startOffset,
-                        showHeading = s.showHeading,
-                        firstBlockContinues = s.firstBlockContinues,
-                    )
-                },
+            fun unitOf(s: PageSegment, blocks: List<ReaderBlock>) = PagingUnit(
+                chapterIndex = s.chapterIndex,
+                title = s.title,
+                blocks = blocks,
+                startOffset = s.startOffset,
+                showHeading = s.showHeading,
+                firstBlockContinues = s.firstBlockContinues,
+            )
+            fun paginateUnits(units: List<PagingUnit>, unitOffset: Int): List<ReaderPage> = paginateChapters(
+                units = units,
                 measurer = measurer,
                 widthPx = widthPx,
                 heightPx = heightPx,
@@ -1205,10 +1200,17 @@ internal fun ReaderScreen(book: BookMeta, store: LibraryStore, coverCache: Shelf
                 titleGapPx = with(density) { titleGap.roundToPx() },
                 bodyFontSizeSp = settings.fontSizeSp,
                 imageSize = imageSize,
-                unitOffset = from,
+                unitOffset = unitOffset,
                 paragraphGapPx = paragraphGapPx,
                 density = density,
             )
+            fun paginateBatch(from: Int, to: Int): List<ReaderPage> {
+                if (from >= to) return emptyList()
+                return paginateUnits(
+                    segments.subList(from, to).map { s -> unitOf(s, s.blocks ?: chapters.get(s.chapterIndex).blocks) },
+                    from,
+                )
+            }
             fun windowBounds(center: Int): IntRange {
                 val lo = (center - 1).coerceAtLeast(0)
                 val hi = (center + 1).coerceAtMost(segments.lastIndex)
@@ -1249,6 +1251,45 @@ internal fun ReaderScreen(book: BookMeta, store: LibraryStore, coverCache: Shelf
                 if (pages.isNotEmpty()) {
                     val page = pages[index]
                     saveProgress(context, book.id, ReadingProgress(page.chapterIndex, page.startOffset))
+                }
+            }
+            // 全书连续页码账本（T33）：每段只记一个页数（-1 = 未统计），页脚显示番茄式「n/N」。
+            // 当前窗口（当前段 ± 1 段）的整段分页结果立即可用并记成精确值；其余段先按首屏窗口实测的
+            // 「每页字符数」估算总页数，后台空闲时逐段只统计页数（丢弃页对象、不写章节缓存）再替换。
+            // 账本不持有页对象，首屏/翻页路径与 T25 视窗懒分页一致。
+            val pageCounts = remember(segments, widthPx, heightPx, settings) {
+                IntArray(segments.size) { PAGE_COUNT_UNKNOWN }.also { recordWindowPages(initialPages, it) }
+            }
+            var pageStatsVersion by remember(segments, widthPx, heightPx, settings) { mutableIntStateOf(0) }
+            val charsPerPage = remember(segments, widthPx, heightPx, settings) {
+                estimateCharsPerPage(segments, initialPages)
+            }
+            val pagePrefix = remember(pageStatsVersion, segments, pageCounts, charsPerPage) {
+                pagePrefixOf(segmentPageCounts(segments, pageCounts, charsPerPage))
+            }
+            val totalPages = pagePrefix.lastOrNull() ?: 0
+            // 翻页/跳转后新进入窗口的段：整段分页结果就是精确页数，记进账本（重排后新窗口同样走这里）。
+            LaunchedEffect(pages) {
+                if (recordWindowPages(pages, pageCounts)) pageStatsVersion++
+            }
+            // 后台补统计：首屏第一帧画完后再开始；翻页动画/拖动/面板打开时让路，每段后等一帧，
+            // 不抢首屏和翻页的主线程。关掉阅读页即随 LaunchedEffect 取消。
+            LaunchedEffect(segments, widthPx, heightPx, settings) {
+                if (segments.isEmpty()) return@LaunchedEffect
+                withFrameNanos { }
+                for (seg in segments.indices) {
+                    if (pageCounts[seg] >= 0) continue
+                    while (animJob?.isActive == true || offset != 0f || turnTarget >= 0 || panel != ReaderPanel.NONE) {
+                        delay(32)
+                    }
+                    val s = segments[seg]
+                    val blocks = s.blocks ?: runCatching { chapters.load(s.chapterIndex).blocks }.getOrNull() ?: continue
+                    val count = runCatching {
+                        paginateUnits(listOf(unitOf(s, blocks)), seg).size
+                    }.getOrNull() ?: continue
+                    pageCounts[seg] = count.coerceAtLeast(1)
+                    pageStatsVersion++
+                    withFrameNanos { }
                 }
             }
             // 全书进度口径（页尾百分比）：每章正文字符数 → 章起点前缀和；窗口内每页算一个 0..100 的百分比。
@@ -1420,9 +1461,13 @@ internal fun ReaderScreen(book: BookMeta, store: LibraryStore, coverCache: Shelf
                 jumpTo(ReadingProgress(chapterIdx.coerceIn(0, chapters.lastIndex), 0))
             }
 
-            // 章内页码：普通章窗口含整章，segmentSpan 的首尾就是该章全部页；超长章切段后为段内页码（T29）。
-            fun chapterPageNumber(i: Int): Int = i - segmentSpan(pages, i).first + 1
-            fun chapterPageCount(i: Int): Int = segmentSpan(pages, i).let { it.last - it.first + 1 }
+            // 全书连续页码（T33）：窗口按整段分页，segmentSpan 的首尾就是该段在窗口里的全部页；
+            // 页码 = 段前缀和（pagePrefix）+ 段内第几页，跨段/跨章连续，如 1074/2559。
+            fun bookPageNumberOf(i: Int): Int {
+                val page = pages.getOrNull(i) ?: return 1
+                val span = segmentSpan(pages, i)
+                return bookPageNumber(pagePrefix, page.segmentIndex, i - span.first + 1)
+            }
 
             val clockState = rememberClockState()
             val batteryState = rememberBatteryState()
@@ -1445,11 +1490,8 @@ internal fun ReaderScreen(book: BookMeta, store: LibraryStore, coverCache: Shelf
                         ) {
                             PageSurface(
                                 page = nextPage,
-                                pageNumber = chapterPageNumber(index + 1),
-                                pageCount = chapterPageCount(index + 1),
-                                bookPercent = pagePercents.getOrElse(index + 1) { 0f },
-                                segmentOrdinal = segmentOrdinals.getOrElse(nextPage.segmentIndex) { 1 },
-                                segmentCount = chapterSegmentCounts.getOrElse(nextPage.chapterIndex) { 1 },
+                                pageNumber = bookPageNumberOf(index + 1),
+                                pageCount = totalPages,
                                 chapterTitle = chapters.titleOrNull(nextPage.chapterIndex) ?: displayTitle(book.title),
                                 book = book,
                                 store = store,
@@ -1480,11 +1522,8 @@ internal fun ReaderScreen(book: BookMeta, store: LibraryStore, coverCache: Shelf
                     ) {
                         PageSurface(
                             page = page,
-                            pageNumber = chapterPageNumber(index),
-                            pageCount = chapterPageCount(index),
-                            bookPercent = pagePercents.getOrElse(index) { 0f },
-                            segmentOrdinal = segmentOrdinals.getOrElse(page.segmentIndex) { 1 },
-                            segmentCount = chapterSegmentCounts.getOrElse(page.chapterIndex) { 1 },
+                            pageNumber = bookPageNumberOf(index),
+                            pageCount = totalPages,
                             chapterTitle = chapters.titleOrNull(page.chapterIndex) ?: displayTitle(book.title),
                             book = book,
                             store = store,
@@ -1529,11 +1568,8 @@ internal fun ReaderScreen(book: BookMeta, store: LibraryStore, coverCache: Shelf
                         ) {
                             PageSurface(
                                 page = prevPage,
-                                pageNumber = chapterPageNumber(index - 1),
-                                pageCount = chapterPageCount(index - 1),
-                                bookPercent = pagePercents.getOrElse(index - 1) { 0f },
-                                segmentOrdinal = segmentOrdinals.getOrElse(prevPage.segmentIndex) { 1 },
-                                segmentCount = chapterSegmentCounts.getOrElse(prevPage.chapterIndex) { 1 },
+                                pageNumber = bookPageNumberOf(index - 1),
+                                pageCount = totalPages,
                                 chapterTitle = chapters.titleOrNull(prevPage.chapterIndex) ?: displayTitle(book.title),
                                 book = book,
                                 store = store,
@@ -2016,9 +2052,9 @@ private fun ReaderToolbar(
     modifier: Modifier = Modifier,
 ) {
     var draggingFraction by remember { mutableStateOf<Float?>(null) }
-    // T25 起没有全书页号：滑块表示全书字符进度（0..1），松手时按字符位置定位到章节 + 章内偏移。
+    // T25 起没有全书页号：滑块表示全书字符进度（0..1）；若全书无字但有多章（如固定版式图册），按章节定位。
     val totalChars = chapterOffsets.lastOrNull() ?: 0
-    val canSeek = totalChars > 0
+    val canSeek = totalChars > 0 || chapters.size > 1
     val curFraction = (currentPercent / 100f).coerceIn(0f, 1f)
     val activeFraction = draggingFraction ?: curFraction
     val previewChapter = if (canSeek) locateProgress(chapterOffsets, activeFraction).chapterIndex else currentChapter
@@ -3207,10 +3243,16 @@ private fun TocPanel(
 
     val marked = isCurrentBookmarked
     val progressPct = progressPercent
-    // 书签位置（T25 起没有全书页号）：章起点字符 + 书签在章内的偏移 → 全书百分比。
+    // 书签位置（T25 起没有全书页号）：章起点字符 + 书签在章内的偏移 → 全书百分比；图册退回按章比例。
     val totalChars = chapterOffsets.lastOrNull() ?: 0
     fun bookmarkPercent(mark: Bookmark): Float {
-        if (totalChars <= 0) return 0f
+        if (totalChars <= 0) {
+            val count = chapters.size
+            if (count > 0 && mark.chapterIndex in 0 until count) {
+                return ((mark.chapterIndex + 1) * 100f / count).coerceIn(0f, 100f)
+            }
+            return 0f
+        }
         val before = chapterOffsets.getOrElse(mark.chapterIndex) { totalChars }
         return ((before + mark.offset.coerceAtLeast(0)).toFloat() * 100f / totalChars).coerceIn(0f, 100f)
     }
@@ -3728,9 +3770,6 @@ private fun PageSurface(
     page: ReaderPage,
     pageNumber: Int,
     pageCount: Int,
-    bookPercent: Float,
-    segmentOrdinal: Int,
-    segmentCount: Int,
     chapterTitle: String,
     book: BookMeta,
     store: LibraryStore,
@@ -3807,14 +3846,11 @@ private fun PageSurface(
                 imageCache = imageCache,
             )
         }
-        // 底部页脚：本页「章内页码 + 全书百分比」+ 当前时间 + 电量；随本页一起滑走/滑入（跨章时邻页带自己的页码）。
+        // 底部页脚：本页全书连续页码「n/N」（番茄式）+ 当前时间 + 电量；随本页一起滑走/滑入（跨章时邻页带自己的页码）。
         // 时间/电量在 PageFooter 内部才读 State：分钟跳变/电量变化只重组这一行，不牵涉正文与分页。
         PageFooter(
             pageNumber = pageNumber,
             pageCount = pageCount,
-            bookPercent = bookPercent,
-            segmentOrdinal = segmentOrdinal,
-            segmentCount = segmentCount,
             clockState = clockState,
             batteryState = batteryState,
             theme = theme,
@@ -3823,14 +3859,11 @@ private fun PageSurface(
     }
 }
 
-/** 页脚：章内页码 + 全书百分比 + 时间 + 电量。读 State 的位置下沉到这里，三页共享同一份实时状态。 */
+/** 页脚：全书连续页码 n/N + 时间 + 电量（T33）。读 State 的位置下沉到这里，三页共享同一份实时状态。 */
 @Composable
 private fun PageFooter(
     pageNumber: Int,
     pageCount: Int,
-    bookPercent: Float,
-    segmentOrdinal: Int,
-    segmentCount: Int,
     clockState: State<String>,
     batteryState: State<BatteryStatus>,
     theme: ReaderTheme,
@@ -3844,10 +3877,8 @@ private fun PageFooter(
         verticalAlignment = Alignment.CenterVertically
     ) {
         val mutedStyle = ReaderMutedStyle.copy(color = theme.muted)
-        // 超长章切段（T31）：多一段「段 12/450 · 」前缀，让读者知道自己在章内的哪一段；普通章文案不变。
-        val segmentLabel = if (segmentCount > 1) "段 $segmentOrdinal/$segmentCount · " else ""
         Text(
-            text = "$segmentLabel$pageNumber/$pageCount · ${String.format(Locale.US, "%.1f%%", bookPercent)}",
+            text = "$pageNumber/$pageCount",
             style = mutedStyle,
             modifier = Modifier.testTag("reader_page_indicator")
         )
