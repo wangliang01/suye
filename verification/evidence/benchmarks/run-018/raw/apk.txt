@@ -1,0 +1,7 @@
+build/suye-0.1.18.apk
+17,079,906 bytes (16.3 MB)
+sha256: 218c94513c40d6cc3056bf9c166c025e62c72caf9c29f9dcc14f70741bc0b9d6
+versionCode: 19
+versionName: 0.1.18
+Device: OPPO Reno12 Pro (PJW110), Android 16, arm64-v8a
+Install: adb install -r (Success)
