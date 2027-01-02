@@ -114,6 +114,17 @@ class LibraryStore(private val context: Context) {
         }
     }
 
+    /**
+     * 批量删除（T30）：移除书库条目目录 filesDir/library/<id>/（source.bin + meta.json），
+     * 返回实际删掉的 id（不存在的 id 忽略）。进度 / 书签记录由调用方清理。
+     */
+    fun deleteBooks(bookIds: Collection<String>): List<String> = bookIds.filter { id ->
+        // 空 id 会让 File(root, "") 指向书库根目录，必须挡掉。
+        if (id.isBlank()) return@filter false
+        val dir = File(root, id)
+        dir.exists() && dir.deleteRecursively()
+    }
+
     fun bookFormat(bookId: String): String = runCatching {
         JSONObject(File(File(root, bookId), "meta.json").readText()).getString("format")
     }.getOrDefault("txt")

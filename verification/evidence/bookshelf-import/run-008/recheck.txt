@@ -1,0 +1,13 @@
+T30 run-008 复核（嵌套 XML 解析；重算 run-log.txt 中被 labels() 扁平正则误判的 5 条 + 几何/选中复核）
+
+[PASS] 1. 01-shelf-eye 8 张卡片进度文案 — 202章/372章 / 1章/3章 / 已读 0% / 已读 0% / 已读 0% / 已读 13% / 2章/2章 / 15章/304章
+[PASS] 2. 卡片几何不变（8 张 x1/y1/x2 全同；前两行四边全同；第 3 行底边被底部操作栏覆盖裁剪到 2156） — row3 normal=(53, 1638, 357, 2181)/(389, 1638, 692, 2225) selection=(53, 1638, 357, 2156)/(389, 1638, 692, 2156) (top bar overlay clips visible bottom at 2156)
+[PASS] 2. 长按 sample 自动勾选（checked=true）且只有它被选中 — checked=['c808e466']
+[PASS] 4. 04-select-all 8 张全 checked=true；05-deselect-all 0 张 checked
+[PASS] 4. 空选时 重置进度/删除 enabled=false — {'shelf_reset_progress': 'false', 'shelf_delete': 'false'}
+[PASS] 5. 06-after-reset 文案刷新：sample 1章/3章→0章/3章、single-paragraph-60k 已读 13%→已读 0%；其余不变 — sample=0章/3章 sp60k=已读 0%
+[PASS] 5. 重置后仍保留多选态，勾选仍为 sample + single-paragraph-60k
+[PASS] 6. 07-after-done 退出多选后文案保持 0章/3章 与 已读 0%
+[PASS] 6. 08-restart-persist force-stop 重启后仍为 0章/3章 与 已读 0% — 202章/372章 / 0章/3章 / 已读 0% / 已读 0% / 已读 0% / 已读 0% / 2章/2章 / 15章/304章
+[PASS] 9. 13-after-delete：8 本、两张 t30 卡片消失、其余进度不变（sample 重进第 1 页后 1章/3章）、无选中 — labels=202章/372章 / 1章/3章 / 已读 0% / 已读 0% / 已读 0% / 已读 0% / 2章/2章 / 15章/304章
+[PASS] 13. 24-empty-after-delete：删掉最后一本后回到空态（书架空空如也 / 导入一本 TXT 或 EPUB 开始阅读）且退出多选

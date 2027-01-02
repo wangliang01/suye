@@ -1,0 +1,1 @@
+TextToastRecord{62e9404 17687:top.wlv587.suye/u0a214 isSystemToast=false token=android.os.BinderProxy@2066ded text=已删除 2 本书 duration=0}

@@ -19,6 +19,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInVertically
@@ -29,6 +30,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -62,6 +64,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -148,7 +151,11 @@ import kotlin.math.floor
 import top.wlv587.suye.library.BookMeta
 import top.wlv587.suye.library.BookStats
 import top.wlv587.suye.library.LibraryStore
+import top.wlv587.suye.library.shelfAllSelected
+import top.wlv587.suye.library.shelfEffectiveSelection
 import top.wlv587.suye.library.shelfProgressLabel
+import top.wlv587.suye.library.shelfToggleSelectAll
+import top.wlv587.suye.library.shelfToggleSelection
 import top.wlv587.suye.reader.Bookmark
 import top.wlv587.suye.reader.PageItem
 import top.wlv587.suye.reader.ReadingProgress
@@ -166,6 +173,8 @@ import top.wlv587.suye.reader.bookPercentAt
 import top.wlv587.suye.reader.buildPageSegments
 import top.wlv587.suye.reader.chapterOffsetsOf
 import top.wlv587.suye.reader.charCount
+import top.wlv587.suye.reader.clearBookmarks
+import top.wlv587.suye.reader.clearProgress
 import top.wlv587.suye.reader.headingStyle
 import top.wlv587.suye.reader.loadBookmarks
 import top.wlv587.suye.reader.loadProgress
@@ -255,7 +264,16 @@ fun SuyeApp(store: LibraryStore) {
                 onBookClick = {
                     Log.i("SuyeBench", "click ${it.id.take(8)}")
                     openBookId = it.id
-                }
+                },
+                // 批量删除（T30）：删书库目录 + 对应进度/书签记录 + 内存统计缓存，返回实际删掉的本数。
+                onDeleteBooks = { ids ->
+                    val removed = store.deleteBooks(ids)
+                    clearProgress(context, removed)
+                    clearBookmarks(context, removed)
+                    for (id in removed) bookStats.remove(id)
+                    books = store.listBooks()
+                    removed.size
+                },
             )
         } else {
             ReaderScreen(
@@ -271,11 +289,31 @@ fun SuyeApp(store: LibraryStore) {
     }
 }
 
-// 书架配色：与阅读页护眼主题同一套纸墨色；封面底图是项目内置的宣纸竹影图（自带朱砂「素」印）。
-private val ShelfPaper = Color(0xFFF4F0E3)
-private val ShelfInk = Color(0xFF17140D)
-private val ShelfMuted = Color(0xFF8C8774)
+// 书架配色（T30）：书架页、多选顶栏/底栏、空态跟随当前阅读主题（纸底 / 墨色 / 弱化色 / 细分隔线 / 胶囊色），
+// 含自定义纸底与竹影角纹。封面底图永远是浅色宣纸（内置 cover_default.webp），所以封面上的宋体书名固定用墨色 CoverInk。
+private val CoverInk = Color(0xFF17140D)
+// 朱砂印色：阅读页书签图标与多选「删除」共用；夜间提亮一档保证对比度。
 private val ShelfSeal = Color(0xFFA6402A)
+private val ShelfSealNight = Color(0xFFE0785E)
+private fun destructiveColor(theme: ReaderTheme): Color = if (theme.isDark) ShelfSealNight else ShelfSeal
+
+// 多选顶栏/底栏纯垂直滑动（与阅读页覆层同一节奏：240ms、无过冲、无 fade，状态反转即打断）。
+private val shelfTopEnter = slideInVertically(
+    initialOffsetY = { fullHeight -> -fullHeight },
+    animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing),
+)
+private val shelfTopExit = slideOutVertically(
+    targetOffsetY = { fullHeight -> -fullHeight },
+    animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing),
+)
+private val shelfBottomEnter = slideInVertically(
+    initialOffsetY = { fullHeight -> fullHeight },
+    animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing),
+)
+private val shelfBottomExit = slideOutVertically(
+    targetOffsetY = { fullHeight -> fullHeight },
+    animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing),
+)
 
 @Composable
 fun BookshelfScreen(
@@ -283,15 +321,188 @@ fun BookshelfScreen(
     stats: Map<String, BookStats> = emptyMap(),
     onImportClick: () -> Unit,
     onBookClick: (BookMeta) -> Unit,
+    onDeleteBooks: (Set<String>) -> Int,
 ) {
     val context = LocalContext.current
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(ShelfPaper)
-            .statusBarsPadding()
-            .navigationBarsPadding()
-    ) {
+    // 阅读主题：返回书架时本页重新组合会重读，阅读页里换主题回来即刻生效。
+    val theme = remember { ReaderTheme.load(context) }
+    val customPaperArgb = remember { ReaderTheme.loadCustomPaper(context) }
+    val bambooTexture = remember { ReaderTheme.loadBambooTexture(context) }
+    val paperColor = theme.effectivePaper(customPaperArgb)
+    val ink = theme.ink
+    val muted = theme.muted
+    val pillColor = theme.effectivePill(customPaperArgb)
+
+    val bookIds = remember(books) { books.map { it.id } }
+    // 多选态（T30）：null = 普通书架；非 null = 多选模式下的勾选集合（可为空集：已进入多选但一本没选）。
+    var selection by remember { mutableStateOf<Set<String>?>(null) }
+    var showDeleteConfirm by remember { mutableStateOf(false) }
+    // 重置进度后原地刷新进度文案：进度表的 remember key 带上版本号。
+    var progressVersion by remember { mutableIntStateOf(0) }
+    val progresses = remember(books, progressVersion) {
+        books.associate { it.id to loadProgress(context, it.id) }
+    }
+    val inSelection = selection != null
+    val selected = selection ?: emptySet()
+    val allSelected = shelfAllSelected(selected, bookIds)
+
+    // 系统返回键先退出多选；普通态交回系统默认行为。
+    BackHandler(enabled = inSelection) { selection = null }
+
+    Box(modifier = Modifier.fillMaxSize().background(paperColor)) {
+        // 竹影角纹（与阅读页 PageSurface 同 3 笔淡墨线）：开启且非夜间时铺在书架背景上。
+        if (bambooTexture && !theme.isDark) {
+            Canvas(modifier = Modifier.matchParentSize()) {
+                val leaf = ink.copy(alpha = 0.045f)
+                val stroke = 2.dp.toPx()
+                drawLine(leaf, Offset(size.width * 0.84f, 0f), Offset(size.width * 0.96f, size.height * 0.14f), stroke, cap = StrokeCap.Round)
+                drawLine(leaf, Offset(size.width * 0.77f, size.height * 0.02f), Offset(size.width * 0.89f, size.height * 0.10f), stroke * 0.8f, cap = StrokeCap.Round)
+                drawLine(leaf, Offset(size.width * 0.80f, size.height * 0.96f), Offset(size.width * 0.96f, size.height * 0.84f), stroke, cap = StrokeCap.Round)
+            }
+        }
+        Column(modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+            // 顶栏容器：普通顶栏常驻定高，多选顶栏同尺寸盖在其上，纯垂直滑动进出（无遮罩无 fade）。
+            ShelfHeaderSlot(
+                bookCount = books.size,
+                selectionVisible = inSelection,
+                selectedCount = selected.size,
+                allSelected = allSelected,
+                ink = ink,
+                muted = muted,
+                paperColor = paperColor,
+                onImportClick = onImportClick,
+                onToggleSelectAll = { selection = shelfToggleSelectAll(selected, bookIds) },
+                onDone = { selection = null },
+            )
+            if (books.isEmpty()) {
+                EmptyShelf(ink = ink, muted = muted, modifier = Modifier.fillMaxSize())
+            } else {
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(3),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .testTag("book_list"),
+                    contentPadding = PaddingValues(
+                        start = 20.dp, end = 20.dp, top = 16.dp,
+                        // 多选底栏盖在底部：加高底部留白，最后一行仍能滚到栏上方。
+                        bottom = if (inSelection) 104.dp else 32.dp,
+                    ),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(20.dp),
+                ) {
+                    items(books, key = { it.id }) { book ->
+                        BookTile(
+                            book = book,
+                            progress = progresses[book.id],
+                            stats = stats[book.id],
+                            selectionMode = inSelection,
+                            selected = selection?.contains(book.id) == true,
+                            ink = ink,
+                            muted = muted,
+                            onClick = {
+                                if (selection != null) selection = shelfToggleSelection(selection, book.id)
+                                else onBookClick(book)
+                            },
+                            onLongClick = { selection = shelfToggleSelection(selection, book.id) },
+                        )
+                    }
+                }
+            }
+        }
+        // 多选底栏：与书架同底色（纸底 + 0.5dp 细分隔线，零遮罩零阴影），从底部滑入/滑出；空选时两项置灰。
+        AnimatedVisibility(
+            visible = inSelection,
+            enter = shelfBottomEnter,
+            exit = shelfBottomExit,
+            modifier = Modifier.align(Alignment.BottomCenter),
+        ) {
+            ShelfSelectionBottomBar(
+                enabled = selected.isNotEmpty(),
+                ink = ink,
+                muted = muted,
+                paperColor = paperColor,
+                pillColor = pillColor,
+                dividerColor = theme.effectiveDivider(customPaperArgb),
+                deleteColor = destructiveColor(theme),
+                onResetProgress = {
+                    val targets = shelfEffectiveSelection(selected, bookIds)
+                    if (targets.isNotEmpty()) {
+                        clearProgress(context, targets)
+                        progressVersion++
+                        Toast.makeText(context, "已重置 ${targets.size} 本书的进度", Toast.LENGTH_SHORT).show()
+                    }
+                },
+                onDelete = { showDeleteConfirm = true },
+            )
+        }
+    }
+
+    if (showDeleteConfirm && inSelection) {
+        ShelfDeleteDialog(
+            count = shelfEffectiveSelection(selected, bookIds).size,
+            theme = theme,
+            onDismiss = { showDeleteConfirm = false },
+            onConfirm = {
+                showDeleteConfirm = false
+                val removed = onDeleteBooks(shelfEffectiveSelection(selected, bookIds))
+                selection = null
+                if (removed > 0) Toast.makeText(context, "已删除 $removed 本书", Toast.LENGTH_SHORT).show()
+            },
+        )
+    }
+}
+
+/** 顶栏容器（T30）：普通顶栏常驻决定高度，多选顶栏 matchParentSize 同尺寸覆盖在其上并上下滑动。 */
+@Composable
+private fun ShelfHeaderSlot(
+    bookCount: Int,
+    selectionVisible: Boolean,
+    selectedCount: Int,
+    allSelected: Boolean,
+    ink: Color,
+    muted: Color,
+    paperColor: Color,
+    onImportClick: () -> Unit,
+    onToggleSelectAll: () -> Unit,
+    onDone: () -> Unit,
+) {
+    Box(modifier = Modifier.fillMaxWidth()) {
+        ShelfHeader(
+            bookCount = bookCount,
+            ink = ink,
+            muted = muted,
+            paperColor = paperColor,
+            onImportClick = onImportClick,
+        )
+        AnimatedVisibility(
+            visible = selectionVisible,
+            enter = shelfTopEnter,
+            exit = shelfTopExit,
+            modifier = Modifier.matchParentSize(),
+        ) {
+            ShelfSelectionHeader(
+                selectedCount = selectedCount,
+                allSelected = allSelected,
+                ink = ink,
+                muted = muted,
+                paperColor = paperColor,
+                onToggleSelectAll = onToggleSelectAll,
+                onDone = onDone,
+            )
+        }
+    }
+}
+
+/** 普通态书架顶栏：品牌 Logo +「素页」+ 墨色「导入」按钮 + 副标题「书架 · N 本」。 */
+@Composable
+private fun ShelfHeader(
+    bookCount: Int,
+    ink: Color,
+    muted: Color,
+    paperColor: Color,
+    onImportClick: () -> Unit,
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -308,7 +519,7 @@ fun BookshelfScreen(
             Spacer(Modifier.width(10.dp))
             Text(
                 text = "素页",
-                color = ShelfInk,
+                color = ink,
                 fontSize = 30.sp,
                 fontWeight = FontWeight.Bold,
                 fontFamily = FontFamily.Serif,
@@ -318,42 +529,234 @@ fun BookshelfScreen(
                 modifier = Modifier
                     .testTag("import_fab")
                     .clip(RoundedCornerShape(18.dp))
-                    .background(ShelfInk)
+                    .background(ink)
                     .clickable(onClick = onImportClick)
                     .padding(horizontal = 18.dp, vertical = 9.dp)
             ) {
-                Text("导入", color = ShelfPaper, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                Text("导入", color = paperColor, fontSize = 14.sp, fontWeight = FontWeight.Medium)
             }
         }
         Text(
-            text = if (books.isEmpty()) "书架" else "书架 · ${books.size} 本",
-            color = ShelfMuted,
+            text = if (bookCount == 0) "书架" else "书架 · $bookCount 本",
+            color = muted,
             fontSize = 13.sp,
             modifier = Modifier.padding(start = 20.dp, top = 6.dp)
         )
-        if (books.isEmpty()) {
-            EmptyShelf(Modifier.fillMaxSize())
-        } else {
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(3),
+    }
+}
+
+/**
+ * 多选顶栏（T30）：与普通顶栏同尺寸、不透明主题纸底，滑入时完全遮住普通顶栏；
+ * 左「全选 / 取消全选」，中间「书架 + 已选择 N 本」，右「完成」。零遮罩、零描线。
+ */
+@Composable
+private fun ShelfSelectionHeader(
+    selectedCount: Int,
+    allSelected: Boolean,
+    ink: Color,
+    muted: Color,
+    paperColor: Color,
+    onToggleSelectAll: () -> Unit,
+    onDone: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(paperColor)
+            .clickable(interactionSource = null, indication = null) {}
+            .testTag("shelf_selection_top_bar"),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 20.dp, end = 20.dp, top = 18.dp)
+                .height(40.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = if (allSelected) "取消全选" else "全选",
+                color = ink,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium,
                 modifier = Modifier
-                    .fillMaxSize()
-                    .testTag("book_list"),
-                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 32.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalArrangement = Arrangement.spacedBy(20.dp),
-            ) {
-                items(books, key = { it.id }) { book ->
-                    val progress = remember(book.id) { loadProgress(context, book.id) }
-                    BookTile(book = book, progress = progress, stats = stats[book.id], onClick = { onBookClick(book) })
-                }
-            }
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable(onClick = onToggleSelectAll)
+                    .padding(end = 12.dp, top = 8.dp, bottom = 8.dp)
+                    .testTag("shelf_select_all"),
+            )
+            Spacer(Modifier.weight(1f))
+            Text(
+                text = "完成",
+                color = ink,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable(onClick = onDone)
+                    .padding(start = 12.dp, top = 8.dp, bottom = 8.dp)
+                    .testTag("shelf_done"),
+            )
+        }
+        Column(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = 18.dp)
+                .height(40.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Text("书架", color = ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Text(
+                text = "已选择 $selectedCount 本",
+                color = muted,
+                fontSize = 11.sp,
+                modifier = Modifier.testTag("shelf_selection_count"),
+            )
+        }
+    }
+}
+
+/** 多选底栏（T30）：与当前主题同底色，仅「重置进度」「删除」两项；选中数为 0 时两项置灰禁用。 */
+@Composable
+private fun ShelfSelectionBottomBar(
+    enabled: Boolean,
+    ink: Color,
+    muted: Color,
+    paperColor: Color,
+    pillColor: Color,
+    dividerColor: Color,
+    deleteColor: Color,
+    onResetProgress: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(paperColor)
+            .clickable(interactionSource = null, indication = null) {}
+            .navigationBarsPadding()
+            .testTag("shelf_bottom_bar"),
+    ) {
+        Box(modifier = Modifier.fillMaxWidth().height(0.5.dp).background(dividerColor))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            ShelfBarAction(
+                label = "重置进度",
+                tag = "shelf_reset_progress",
+                enabled = enabled,
+                color = ink,
+                muted = muted,
+                bgColor = pillColor,
+                onClick = onResetProgress,
+                modifier = Modifier.weight(1f),
+            )
+            ShelfBarAction(
+                label = "删除",
+                tag = "shelf_delete",
+                enabled = enabled,
+                color = deleteColor,
+                muted = muted,
+                bgColor = pillColor,
+                onClick = onDelete,
+                modifier = Modifier.weight(1f),
+            )
         }
     }
 }
 
 @Composable
-private fun EmptyShelf(modifier: Modifier = Modifier) {
+private fun ShelfBarAction(
+    label: String,
+    tag: String,
+    enabled: Boolean,
+    color: Color,
+    muted: Color,
+    bgColor: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier
+            .height(44.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (enabled) bgColor else bgColor.copy(alpha = 0.55f))
+            .clickable(enabled = enabled, onClick = onClick)
+            .testTag(tag),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            color = if (enabled) color else muted.copy(alpha = 0.6f),
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Medium,
+        )
+    }
+}
+
+/** 删除二次确认弹窗（T30）：明确提示会删除所选书籍及其本地文件（进度与书签一并清除）。 */
+@Composable
+private fun ShelfDeleteDialog(
+    count: Int,
+    theme: ReaderTheme,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        modifier = Modifier.testTag("shelf_delete_dialog"),
+        containerColor = theme.panel,
+        titleContentColor = theme.ink,
+        textContentColor = theme.muted,
+        shape = RoundedCornerShape(20.dp),
+        tonalElevation = 0.dp,
+        title = {
+            Text(
+                text = if (count == 1) "删除这本书？" else "删除所选 $count 本书？",
+                fontSize = 17.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+        },
+        text = {
+            Text(
+                text = "将删除所选书籍及其本地文件，阅读进度与书签记录也会一并清除，且无法恢复。",
+                fontSize = 14.sp,
+                lineHeight = 20.sp,
+            )
+        },
+        confirmButton = {
+            Text(
+                text = "删除",
+                color = destructiveColor(theme),
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable(onClick = onConfirm)
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
+                    .testTag("shelf_delete_confirm"),
+            )
+        },
+        dismissButton = {
+            Text(
+                text = "取消",
+                color = theme.ink,
+                fontSize = 15.sp,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable(onClick = onDismiss)
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
+                    .testTag("shelf_delete_cancel"),
+            )
+        },
+    )
+}
+
+@Composable
+private fun EmptyShelf(ink: Color, muted: Color, modifier: Modifier = Modifier) {
     Column(
         modifier = modifier.padding(bottom = 80.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -363,31 +766,43 @@ private fun EmptyShelf(modifier: Modifier = Modifier) {
             val stroke = 1.5.dp.toPx()
             val gap = 6.dp.toPx()
             val pageW = (size.width - gap) / 2
-            val color = ShelfMuted.copy(alpha = 0.7f)
+            val color = muted.copy(alpha = 0.7f)
             val radius = CornerRadius(4.dp.toPx())
             drawRoundRect(color, Offset.Zero, Size(pageW, size.height), radius, style = Stroke(stroke))
             drawRoundRect(color, Offset(pageW + gap, 0f), Size(pageW, size.height), radius, style = Stroke(stroke))
             drawLine(color, Offset(pageW + gap / 2, 10.dp.toPx()), Offset(pageW + gap / 2, size.height - 10.dp.toPx()), stroke)
         }
         Spacer(Modifier.height(20.dp))
-        Text("书架空空如也", color = ShelfInk, fontSize = 18.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif)
+        Text("书架空空如也", color = ink, fontSize = 18.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif)
         Spacer(Modifier.height(6.dp))
-        Text("导入一本 TXT 或 EPUB 开始阅读", color = ShelfMuted, fontSize = 13.sp)
+        Text("导入一本 TXT 或 EPUB 开始阅读", color = muted, fontSize = 13.sp)
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun BookTile(book: BookMeta, progress: ReadingProgress?, stats: BookStats?, onClick: () -> Unit) {
+private fun BookTile(
+    book: BookMeta,
+    progress: ReadingProgress?,
+    stats: BookStats?,
+    selectionMode: Boolean,
+    selected: Boolean,
+    ink: Color,
+    muted: Color,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+) {
     Column(
         modifier = Modifier
             .testTag("book_item_${book.id}")
-            .clickable(onClick = onClick)
+            .then(if (selectionMode) Modifier.semantics { this.selected = selected } else Modifier)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
     ) {
-        BookCover(book)
+        BookCover(book, selectionMode = selectionMode, selected = selected)
         Spacer(Modifier.height(8.dp))
         Text(
             text = book.title,
-            color = ShelfInk,
+            color = ink,
             fontSize = 13.sp,
             lineHeight = 17.sp,
             maxLines = 2,
@@ -401,7 +816,7 @@ private fun BookTile(book: BookMeta, progress: ReadingProgress?, stats: BookStat
                 totalChars = stats?.totalChars ?: 0,
                 progress = progress,
             ),
-            color = ShelfMuted,
+            color = muted,
             fontSize = 11.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -413,9 +828,16 @@ private fun BookTile(book: BookMeta, progress: ReadingProgress?, stats: BookStat
  * 默认封面：直接铺项目内置的宣纸竹影底图（res/drawable-nodpi/cover_default.webp，864×1152，右下角自带朱砂「素」印），
  * 在图上叠宋体书名（居中、按最长单词自适应字号）。手绘复刻过两次都不像，改用整图。
  * compact 用于目录头区缩略图（同一张图缩印）。
+ * 多选态（T30）在封面右上角叠勾选圆圈：只是覆盖层，3:4 容器与圆角不变、不引起布局跳动。
  */
 @Composable
-private fun BookCover(book: BookMeta, modifier: Modifier = Modifier, compact: Boolean = false) {
+private fun BookCover(
+    book: BookMeta,
+    modifier: Modifier = Modifier,
+    compact: Boolean = false,
+    selectionMode: Boolean = false,
+    selected: Boolean = false,
+) {
     val corner = if (compact) 3.dp else 4.dp
     BoxWithConstraints(
         modifier = modifier
@@ -435,7 +857,7 @@ private fun BookCover(book: BookMeta, modifier: Modifier = Modifier, compact: Bo
         }
         Text(
             text = book.title,
-            color = ShelfInk,
+            color = CoverInk,
             fontSize = titleSize.sp,
             lineHeight = (titleSize * 1.35f).sp,
             fontWeight = FontWeight.SemiBold,
@@ -447,6 +869,49 @@ private fun BookCover(book: BookMeta, modifier: Modifier = Modifier, compact: Bo
                 .align(Alignment.Center)
                 .padding(horizontal = if (compact) 5.dp else 14.dp),
         )
+        if (selectionMode && !compact) {
+            ShelfCheckBadge(
+                selected = selected,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(6.dp)
+                    .testTag("book_check_${book.id}"),
+            )
+        }
+    }
+}
+
+/** 多选勾选角标（T30）：未选 = 浅纸底细墨圈；已选 = 朱砂实心圆 + 白勾。叠在封面右上角，不占布局尺寸。 */
+@Composable
+private fun ShelfCheckBadge(selected: Boolean, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .size(22.dp)
+            .clip(CircleShape)
+            .background(if (selected) ShelfSeal else Color(0xFFF4F0E3).copy(alpha = 0.92f))
+            .border(1.2.dp, if (selected) ShelfSeal else CoverInk.copy(alpha = 0.38f), CircleShape)
+            .semantics { this.selected = selected },
+        contentAlignment = Alignment.Center,
+    ) {
+        if (selected) {
+            Canvas(modifier = Modifier.size(12.dp)) {
+                val stroke = 2.dp.toPx()
+                drawLine(
+                    color = Color.White,
+                    start = Offset(size.width * 0.08f, size.height * 0.52f),
+                    end = Offset(size.width * 0.38f, size.height * 0.82f),
+                    strokeWidth = stroke,
+                    cap = StrokeCap.Round,
+                )
+                drawLine(
+                    color = Color.White,
+                    start = Offset(size.width * 0.38f, size.height * 0.82f),
+                    end = Offset(size.width * 0.92f, size.height * 0.18f),
+                    strokeWidth = stroke,
+                    cap = StrokeCap.Round,
+                )
+            }
+        }
     }
 }
 

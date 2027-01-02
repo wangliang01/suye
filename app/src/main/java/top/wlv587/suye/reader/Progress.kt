@@ -1,6 +1,7 @@
 package top.wlv587.suye.reader
 
 import android.content.Context
+import top.wlv587.suye.library.shelfResetProgress
 
 /** 一本书的阅读位置：章节序号 + 章节正文起始字符偏移。重新分页后仍能定位到最接近的页。 */
 data class ReadingProgress(val chapterIndex: Int, val offset: Int)
@@ -20,6 +21,21 @@ fun saveProgress(context: Context, bookId: String, progress: ReadingProgress) {
     context.getSharedPreferences(PROGRESS_PREFS, Context.MODE_PRIVATE).edit()
         .putString(bookId, "${progress.chapterIndex}:${progress.offset}")
         .apply()
+}
+
+/**
+ * 批量重置进度（T30）：删除所选书在 reader_progress 的记录（等价于回到未读 / 起点，下次打开从第一页开始），
+ * 其他书不动；只清进度、不碰书签。应删哪些 key 由纯函数 [shelfResetProgress] 决定。
+ */
+fun clearProgress(context: Context, bookIds: Collection<String>) {
+    if (bookIds.isEmpty()) return
+    val prefs = context.getSharedPreferences(PROGRESS_PREFS, Context.MODE_PRIVATE)
+    val before = prefs.all.mapNotNull { (key, value) -> (value as? String)?.let { key to it } }.toMap()
+    val removed = before.keys - shelfResetProgress(before, bookIds).keys
+    if (removed.isEmpty()) return
+    val editor = prefs.edit()
+    for (key in removed) editor.remove(key)
+    editor.apply()
 }
 
 /**
